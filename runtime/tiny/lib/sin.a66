@@ -158,7 +158,7 @@ __ZN16__llvm_libc_c1664math3sinEd:
 	MOV	_errno, R4
 	MOV	R6, #0
 	MOV	R9, R6
-	MOV	R1, R6
+	MOV	R5, R6
 	JMP	cc_UC, ?LBB1_36
 ?LBB1_19:
 	MOV	R4, R0
@@ -1181,12 +1181,12 @@ __ZN16__llvm_libc_c1664math3sinEd:
 ?LBB1_35:
 	CALL	___adddf3
 	MOV	R7, [R0+#22]
-	MOV	R1, [R0+#20]
+	MOV	R5, [R0+#20]
 	MOV	R9, [R0+#18]
 	MOV	R6, [R0+#16]
 ?LBB1_36:
 	MOV	R4, [R0+#104]
-	MOV	[R4+#4], R1
+	MOV	[R4+#4], R5
 	MOV	[R4+#2], R9
 	MOV	[R4], R6
 	MOV	[R4+#6], R7
@@ -1201,7 +1201,7 @@ __ZN16__llvm_libc_c1664math3sinEd:
 ?LBB1_37:
 	MOV	R6, R4
 	MOV	R9, R4
-	MOV	R1, R4
+	MOV	R5, R4
 	JMP	cc_UC, ?LBB1_36
 ?LBB1_38:
 	MOV	[R0+#10], R9
@@ -1503,18 +1503,17 @@ __ZN16__llvm_libc_c1664math3sinEd:
 	OR	R5, R4
 	JMP	cc_EQ, ?LBB1_42
 ?LBB1_46:
-	MOV	R1, R6
-	OR	R1, R9
-	MOV	R4, #0
-	MOV	R5, #1
-	CMP	R1, #0
+	MOV	R5, R6
+	OR	R5, R9
+	MOV	R4, #1
+	CMP	R5, #0
 	JMP	cc_EQ, ?LBB1_48
 ; %bb.47:                               ; %cleanup
-	MOV	R5, R4
+	MOV	R4, #0
 ?LBB1_48:
-	MOV	R1, [R0+#110]
-	SUB	R1, R5
-	SUBC	R7, R4
+	MOV	R5, [R0+#110]
+	SUB	R5, R4
+	SUBC	R7, #0
 	ADD	R6, #65535
 	ADDC	R9, #65535
 	JMP	cc_UC, ?LBB1_36

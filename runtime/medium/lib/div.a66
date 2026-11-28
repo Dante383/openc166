@@ -97,30 +97,30 @@ _lldiv:
 	CALL	___muldi3
 	MOV	R4, [R0+#8]
 	MOV	R5, [R0+#10]
-	MOV	R1, #0
-	MOV	R2, #1
-	MOV	R3, R2
+	MOV	R3, #0
+	MOV	R1, #1
+	MOV	R2, R1
 	CMP	R9, R5
 	JMP	cc_ULT, ?LBB2_2
 ; %bb.1:                                ; %entry
-	MOV	R3, R1
+	MOV	R2, R3
 ?LBB2_2:
 	CMP	R8, R4
 	JMP	cc_ULT, ?LBB2_4
 ; %bb.3:                                ; %entry
-	MOV	R2, R1
+	MOV	R1, R3
 ?LBB2_4:
-	MOV	R10, [R0+#14]
-	MOV	R11, [R0+#12]
+	MOV	R3, [R0+#14]
+	MOV	R10, [R0+#12]
 	CMP	R9, R5
 	JMP	cc_EQ, ?LBB2_6
 ; %bb.5:                                ; %entry
-	MOV	R2, R3
+	MOV	R1, R2
 ?LBB2_6:
-	SUB	R6, R11
-	SUBC	R7, R10
-	SUB	R6, R2
-	SUBC	R7, R1
+	SUB	R6, R10
+	SUBC	R7, R3
+	SUB	R6, R1
+	SUBC	R7, #0
 	SUB	R8, R4
 	SUBC	R9, R5
 	MOV	[R0+#66], R9

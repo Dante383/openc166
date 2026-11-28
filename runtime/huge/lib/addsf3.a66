@@ -670,40 +670,38 @@ ___addsf3?F	PROC	FAR
 	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_103
 ; %bb.93:                               ; %sw.bb.i
-	MOV	R4, #0
-	MOV	R5, #1
+	MOV	R4, #1
 	CMP	R9, #4
 	JMP	cc_UGT, ?LBB0_95
 ; %bb.94:                               ; %sw.bb.i
-	MOV	R5, R4
+	MOV	R4, #0
 ?LBB0_95:
 	CMP	R9, #4
 	JMP	cc_NE, ?LBB0_102
 ; %bb.96:                               ; %sw.epilog.thread.i
 	MOV	R4, R8
 	AND	R4, #1
-	MOV	R5, #0
 	ADD	R8, R4
-	ADDC	R7, R5
+	ADDC	R7, #0
 	JMP	cc_UC, ?LBB0_104
 ?LBB0_97:
-	MOV	R4, #0
-	MOV	R1, #1
-	MOV	R5, R1
+	MOV	R1, #0
+	MOV	R5, #1
+	MOV	R4, R5
 	CMP	R6, #0
 	JMP	cc_NE, ?LBB0_99
 ?LBB0_98:
-	MOV	R5, R4
+	MOV	R4, R1
 ?LBB0_99:
 	CMP	R9, #0
 	JMP	cc_NE, ?LBB0_101
 ; %bb.100:                              ; %sw.bb166.i
-	MOV	R1, R4
+	MOV	R5, R1
 ?LBB0_101:
-	AND	R5, R1
+	AND	R4, R5
 ?LBB0_102:
-	ADD	R8, R5
-	ADDC	R7, R4
+	ADD	R8, R4
+	ADDC	R7, #0
 ?LBB0_103:
 	CMP	R9, #0
 	JMP	cc_EQ, ?LBB0_105
@@ -719,9 +717,9 @@ ___addsf3?F	PROC	FAR
 	MOV	R9, [R0+]
 	RETS
 ?LBB0_106:
-	MOV	R4, #0
-	MOV	R1, #1
-	MOV	R5, R1
+	MOV	R1, #0
+	MOV	R5, #1
+	MOV	R4, R5
 	CMP	R6, #0
 	JMP	cc_NE, ?LBB0_98
 	JMP	cc_UC, ?LBB0_99

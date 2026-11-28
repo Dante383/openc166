@@ -419,9 +419,9 @@ __ZN16__llvm_libc_c1666fputil7generic4FModIdyNS1_24FModDivisionSimpleHelperIyEEE
 	CMP	R8, R9
 	JMP	cc_NE, ?LBB1_56
 ; %bb.20:                               ; %cond.true
-	MOV	R2, #0
-	MOV	R11, #1
-	MOV	R10, R11
+	MOV	R11, #0
+	MOV	R10, #1
+	MOV	R2, R10
 	CMP	R12, R1
 	JMP	cc_UGE, ?LBB1_68
 ; %bb.21:                               ; %cond.true
@@ -431,12 +431,12 @@ __ZN16__llvm_libc_c1666fputil7generic4FModIdyNS1_24FModDivisionSimpleHelperIyEEE
 	CMP	R13, R5
 	JMP	cc_EQ, ?LBB1_24
 ?LBB1_23:
-	MOV	R10, R11
+	MOV	R2, R10
 ?LBB1_24:
 	SUB	R14, R4
 	SUBC	R15, R3
-	SUB	R14, R10
-	SUBC	R15, R2
+	SUB	R14, R2
+	SUBC	R15, #0
 	SUB	R12, R1
 	SUBC	R13, R5
 	JMP	cc_UC, ?LBB1_57
@@ -816,11 +816,11 @@ __ZN16__llvm_libc_c1666fputil7generic4FModIdyNS1_24FModDivisionSimpleHelperIyEEE
 	OR	R15, R9
 	JMP	cc_UC, ?LBB1_127
 ?LBB1_68:
-	MOV	R10, R2
+	MOV	R2, R11
 	CMP	R13, R5
 	JMP	cc_ULT, ?LBB1_22
 ?LBB1_69:
-	MOV	R11, R2
+	MOV	R10, R11
 	CMP	R13, R5
 	JMP	cc_NE, ?LBB1_23
 	JMP	cc_UC, ?LBB1_24

@@ -34,13 +34,12 @@ _fread:
 	CMP	R4, #65535
 	JMP	cc_EQ, ?LBB0_5
 ; %bb.3:                                ; %for.inc
-	MOV	R5, #0
-	MOV	R1, [R0+#6]
-	MOV	R2, [R0+#4]
-	ADD	R2, R8
-	ADDC	R1, R5
-	EXTS	R1, #1
-	MOVB	[R2], RL4
+	MOV	R5, [R0+#6]
+	MOV	R1, [R0+#4]
+	ADD	R1, R8
+	ADDC	R5, #0
+	EXTS	R5, #1
+	MOVB	[R1], RL4
 	ADD	R8, #1
 	CMP	R9, R8
 	JMP	cc_NE, ?LBB0_2

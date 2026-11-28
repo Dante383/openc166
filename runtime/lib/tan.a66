@@ -163,7 +163,7 @@ __ZN16__llvm_libc_c1664math3tanEd?F	PROC	FAR
 	MOV	NOF _errno, R4
 	MOV	R7, #0
 	MOV	R9, R7
-	MOV	R1, R7
+	MOV	R5, R7
 	JMP	cc_UC, ?LBB1_36
 ?LBB1_19:
 	MOV	R4, R0
@@ -1698,12 +1698,12 @@ __ZN16__llvm_libc_c1664math3tanEd?F	PROC	FAR
 	CALLS	SEG ___divdf3, SOF ___divdf3
 ?LBB1_35:
 	MOV	R6, [R0+#22]
-	MOV	R1, [R0+#20]
+	MOV	R5, [R0+#20]
 	MOV	R9, [R0+#18]
 	MOV	R7, [R0+#16]
 ?LBB1_36:
 	MOV	R4, [R0+#94]
-	MOV	[R4+#4], R1
+	MOV	[R4+#4], R5
 	MOV	[R4+#2], R9
 	MOV	[R4], R7
 	MOV	[R4+#6], R6
@@ -1718,7 +1718,7 @@ __ZN16__llvm_libc_c1664math3tanEd?F	PROC	FAR
 ?LBB1_37:
 	MOV	R7, R4
 	MOV	R9, R4
-	MOV	R1, R4
+	MOV	R5, R4
 	JMP	cc_UC, ?LBB1_36
 ?LBB1_38:
 	MOV	[R0+#810], R4
@@ -1839,18 +1839,17 @@ __ZN16__llvm_libc_c1664math3tanEd?F	PROC	FAR
 ?LBB1_47:
 	ADD	R7, #1
 	ADDC	R9, #0
-	MOV	R1, R7
-	OR	R1, R9
-	MOV	R4, #0
-	MOV	R5, #1
-	CMP	R1, #0
+	MOV	R5, R7
+	OR	R5, R9
+	MOV	R4, #1
+	CMP	R5, #0
 	JMP	cc_EQ, ?LBB1_49
 ; %bb.48:                               ; %cleanup
-	MOV	R5, R4
+	MOV	R4, #0
 ?LBB1_49:
-	MOV	R1, [R0+#128]
-	ADD	R1, R5
-	ADDC	R6, R4
+	MOV	R5, [R0+#128]
+	ADD	R5, R4
+	ADDC	R6, #0
 	JMP	cc_UC, ?LBB1_36
 __ZN16__llvm_libc_c1664math3tanEd?F	ENDP
 __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_smallEdRNS_10NumberPairIdEE:

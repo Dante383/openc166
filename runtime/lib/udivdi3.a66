@@ -227,10 +227,9 @@ _divmod64:
 	MOV	R1, [R0+#10]
 	SUB	R11, R1
 	SUBC	R9, R4
-	MOV	R4, [R0+#28]
-	MOV	R1, [R0+#30]
-	SUB	R11, R1
-	SUBC	R9, R4
+	MOV	R4, [R0+#30]
+	SUB	R11, R4
+	SUBC	R9, #0
 	MOV	R4, [R0+#8]
 	SUB	R15, R4
 	SUBC	R8, R12
@@ -343,7 +342,7 @@ ___divdi3?F	PROC	FAR
 	SUB	R14, R1
 	SUBC	R15, R6
 	SUB	R14, R2
-	SUBC	R15, R7
+	SUBC	R15, #0
 	JB	R6.15, ?LBB3_8
 ; %bb.7:                                ; %entry
 	MOV	R14, R1
@@ -390,7 +389,7 @@ ___divdi3?F	PROC	FAR
 	SUB	R1, R10
 	SUBC	R2, R9
 	SUB	R1, R3
-	SUBC	R2, R7
+	SUBC	R2, #0
 	JB	R9.15, ?LBB3_22
 ; %bb.21:                               ; %entry
 	MOV	R1, R10
@@ -450,7 +449,7 @@ ___divdi3?F	PROC	FAR
 	SUB	R10, R1
 	SUBC	R4, R5
 	SUB	R10, R8
-	SUBC	R4, R7
+	SUBC	R4, #0
 	CMP	R6, R9
 	JMP	cc_EQ, ?LBB3_36
 ; %bb.35:                               ; %entry
@@ -523,7 +522,7 @@ ___moddi3?F	PROC	FAR
 	SUB	R14, R1
 	SUBC	R15, R6
 	SUB	R14, R2
-	SUBC	R15, R7
+	SUBC	R15, #0
 	JB	R6.15, ?LBB4_8
 ; %bb.7:                                ; %entry
 	MOV	R14, R1
@@ -570,7 +569,7 @@ ___moddi3?F	PROC	FAR
 	SUB	R1, R11
 	SUBC	R3, R2
 	SUB	R1, R10
-	SUBC	R3, R7
+	SUBC	R3, #0
 	JB	R2.15, ?LBB4_22
 ; %bb.21:                               ; %entry
 	MOV	R1, R11
@@ -632,7 +631,7 @@ ___moddi3?F	PROC	FAR
 	SUB	R1, R10
 	SUBC	R2, R3
 	SUB	R1, R8
-	SUBC	R2, R7
+	SUBC	R2, #0
 	JB	R6.15, ?LBB4_36
 ; %bb.35:                               ; %entry
 	MOV	R1, R10

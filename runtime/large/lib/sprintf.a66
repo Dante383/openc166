@@ -30,14 +30,11 @@ _vsnprintf?F	PROC	FAR
 	MOV	[R0+#10], R13
 	MOV	[R0+#8], R12
 	MOV	R3, #1
-	CMP	R6, #0
-	JMP	cc_NE, ?LBB0_2
-; %bb.1:                                ; %entry
-	MOV	R3, #0
-?LBB0_2:
-	AND	R3, #1
 	MOV	R10, R6
 	SUB	R10, R3
+	JMP	cc_NC, ?Ltmp0
+	MOV	R10, #0
+?Ltmp0:
 	MOV	[R0+#12], R10
 	MOV	[R0+#6], R2
 	MOV	[R0+#4], R1
@@ -47,14 +44,14 @@ _vsnprintf?F	PROC	FAR
 	MOV	R13, #SEG _put
 	CALLS	SEG ___c166_format, SOF ___c166_format
 	CMP	R6, #0
-	JMP	cc_EQ, ?LBB0_4
-; %bb.3:                                ; %if.then
+	JMP	cc_EQ, ?LBB0_2
+; %bb.1:                                ; %if.then
 	MOV	R5, [R0+#10]
 	MOV	R1, [R0+#8]
 	MOV	R2, #0
 	EXTS	R5, #1
 	MOVB	[R1], RL2
-?LBB0_4:
+?LBB0_2:
 	ADD	R0, #14
 	MOV	R6, [R0+]
 	RETS
@@ -190,14 +187,11 @@ _snprintf?F	PROC	FAR
 	MOV	[R0+#14], R13
 	MOV	[R0+#12], R12
 	MOV	R3, #1
-	CMP	R6, #0
-	JMP	cc_NE, ?LBB3_2
-; %bb.1:                                ; %entry
-	MOV	R3, #0
-?LBB3_2:
-	AND	R3, #1
 	MOV	R10, R6
 	SUB	R10, R3
+	JMP	cc_NC, ?Ltmp1
+	MOV	R10, #0
+?Ltmp1:
 	MOV	[R0+#16], R10
 	MOV	[R0+#6], R2
 	MOV	[R0+#4], R1
@@ -207,14 +201,14 @@ _snprintf?F	PROC	FAR
 	MOV	R13, #SEG _put
 	CALLS	SEG ___c166_format, SOF ___c166_format
 	CMP	R6, #0
-	JMP	cc_EQ, ?LBB3_4
-; %bb.3:                                ; %if.then.i
+	JMP	cc_EQ, ?LBB3_2
+; %bb.1:                                ; %if.then.i
 	MOV	R5, [R0+#14]
 	MOV	R1, [R0+#12]
 	MOV	R2, #0
 	EXTS	R5, #1
 	MOVB	[R1], RL2
-?LBB3_4:
+?LBB3_2:
 	ADD	R0, #18
 	MOV	R6, [R0+]
 	RETS

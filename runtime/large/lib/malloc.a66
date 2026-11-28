@@ -91,11 +91,10 @@ _malloc?F	PROC	FAR
 	CMP	R10, #8
 	JMP	cc_ULT, ?LBB0_13
 ; %bb.12:                               ; %if.then14
-	MOV	R13, #0
 	MOV	R11, R5
 	MOV	R12, R4
 	ADD	R12, R1
-	ADDC	R11, R13
+	ADDC	R11, #0
 	EXTS	R11, #1
 	MOV	[R12], R10
 	MOV	R10, R5
@@ -212,14 +211,13 @@ _free?F	PROC	FAR
 ; %bb.11:                               ; %land.lhs.true
 	EXTS	R13, #1
 	MOV	R14, [R4]
-	MOV	R15, #0
-	MOV	R6, R4
-	MOV	R7, R13
-	ADD	R6, R14
-	ADDC	R7, R15
-	XOR	R7, R11
-	XOR	R6, R2
-	OR	R6, R7
+	MOV	R15, R4
+	MOV	R6, R13
+	ADD	R15, R14
+	ADDC	R6, #0
+	XOR	R6, R11
+	XOR	R15, R2
+	OR	R15, R6
 	JMP	cc_EQ, ?LBB1_14
 ; %bb.12:
 	MOV	R14, R11
@@ -254,14 +252,13 @@ _free?F	PROC	FAR
 ; %bb.16:                               ; %land.lhs.true13
 	EXTS	R5, #1
 	MOV	R3, [R1]
-	MOV	R10, #0
-	MOV	R11, R1
-	MOV	R12, R5
-	ADD	R11, R3
-	ADDC	R12, R10
-	XOR	R12, R13
-	XOR	R11, R4
-	OR	R11, R12
+	MOV	R10, R1
+	MOV	R11, R5
+	ADD	R10, R3
+	ADDC	R11, #0
+	XOR	R11, R13
+	XOR	R10, R4
+	OR	R10, R11
 	JMP	cc_EQ, ?LBB1_19
 ; %bb.17:                               ; %if.then24
 	ADD	R1, #2
@@ -306,20 +303,15 @@ _calloc?F	PROC	FAR
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	CMP	R13, #0
-	JMP	cc_EQ, ?LBB2_4
+	JMP	cc_EQ, ?LBB2_2
 ; %bb.1:                                ; %land.lhs.true
 	MULU	R13, R12
-	MOV	R5, MDH
+	MOV	R4, MDH
 	MOV	R6, #0
-	MOV	R4, #1
-	CMP	R5, #0
-	JMP	cc_NE, ?LBB2_3
-; %bb.2:                                ; %land.lhs.true
-	MOV	R4, R6
-?LBB2_3:
 	MOV	R7, R6
-	JB	R4.0, ?LBB2_7
-?LBB2_4:
+	CMP	R4, #0
+	JMP	cc_NE, ?LBB2_5
+?LBB2_2:
 	MUL	R13, R12
 	MOV	R8, MDL
 	MOV	R12, R8
@@ -327,18 +319,18 @@ _calloc?F	PROC	FAR
 	MOV	R6, R4
 	MOV	R7, R5
 	OR	R4, R7
-	JMP	cc_EQ, ?LBB2_6
-; %bb.5:                                ; %if.then2
+	JMP	cc_EQ, ?LBB2_4
+; %bb.3:                                ; %if.then2
 	MOV	R14, #0
 	MOV	R12, R6
 	MOV	R13, R7
 	MOV	R15, R8
 	CALLS	SEG _memset, SOF _memset
-	JMP	cc_UC, ?LBB2_7
-?LBB2_6:
+	JMP	cc_UC, ?LBB2_5
+?LBB2_4:
 	MOV	R6, #0
 	MOV	R7, R6
-?LBB2_7:
+?LBB2_5:
 	MOV	R4, R6
 	MOV	R5, R7
 	MOV	R6, [R0+]

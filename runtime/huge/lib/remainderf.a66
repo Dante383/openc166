@@ -403,11 +403,10 @@ __ZN16__llvm_libc_c1666fputil6remquoIfTnNS_3cpp9enable_ifIXsr3cppE19is_floating_
 	CALLS	SEG ___ashlsi3, SOF ___ashlsi3
 	MOV	[R0+#52], R5
 	MOV	[R0+#50], R4
-	MOV	R4, #0
-	MOV	R5, [R0+#14]
+	MOV	R4, [R0+#14]
 	SUB	R7, R6
-	SUBC	R5, R4
-	MOV	[R0+#48], R5
+	SUBC	R4, #0
+	MOV	[R0+#48], R4
 	MOV	[R0+#46], R7
 ?LBB1_59:
 	MOV	R12, [R0+#24]
@@ -623,7 +622,7 @@ __ZN16__llvm_libc_c1666fputil11NormalFloatIfEC2ENS0_6FPBitsIfEE?F	PROC	FAR
 	ADDC	R6, #0
 	EXTS	R6, #1
 	MOV	[R7], R13
-	JMP	cc_UC, ?LBB2_9
+	JMP	cc_UC, ?LBB2_10
 ?LBB2_4:
 	MOV	R4, #0
 	EXTS	R6, #1
@@ -635,10 +634,6 @@ __ZN16__llvm_libc_c1666fputil11NormalFloatIfEC2ENS0_6FPBitsIfEE?F	PROC	FAR
 	EXTS	R1, #1
 	MOV	[R5], R4
 	ADD	R7, #4
-	ADDC	R6, #0
-	EXTS	R6, #1
-	MOV	[R7], R4
-	ADD	R7, #2
 	ADDC	R6, #0
 	EXTS	R6, #1
 	MOV	[R7], R4
@@ -673,18 +668,18 @@ __ZN16__llvm_libc_c1666fputil11NormalFloatIfEC2ENS0_6FPBitsIfEE?F	PROC	FAR
 	ADDC	R2, #0
 	EXTS	R2, #1
 	MOV	[R1], R5
-	MOV	R4, #0
-	MOV	R5, #65535
-	MOV	R1, #65410
-	SUB	R1, R8
-	SUBC	R5, R4
-	EXTS	R6, #1
-	MOV	[R7], R1
-	ADD	R7, #2
-	ADDC	R6, #0
+	MOV	R4, #65535
+	MOV	R5, #65410
+	SUB	R5, R8
+	SUBC	R4, #0
 	EXTS	R6, #1
 	MOV	[R7], R5
 ?LBB2_9:
+	ADD	R7, #2
+	ADDC	R6, #0
+	EXTS	R6, #1
+	MOV	[R7], R4
+?LBB2_10:
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]
 	MOV	R8, [R0+]

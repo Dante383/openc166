@@ -11,25 +11,22 @@ _vsnprintf:
 	MOV	R6, R13
 	MOV	[R0], R12
 	MOV	R4, #1
-	CMP	R6, #0
-	JMP	cc_NE, ?LBB0_2
-; %bb.1:                                ; %entry
-	MOV	R4, #0
-?LBB0_2:
-	AND	R4, #1
 	MOV	R5, R6
 	SUB	R5, R4
+	JMP	cc_NC, ?Ltmp0
+	MOV	R5, #0
+?Ltmp0:
 	MOV	[R0+#2], R5
 	MOV	R12, #_put
 	MOV	R13, R0
 	CALL	___c166_format
 	CMP	R6, #0
-	JMP	cc_EQ, ?LBB0_4
-; %bb.3:                                ; %if.then
+	JMP	cc_EQ, ?LBB0_2
+; %bb.1:                                ; %if.then
 	MOV	R5, [R0]
 	MOV	R1, #0
 	MOVB	[R5], RL1
-?LBB0_4:
+?LBB0_2:
 	ADD	R0, #4
 	MOV	R6, [R0+]
 	RET
@@ -85,26 +82,23 @@ _snprintf:
 	MOV	[R0], R15
 	MOV	[R0+#2], R12
 	MOV	R4, #1
-	CMP	R6, #0
-	JMP	cc_NE, ?LBB3_2
-; %bb.1:                                ; %entry
-	MOV	R4, #0
-?LBB3_2:
-	AND	R4, #1
 	MOV	R5, R6
 	SUB	R5, R4
+	JMP	cc_NC, ?Ltmp1
+	MOV	R5, #0
+?Ltmp1:
 	MOV	[R0+#4], R5
 	MOV	R12, #_put
 	MOV	R13, R0
 	ADD	R13, #2
 	CALL	___c166_format
 	CMP	R6, #0
-	JMP	cc_EQ, ?LBB3_4
-; %bb.3:                                ; %if.then.i
+	JMP	cc_EQ, ?LBB3_2
+; %bb.1:                                ; %if.then.i
 	MOV	R5, [R0+#2]
 	MOV	R1, #0
 	MOVB	[R5], RL1
-?LBB3_4:
+?LBB3_2:
 	ADD	R0, #6
 	MOV	R6, [R0+]
 	RET

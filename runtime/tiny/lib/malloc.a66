@@ -134,34 +134,27 @@ _calloc:
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	CMP	R13, #0
-	JMP	cc_EQ, ?LBB2_4
+	JMP	cc_EQ, ?LBB2_2
 ; %bb.1:                                ; %land.lhs.true
 	MULU	R13, R12
-	MOV	R5, MDH
-	MOV	R6, #0
-	MOV	R4, #1
-	CMP	R5, #0
-	JMP	cc_NE, ?LBB2_3
-; %bb.2:                                ; %land.lhs.true
-	MOV	R4, R6
-?LBB2_3:
-	JB	R4.0, ?LBB2_7
-?LBB2_4:
+	MOV	R4, MDH
+	JMP	cc_NE, ?LBB2_4
+?LBB2_2:
 	MUL	R13, R12
 	MOV	R7, MDL
 	MOV	R12, R7
 	CALL	_malloc
 	MOV	R6, R4
-	JMP	cc_EQ, ?LBB2_6
-; %bb.5:                                ; %if.then2
+	JMP	cc_EQ, ?LBB2_4
+; %bb.3:                                ; %if.then2
 	MOV	R13, #0
 	MOV	R12, R6
 	MOV	R14, R7
 	CALL	_memset
-	JMP	cc_UC, ?LBB2_7
-?LBB2_6:
+	JMP	cc_UC, ?LBB2_5
+?LBB2_4:
 	MOV	R6, #0
-?LBB2_7:
+?LBB2_5:
 	MOV	R4, R6
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

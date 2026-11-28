@@ -78,34 +78,31 @@ _put?F	PROC	FAR
 	JMP	cc_EQ, ?LBB1_5
 ; %bb.1:                                ; %while.body.lr.ph
 	MOV	R5, [R0+#6]
+	MOV	R11, R5
+	MOV	R7, [R0+#8]
+	MOV	R12, R7
+	ADD	R11, #4
+	ADDC	R12, #0
 	MOV	R13, R5
-	MOV	R4, [R0+#8]
-	MOV	R14, R4
-	ADD	R13, #4
-	ADDC	R14, #0
-	MOV	R15, R5
-	MOV	R7, R4
-	ADD	R15, #6
+	ADD	R13, #6
 	ADDC	R7, #0
-	EXTS	R14, #1
-	MOV	R4, [R13]
-	MOV	[R0+#4], R13
-	MOV	[R0+#2], R15
-	MOV	[R0], R7
+	EXTS	R12, #1
+	MOV	R4, [R11]
+	MOV	[R0+#4], R12
+	MOV	[R0+#2], R13
+	MOV	[R0], R11
 ?LBB1_2:
 	CMP	R4, #32
 	JMP	cc_NE, ?LBB1_4
 ; %bb.3:                                ; %if.then
 	MOV	R12, [R0+#6]
 	MOV	R13, [R0+#8]
-	MOV	R7, R14
 	CALL	_flush
-	MOV	R15, [R0+#2]
-	MOV	R14, R7
-	MOV	R7, [R0]
-	MOV	R13, [R0+#4]
-	EXTS	R14, #1
-	MOV	R4, [R13]
+	MOV	R13, [R0+#2]
+	MOV	R12, [R0+#4]
+	MOV	R11, [R0]
+	EXTS	R12, #1
+	MOV	R4, [R11]
 ?LBB1_4:
 	SUB	R6, #1
 	MOV	R5, R8
@@ -115,18 +112,15 @@ _put?F	PROC	FAR
 	EXTS	R9, #1
 	MOVB	RL2, [R8]
 	MOVBZ	R2, RL2
-	MOV	R3, R4
-	ADD	R3, #1
-	EXTS	R14, #1
-	MOV	[R13], R3
-	MOV	R10, #0
-	MOV	R11, R15
-	MOV	R12, R7
-	ADD	R11, R4
-	ADDC	R12, R10
+	MOV	R3, R13
+	MOV	R10, R7
+	ADD	R3, R4
+	ADDC	R10, #0
+	ADD	R4, #1
 	EXTS	R12, #1
-	MOVB	[R11], RL2
-	MOV	R4, R3
+	MOV	[R11], R4
+	EXTS	R10, #1
+	MOVB	[R3], RL2
 	MOV	R8, R5
 	MOV	R9, R1
 	CMP	R6, #0

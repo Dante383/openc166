@@ -659,52 +659,50 @@ ___addsf3:
 	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_106
 ; %bb.93:                               ; %sw.bb.i
-	MOV	R4, #0
-	MOV	R5, #1
+	MOV	R4, #1
 	CMP	R2, #4
 	JMP	cc_UGT, ?LBB0_95
 ; %bb.94:                               ; %sw.bb.i
-	MOV	R5, R4
+	MOV	R4, #0
 ?LBB0_95:
 	CMP	R2, #4
 	JMP	cc_NE, ?LBB0_105
 ; %bb.96:                               ; %sw.epilog.thread.i
 	MOV	R4, R8
 	AND	R4, #1
-	MOV	R5, #0
 	ADD	R8, R4
-	ADDC	R9, R5
+	ADDC	R9, #0
 	JMP	cc_UC, ?LBB0_107
 ?LBB0_97:
-	MOV	R4, #0
-	MOV	R1, #1
-	MOV	R5, R1
+	MOV	R1, #0
+	MOV	R5, #1
+	MOV	R4, R5
 	MOV	R2, [R0+#14]
 	CMP	R6, #0
 	JMP	cc_NE, ?LBB0_102
 ; %bb.98:                               ; %sw.bb159.i
-	MOV	R5, R4
+	MOV	R4, R1
 	JMP	cc_UC, ?LBB0_102
 ?LBB0_99:
-	MOV	R4, #0
-	MOV	R1, #1
-	MOV	R5, R1
+	MOV	R1, #0
+	MOV	R5, #1
+	MOV	R4, R5
 	CMP	R6, #0
 	JMP	cc_EQ, ?LBB0_101
 ; %bb.100:                              ; %sw.bb165.i
-	MOV	R5, R4
+	MOV	R4, R1
 ?LBB0_101:
 	MOV	R2, [R0+#14]
 ?LBB0_102:
 	CMP	R2, #0
 	JMP	cc_NE, ?LBB0_104
 ; %bb.103:                              ; %sw.bb165.i
-	MOV	R1, R4
+	MOV	R5, R1
 ?LBB0_104:
-	AND	R5, R1
+	AND	R4, R5
 ?LBB0_105:
-	ADD	R8, R5
-	ADDC	R9, R4
+	ADD	R8, R4
+	ADDC	R9, #0
 ?LBB0_106:
 	CMP	R2, #0
 	JMP	cc_EQ, ?LBB0_108

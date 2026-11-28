@@ -680,6 +680,115 @@ int test(int a, int b) {
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class CarryOverflowTest(unittest.TestCase):
+    """Carry, borrow and overflow tests and saturating arithmetic, which
+    the compiler turns into a jump on C or V after the ADD or SUB (no 0/1
+    value, no CMP), run on edge and random values against Python."""
+
+    SRC = r"""
+extern void g(void);
+volatile int hits;
+void g(void) { hits++; }
+unsigned usat(unsigned a, unsigned b) { unsigned s = a + b; if (s < a) return 0xFFFF; return s; }
+unsigned usubs(unsigned a, unsigned b) { return a > b ? a - b : 0; }
+int ssat(int a, int b) { int r; if (__builtin_add_overflow(a, b, &r)) return r < 0 ? 32767 : -32768; return r; }
+int ssubs(int a, int b) { int r; if (__builtin_sub_overflow(a, b, &r)) return r < 0 ? 32767 : -32768; return r; }
+int sovf(int a, int b) { int r; if (__builtin_add_overflow(a, b, &r)) return 99; return r; }
+int sovf_value(int a, int b) { int r; return __builtin_add_overflow(a, b, &r) * 2 + (r & 1); }
+unsigned uo(unsigned a, unsigned b) { unsigned r; if (__builtin_sub_overflow(a, b, &r)) return 7; return r; }
+int uaddbr(unsigned a, unsigned b) { unsigned r; if (__builtin_add_overflow(a, b, &r)) return 1; return 2; }
+unsigned cp(unsigned a, unsigned b) { unsigned s = a + b; unsigned t = b; if (s < a) return t; return s; }
+int call_unless_carry(unsigned flow, unsigned ofs) { hits = 0; unsigned sum = flow + ofs; if (sum < flow) return hits; g(); return hits; }
+unsigned char usat8(unsigned char a, unsigned char b) { unsigned char s = a + b; return s < a ? 255 : s; }
+unsigned long add32(unsigned long a, unsigned b) { return a + b; }
+unsigned long sub32(unsigned long a, unsigned b) { return a - b; }
+unsigned long usat32(unsigned long a, unsigned long b) { unsigned long s = a + b; return s < a ? 0xFFFFFFFFUL : s; }
+unsigned long usub32(unsigned long a, unsigned long b) { return a > b ? a - b : 0; }
+int ssat16b(int a, int b) { int s; if (__builtin_add_overflow(a, b, &s)) s = a < 0 ? -32768 : 32767; return s; }
+long ssat32(long a, long b) { long s; if (__builtin_add_overflow(a, b, &s)) s = a < 0 ? (long)0x80000000UL : 0x7FFFFFFFL; return s; }
+long ssub32(long a, long b) { long s; if (__builtin_sub_overflow(a, b, &s)) s = a < 0 ? (long)0x80000000UL : 0x7FFFFFFFL; return s; }
+"""
+
+    @staticmethod
+    def s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+
+    def values(self):
+        import random
+        rnd = random.Random(166)
+        edge = [0, 1, 2, 0x7FFE, 0x7FFF, 0x8000, 0x8001, 0xFFFE, 0xFFFF, 0x1234]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(rnd.randrange(0x10000), rnd.randrange(0x10000)) for _ in range(40)]
+        return pairs
+
+    def test_sixteen_bits(self):
+        p = Program([self.SRC], opt="-Os")
+        s16 = self.s16
+        def clamp(v):
+            return max(-32768, min(32767, v)) & 0xFFFF
+        models = {
+            "usat": lambda a, b: min(a + b, 0xFFFF),
+            "usubs": lambda a, b: a - b if a > b else 0,
+            "ssat": lambda a, b: clamp(s16(a) + s16(b)),
+            "ssubs": lambda a, b: clamp(s16(a) - s16(b)),
+            "sovf": lambda a, b: 99 if not -32768 <= s16(a) + s16(b) <= 32767 else (a + b) & 0xFFFF,
+            "sovf_value": lambda a, b: (2 if not -32768 <= s16(a) + s16(b) <= 32767 else 0) + ((a + b) & 1),
+            "uo": lambda a, b: 7 if a < b else a - b,
+            "uaddbr": lambda a, b: 1 if a + b > 0xFFFF else 2,
+            "cp": lambda a, b: b if a + b > 0xFFFF else a + b,
+            "call_unless_carry": lambda a, b: 0 if a + b > 0xFFFF else 1,
+            "usat8": lambda a, b: min((a & 0xFF) + (b & 0xFF), 255),
+            "ssat16b": lambda a, b: clamp(s16(a) + s16(b)),
+        }
+        for name, model in models.items():
+            for a, b in self.values():
+                if name == "usat8":  # the caller extends char arguments
+                    a, b = a & 0xFF, b & 0xFF
+                lo, _, _ = p.call(name, a, b)
+                if name == "usat8":
+                    lo &= 0xFF
+                self.assertEqual(lo, model(a, b) & 0xFFFF, f"{name}({a:#x}, {b:#x})")
+        asm = p.asm[-1][1]
+        # No compare left after the ADD of usat, and V for the signed ones.
+        body = asm.split("_usat?F")[1].split("ENDP")[0]
+        self.assertNotIn("CMP", body)
+        self.assertIn("cc_NC", body)
+        self.assertIn("JMP\tcc_V", asm.split("_sovf?F")[1].split("ENDP")[0])
+
+    def test_thirty_two_bits(self):
+        import random
+        rnd = random.Random(32)
+        p = Program([self.SRC], opt="-Os")
+        edge = [0, 1, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(rnd.randrange(1 << 32), rnd.randrange(1 << 32)) for _ in range(20)]
+        M = 0xFFFFFFFF
+        def s32(v):
+            return v - (1 << 32) if v & 0x80000000 else v
+        def clamp32(v):
+            return max(-(1 << 31), min((1 << 31) - 1, v)) & M
+        models = {
+            "usat32": lambda a, b: min(a + b, M),
+            "usub32": lambda a, b: a - b if a > b else 0,
+            "ssat32": lambda a, b: clamp32(s32(a) + s32(b)),
+            "ssub32": lambda a, b: clamp32(s32(a) - s32(b)),
+        }
+        for name, model in models.items():
+            for a, b in pairs:
+                regs, stack = place([[a & 0xFFFF, a >> 16], [b & 0xFFFF, b >> 16]])
+                lo, hi, _ = p.call_placed(name, regs, stack)
+                self.assertEqual(lo | hi << 16, model(a, b), f"{name}({a:#x}, {b:#x})")
+        for a, b in pairs:
+            b16 = b & 0xFFFF
+            regs, stack = place([[a & 0xFFFF, a >> 16], [b16]])
+            lo, hi, _ = p.call_placed("add32", regs, stack)
+            self.assertEqual(lo | hi << 16, (a + b16) & M)
+            lo, hi, _ = p.call_placed("sub32", regs, stack)
+            self.assertEqual(lo | hi << 16, (a - b16) & M)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NearDataDppTest(unittest.TestCase):
     """Near data where the DPPs are not 0..3, as in the 5WY19 application
     (DPP0 = 24H, DPP1 = 28H, DPP2 = 25H, DPP3 = 3): constants in flash page

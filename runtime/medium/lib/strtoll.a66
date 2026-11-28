@@ -85,7 +85,7 @@ _strtoull:
 	SUB	R12, R1
 	SUBC	R13, R4
 	SUB	R12, R11
-	SUBC	R13, R3
+	SUBC	R13, #0
 	CMP	R10, #0
 	JMP	cc_EQ, ?LBB0_10
 ; %bb.9:                                ; %if.end
@@ -456,38 +456,38 @@ _convert:
 	CALL	___muldi3
 	MOV	R7, [R0+#14]
 	MOV	R12, [R0+#12]
-	MOV	R1, [R0+#10]
-	MOV	R3, [R0+#8]
+	MOV	R5, [R0+#10]
+	MOV	R2, [R0+#8]
 	MOV	R4, R6
 	ASHR	R4, #15
-	MOV	R9, R1
-	MOV	R11, R3
+	MOV	R9, R5
+	MOV	R11, R2
 	ADD	R11, R6
 	ADDC	R9, R4
-	MOV	R5, #0
-	MOV	R2, #1
-	MOV	R10, R2
-	CMP	R9, R1
+	MOV	R10, #0
+	MOV	R1, #1
+	MOV	R3, R1
+	CMP	R9, R5
 	JMP	cc_ULT, ?LBB1_54
 ; %bb.53:                               ; %for.inc
-	MOV	R10, R5
+	MOV	R3, R10
 ?LBB1_54:
 	MOV	R6, [R0+#54]
-	CMP	R11, R3
+	CMP	R11, R2
 	JMP	cc_ULT, ?LBB1_56
 ; %bb.55:                               ; %for.inc
-	MOV	R2, R5
+	MOV	R1, R10
 ?LBB1_56:
-	CMP	R9, R1
+	CMP	R9, R5
 	JMP	cc_EQ, ?LBB1_58
 ; %bb.57:                               ; %for.inc
-	MOV	R2, R10
+	MOV	R1, R3
 ?LBB1_58:
 	MOV	[R0+#50], R11
 	ADD	R12, R4
 	ADDC	R7, R4
-	ADD	R12, R2
-	ADDC	R7, R5
+	ADD	R12, R1
+	ADDC	R7, #0
 	MOV	[R0+#46], R12
 	MOV	R8, [R0+#52]
 	ADD	R8, #1
@@ -627,7 +627,7 @@ _strtoll:
 	MOV	R12, R8
 ?LBB2_9:
 	ADD	R10, R15
-	ADDC	R14, R13
+	ADDC	R14, #0
 	MOV	R15, R11
 	CMP	R4, R14
 	JMP	cc_UGT, ?LBB2_22
@@ -707,7 +707,7 @@ _strtoll:
 	SUB	R12, R1
 	SUBC	R13, R4
 	SUB	R12, R11
-	SUBC	R13, R10
+	SUBC	R13, #0
 	CMP	R3, #0
 	JMP	cc_EQ, ?LBB2_30
 ; %bb.29:                               ; %if.end

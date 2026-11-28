@@ -319,17 +319,16 @@ ___floatundisf:
 	OR	R4, R11
 	ADD	R4, #1
 	ADDC	R3, #0
-	MOV	R13, R4
-	OR	R13, R3
-	MOV	R11, #0
-	MOV	R12, #1
-	CMP	R13, #0
+	MOV	R12, R4
+	OR	R12, R3
+	MOV	R11, #1
+	CMP	R12, #0
 	JMP	cc_EQ, ?LBB0_21
 ; %bb.20:                               ; %if.end17.i
-	MOV	R12, R11
+	MOV	R11, #0
 ?LBB0_21:
-	ADD	R5, R12
-	ADDC	R10, R11
+	ADD	R5, R11
+	ADDC	R10, #0
 	JB	R3.10, ?LBB0_23
 ; %bb.22:
 	MOV	R1, R3
