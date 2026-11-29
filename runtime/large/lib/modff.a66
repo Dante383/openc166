@@ -31,11 +31,8 @@ _modff?F	PROC	FAR
 	CMP	R1, #32895
 	JMP	cc_UGT, ?LBB0_2
 ; %bb.1:                                ; %if.then.i.i
-	MOV	R4, R9
-	ADD	R4, #2
-	EXTS	R8, #1
-	MOV	[R4], R6
-	EXTS	R8, #1
+	EXTS	R8, #2
+	MOV	[R9+#2], R6
 	MOV	[R9], R7
 	JMP	cc_UC, ?LBB0_11
 ?LBB0_2:
@@ -43,11 +40,8 @@ _modff?F	PROC	FAR
 	OR	R4, R7
 	JMP	cc_NE, ?LBB0_4
 ; %bb.3:                                ; %if.then3.i.i
-	MOV	R4, R9
-	ADD	R4, #2
-	EXTS	R8, #1
-	MOV	[R4], R6
-	EXTS	R8, #1
+	EXTS	R8, #2
+	MOV	[R9+#2], R6
 	MOV	[R9], R7
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_4:
@@ -88,11 +82,8 @@ _modff?F	PROC	FAR
 	AND	R2, #65408
 	OR	R2, R5
 ?LBB0_9:
-	MOV	R4, R9
-	ADD	R4, #2
-	EXTS	R8, #1
-	MOV	[R4], R2
-	EXTS	R8, #1
+	EXTS	R8, #2
+	MOV	[R9+#2], R2
 	MOV	[R9], R1
 	MOV	R9, R2
 	MOV	[R0+#6], R2

@@ -1205,27 +1205,30 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0+#32], R4
 	MOV	R4, [R0+#280]
 	SUB	R4, #23
-	MOV	R7, #__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E+8
-	MOV	R5, #__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
+	MOV	R5, #0
 ?LBB3_1:
-	MOV	R1, [R5+]
+	MOV	R7, R5
+	MOV	R1, R7
+	SHL	R1, #1
+	MOV	R1, [R1+#__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE]
 	ADD	R1, R4
-	ADD	R7, #8
+	ADD	R5, #1
 	CMP	R1, #5
 	JMP	cc_SGT, ?LBB3_1
 ; %bb.2:                                ; %while.end
-	MOV	R4, [R7+#65520]
-	MOV	R5, [R7+#65522]
-	MOV	R1, [R7+#65524]
-	MOV	R2, [R7+#65526]
+	SHL	R7, #3
+	MOV	R4, [R7+#__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E]
+	MOV	R5, [R7+#__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E+2]
+	MOV	R1, [R7+#__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E+4]
+	MOV	R2, [R7+#__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E+6]
+	MOV	R3, [R0+#62]
+	MOV	[R0+#2], R3
+	MOV	R3, [R0+#52]
+	MOV	[R0], R3
 	MOV	[R0+#14], R2
 	MOV	[R0+#12], R1
 	MOV	[R0+#10], R5
 	MOV	[R0+#8], R4
-	MOV	R4, [R0+#62]
-	MOV	[R0+#2], R4
-	MOV	R4, [R0+#52]
-	MOV	[R0], R4
 	MOV	R4, [R0+#54]
 	MOV	[R0+#4], R4
 	MOV	R4, [R0+#56]
@@ -1256,11 +1259,13 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 ; %bb.3:                                ; %while.end
 	MOV	R1, R6
 ?LBB3_4:
+	MOV	R2, #__ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal20THIRTYTWO_OVER_PI_28E
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB3_6
 ; %bb.5:                                ; %while.end
 	MOV	R4, R1
 ?LBB3_6:
+	ADD	R7, R2
 	MOV	R5, R9
 	MOV	R3, [R0+#48]
 	MOV	R1, R3
@@ -1527,10 +1532,10 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R8, [R0+#18]
 	MOV	R9, [R0+#20]
 	MOV	R6, [R0+#22]
-	MOV	R4, [R7+#65528]
-	MOV	R5, [R7+#65530]
-	MOV	R1, [R7+#65532]
-	MOV	R2, [R7+#65534]
+	MOV	R4, [R7+#8]
+	MOV	R5, [R7+#10]
+	MOV	R1, [R7+#12]
+	MOV	R2, [R7+#14]
 	MOV	[R0+#14], R2
 	MOV	[R0+#12], R1
 	MOV	[R0+#10], R5
@@ -1857,10 +1862,10 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0+#30], R4
 	MOV	R4, [R0+#22]
 	MOV	[R0+#28], R4
-	MOV	R4, [R7]
-	MOV	R5, [R7+#2]
-	MOV	R1, [R7+#4]
-	MOV	R2, [R7+#6]
+	MOV	R4, [R7+#16]
+	MOV	R5, [R7+#18]
+	MOV	R1, [R7+#20]
+	MOV	R2, [R7+#22]
 	MOV	[R0+#14], R2
 	MOV	[R0+#12], R1
 	MOV	[R0+#10], R5
@@ -1899,10 +1904,10 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0+#30], R4
 	MOV	R4, [R0+#22]
 	MOV	[R0+#28], R4
-	MOV	R4, [R7+#8]
-	MOV	R5, [R7+#10]
-	MOV	R1, [R7+#12]
-	MOV	R2, [R7+#14]
+	MOV	R4, [R7+#24]
+	MOV	R5, [R7+#26]
+	MOV	R1, [R7+#28]
+	MOV	R2, [R7+#30]
 	MOV	[R0+#14], R2
 	MOV	[R0+#12], R1
 	MOV	[R0+#10], R5
@@ -1963,26 +1968,26 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	CALL	___fixdfdi
 	MOV	R2, [R0+#10]
 	MOV	R10, [R0+#8]
-	MOV	R4, R2
-	MOV	R5, R10
-	ADD	R5, R9
-	ADDC	R4, R8
+	MOV	R4, R10
+	MOV	R5, R2
+	ADD	R4, R9
+	ADDC	R5, R8
 	MOV	R11, #0
 	MOV	R1, #1
 	MOV	R3, R1
-	CMP	R4, R2
+	CMP	R5, R2
 	JMP	cc_ULT, ?LBB3_68
 ; %bb.67:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit47
 	MOV	R3, R11
 ?LBB3_68:
-	CMP	R5, R10
+	CMP	R4, R10
 	JMP	cc_ULT, ?LBB3_70
 ; %bb.69:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit47
 	MOV	R1, R11
 ?LBB3_70:
 	MOV	R10, [R0+#14]
 	MOV	R11, [R0+#12]
-	CMP	R4, R2
+	CMP	R5, R2
 	JMP	cc_EQ, ?LBB3_72
 ; %bb.71:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit47
 	MOV	R1, R3
@@ -1994,8 +1999,8 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R1, [R0+#34]
 	MOV	[R1+#4], R11
 	MOV	[R1+#6], R10
-	MOV	[R1], R5
-	MOV	[R1+#2], R4
+	MOV	[R1], R4
+	MOV	[R1+#2], R5
 	MOV	R4, R0
 	ADD	R4, #284
 	ADD	R0, #264

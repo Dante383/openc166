@@ -11,7 +11,7 @@ _strcmp:
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
-	MOVBZ	R5, RL4
+	CMP	R4, #0
 	JMP	cc_EQ, ?LBB0_5
 ?LBB0_1:
 	EXTS	R15, #1
@@ -27,7 +27,7 @@ _strcmp:
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
-	MOVBZ	R5, RL4
+	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_1
 ; %bb.3:
 	MOV	R4, #0
@@ -48,7 +48,7 @@ _strcoll:
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
-	MOVBZ	R5, RL4
+	CMP	R4, #0
 	JMP	cc_EQ, ?LBB1_5
 ?LBB1_1:
 	EXTS	R15, #1
@@ -64,7 +64,7 @@ _strcoll:
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
-	MOVBZ	R5, RL4
+	CMP	R4, #0
 	JMP	cc_NE, ?LBB1_1
 ; %bb.3:
 	MOV	R4, #0

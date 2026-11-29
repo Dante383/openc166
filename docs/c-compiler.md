@@ -129,7 +129,7 @@ into `XDATA` and `XCONST` sections (still classes `CHUGE` and
 lengths. The second word of a 32-bit access, and the second byte of an
 unaligned one, carries into the segment. In the other models `_huge` and
 unqualified far data share `HDATA` sections, at most 64 KB in all.
-`_shuge` is `_huge`.
+`_shuge` variables go into `HDATA` sections in every model (see below).
 
 ## Memory map
 
@@ -215,18 +215,32 @@ openc166's `REG167.INC` by `tools/reg_h.py`.
 | `_far`, `_huge`, `_shuge` | pointers and variables anywhere in 16 MB (see below) |
 | `_xnear` | an error |
 
-`_far` and `_huge` pointers are 32 bits, low word first: segment offset
-and segment, a linear address, read and written with `EXTS Rseg, #1`.
-Arithmetic on them is 32-bit. A near pointer converts to either,
-implicitly, through the DPP that selects its page, and `_far` and `_huge`
-convert into each other; making one near is an error. `_mkhp(sof, seg)`
-and `_mkfp(pof, pag)` build one, `_sof`, `_seg`, `_pof` and `_pag` take one
-apart. So code can read and write all 16 MB, for example flash above
-64 KB:
+`_far`, `_huge` and `_shuge` pointers are 32 bits, low word first:
+segment offset and segment, a linear address, read and written with
+`EXTS Rseg, #n` and `[Rw]` or `[Rw+#data16]`; one `EXTS` covers
+consecutive accesses with the same segment (up to four instructions).
+Arithmetic on `_far` and `_huge` pointers is 32-bit, so it carries into the
+segment. A `_shuge` object lies within one segment, as in TASKING:
+arithmetic on its pointers is on the 16-bit segment offset only (it wraps
+within the segment), and their difference is an `int`. A near pointer
+converts to any of them, implicitly, through the DPP that selects its page,
+and they convert into each other; making one near is an error.
+`_mkhp(sof, seg)`, `_mksp(sof, seg)` and `_mkfp(pof, pag)` build one, `_sof`,
+`_seg`, `_pof` and `_pag` take one apart. So code can read and write all
+16 MB, for example flash above 64 KB:
 
 ```c
 const unsigned char _huge *flash = _mkhp(0x0000, 0x08); /* 80000H */
 ```
+
+Code that walks a table within a segment does best with a `_shuge`
+pointer: `p[1] + p[3]` is `EXTS R13, #2 / MOV R5, [R12+#2] /
+MOV R4, [R12+#6]`, where `_huge` adds to both words first. Data that is
+given as page offset and page, as TASKING's `_far` pointers hold it, is
+best read through `_mkfp(pof, pag)` made at each access: it is read with
+`EXTP Rpag, #1` and the page offset as it is (`[Rw+#data16]` after an add
+on it), without converting to a segment offset. The page offset then wraps
+within the page.
 
 TASKING keeps `_far` pointers as page offset and page number instead.
 That layout cannot carry from the offset into the page in 32-bit

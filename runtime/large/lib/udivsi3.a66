@@ -35,26 +35,26 @@ _divmod:
 	MOV	[-R0], R6
 	SUB	R0, #2
 	MOV	R1, R12
-	MOV	R3, #0
+	MOV	R2, #0
 	MOV	R4, [R0+#12]
 	MOV	[R0], R4
-	MOV	R2, [R0+#10]
-	MOV	R11, #32
-	MOV	R8, R3
-	MOV	R10, R3
-	MOV	R4, R3
-	MOV	R5, R3
+	MOV	R3, [R0+#10]
+	MOV	R10, #32
+	MOV	R8, R2
+	MOV	R11, R2
+	MOV	R4, R2
+	MOV	R5, R2
 ?LBB1_1:
 	MOV	R6, R8
 	SHR	R6, #15
-	SHL	R10, #1
-	OR	R10, R6
+	SHL	R11, #1
+	OR	R11, R6
 	MOV	R7, #1
 	MOV	R9, R7
-	CMP	R10, R15
+	CMP	R11, R15
 	JMP	cc_UGE, ?LBB1_3
 ; %bb.2:                                ; %for.body
-	MOV	R9, R3
+	MOV	R9, R2
 ?LBB1_3:
 	SHL	R8, #1
 	MOV	R6, R13
@@ -63,9 +63,9 @@ _divmod:
 	CMP	R6, R14
 	JMP	cc_UGE, ?LBB1_5
 ; %bb.4:                                ; %for.body
-	MOV	R7, R3
+	MOV	R7, R2
 ?LBB1_5:
-	CMP	R10, R15
+	CMP	R11, R15
 	JMP	cc_EQ, ?LBB1_7
 ; %bb.6:                                ; %for.body
 	MOV	R7, R9
@@ -74,13 +74,13 @@ _divmod:
 	CMP	R7, #0
 	JMP	cc_NE, ?LBB1_9
 ; %bb.8:                                ; %for.body
-	MOV	R8, R3
+	MOV	R8, R2
 ?LBB1_9:
 	MOV	R9, R14
 	CMP	R7, #0
 	JMP	cc_NE, ?LBB1_11
 ; %bb.10:                               ; %for.body
-	MOV	R9, R3
+	MOV	R9, R2
 ?LBB1_11:
 	MOV	R12, R1
 	SHR	R12, #15
@@ -94,19 +94,16 @@ _divmod:
 	SHL	R4, #1
 	OR	R4, R7
 	SUB	R6, R9
-	SUBC	R10, R8
-	SUB	R11, #1
+	SUBC	R11, R8
+	SUB	R10, #1
 	MOV	R8, R6
-	CMP	R11, #0
+	CMP	R10, #0
 	JMP	cc_NE, ?LBB1_1
 ; %bb.12:                               ; %for.cond.cleanup
-	MOV	R3, R2
-	ADD	R3, #2
 	MOV	R1, [R0]
-	EXTS	R1, #1
-	MOV	[R3], R10
-	EXTS	R1, #1
-	MOV	[R2], R6
+	EXTS	R1, #2
+	MOV	[R3+#2], R11
+	MOV	[R3], R6
 	ADD	R0, #2
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

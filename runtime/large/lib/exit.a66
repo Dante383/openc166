@@ -26,11 +26,8 @@ _atexit?F	PROC	FAR
 	MOV	R2, #SOF _handlers
 	ADD	R5, R2
 	ADDC	R4, R1
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R13
-	EXTS	R4, #1
+	EXTS	R4, #2
+	MOV	[R5+#2], R13
 	MOV	[R5], R12
 	MOV	R4, #0
 ?LBB0_2:
@@ -58,11 +55,8 @@ _exit?F	PROC	FAR
 	MOV	R2, #SOF _handlers
 	ADD	R4, R2
 	ADDC	R1, R5
-	MOV	R5, R4
-	ADD	R5, #2
-	EXTS	R1, #1
-	MOV	R5, [R5]
-	EXTS	R1, #1
+	EXTS	R1, #2
+	MOV	R5, [R4+#2]
 	MOV	R4, [R4]
 	CALLS	SEG ___c166_icall, SOF ___c166_icall
 	JMP	cc_UC, ?LBB1_1

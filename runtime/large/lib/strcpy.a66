@@ -24,7 +24,6 @@ _strcpy?F	PROC	FAR
 	EXTS	R15, #1
 	MOVB	RL6, [R14]
 	MOVBZ	R6, RL6
-	MOVBZ	R13, RL6
 	ADD	R10, #1
 	ADDC	R11, #0
 	EXTS	R12, #1
@@ -33,7 +32,7 @@ _strcpy?F	PROC	FAR
 	MOV	R15, R2
 	MOV	R3, R10
 	MOV	R12, R11
-	CMP	R13, #0
+	CMP	R6, #0
 	JMP	cc_NE, ?LBB0_1
 ; %bb.2:                                ; %while.end
 	MOV	R6, [R0+]

@@ -135,8 +135,8 @@ e-m:e-p:16:16-i8:8-i16:16-i32:16-i64:16-f32:16-f64:16-a:8-n8:16-S16
 |---|---|---|---|
 | (default in small model), `_near` | 0 | 16-bit, through `DPP0-3` | 4 pages of 16 KB chosen at link time |
 | `_far` | 1 | segment:offset, object within one page | whole 16 MB |
-| `_huge` | 2 | 24-bit linear, object up to 64 KB | whole 16 MB |
-| `_shuge` | 3 | 24-bit linear, object larger than 64 KB | whole 16 MB |
+| `_huge` | 2 | 24-bit linear, 24-bit arithmetic, objects of any size | whole 16 MB |
+| `_shuge` | 5 | 24-bit linear, 16-bit arithmetic, object within one segment | whole 16 MB |
 | `_system` | 4 | 16-bit, page 3 (`DPP3`) | SFRs and internal RAM |
 | `_iram`, `_bita` | 4 + section attribute | as `_system` | internal RAM, bit-addressable RAM |
 
@@ -474,8 +474,10 @@ modules (`--lib`) so only what a program uses is pulled in:
      low word first (offset, then page or segment). Loads and stores
      through them are caught while LLVM legalises the 32-bit address and
      become one pseudo each, printed as `EXTP Rpage, #1` / `EXTS Rseg, #1`
-     and the access, so nothing can come between. Arithmetic is 32-bit
-     (`_shuge` is the same as `_huge`). Near to far/huge reads the DPP
+     and the access, so nothing can come between. Arithmetic is 32-bit.
+     `_shuge` (address space 5, a 16-bit index in the data layout) has
+     its GEPs made adds on the segment offset after CodeGenPrepare. Near
+     to far/huge reads the DPP
      that selects the page (DPP0 at 0FE00H); far and huge convert
      arithmetically. Checked by reading flash above 64 KB on the simulated
      5WY19.

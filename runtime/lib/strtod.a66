@@ -21,6 +21,7 @@ _strtod?F	PROC	FAR
 	MOV	[R0+#32], R4
 	MOV	[R0+#40], R6
 ?LBB0_1:
+	MOV	R7, R6
 	MOVB	RL4, [R6+]
 	MOVBZ	R4, RL4
 	MOV	R12, R4
@@ -28,12 +29,13 @@ _strtod?F	PROC	FAR
 	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_1
 ; %bb.2:                                ; %while.end
-	MOVB	RL4, [R6+#65535]
+	MOVB	RL4, [R7]
 	MOVBZ	R4, RL4
-	CMP	R4, #43
+	CMP	R4, #45
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.3:                                ; %while.end
-	CMP	R4, #45
+	MOV	R5, #1
+	CMP	R4, #43
 	JMP	cc_NE, ?LBB0_7
 ?LBB0_4:
 	MOV	R5, #1
@@ -46,9 +48,8 @@ _strtod?F	PROC	FAR
 	MOVB	RL4, [R6]
 	JMP	cc_UC, ?LBB0_8
 ?LBB0_7:
-	SUB	R6, #1
-	MOV	R5, #1
 	MOV	[R0+#30], R5
+	MOV	R6, R7
 ?LBB0_8:
 	MOVBZ	R12, RL4
 	CALLS	SEG _isdigit, SOF _isdigit
@@ -140,8 +141,8 @@ _strtod?F	PROC	FAR
 	MOV	[R0+#42], R5
 	MOV	R7, R8
 	MOV	R8, [R0+#36]
-	MOV	[R0+#44], R6
 ?LBB0_15:
+	MOV	[R0+#48], R5
 	MOV	R9, R6
 	ADD	R9, R5
 	MOVB	RL4, [R9+#1]
@@ -149,12 +150,11 @@ _strtod?F	PROC	FAR
 	SUB	R12, #48
 	MOV	R13, R12
 	ASHR	R13, #15
-	MOV	R6, R5
 	CALLS	SEG ___floatsidf, SOF ___floatsidf
 	MOV	R4, [R0]
-	MOV	[R0+#48], R4
-	MOV	R4, [R0+#2]
 	MOV	[R0+#46], R4
+	MOV	R4, [R0+#2]
+	MOV	[R0+#44], R4
 	MOV	R5, R7
 	MOV	R7, [R0+#4]
 	MOV	R1, R8
@@ -182,9 +182,9 @@ _strtod?F	PROC	FAR
 	MOV	[R0], R4
 	MOV	[R0+#14], R8
 	MOV	[R0+#12], R7
-	MOV	R4, [R0+#46]
+	MOV	R4, [R0+#44]
 	MOV	[R0+#10], R4
-	MOV	R4, [R0+#48]
+	MOV	R4, [R0+#46]
 	MOV	[R0+#8], R4
 	CALLS	SEG ___adddf3, SOF ___adddf3
 	MOV	R7, [R0+#22]
@@ -196,8 +196,7 @@ _strtod?F	PROC	FAR
 	MOVB	RL4, [R9+#2]
 	MOVBZ	R12, RL4
 	CALLS	SEG _isdigit, SOF _isdigit
-	MOV	R5, R6
-	MOV	R6, [R0+#44]
+	MOV	R5, [R0+#48]
 	ADD	R5, #1
 	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_15

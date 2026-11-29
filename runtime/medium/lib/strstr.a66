@@ -15,13 +15,13 @@ _strstr:
 	EXTS	R15, #1
 	MOVB	RL1, [R14]
 	MOVBZ	R1, RL1
-	MOVBZ	R2, RL1
+	CMP	R1, #0
 	JMP	cc_EQ, ?LBB0_7
 ?LBB0_1:
 	EXTS	R5, #1
 	MOVB	RL2, [R4]
 	MOVBZ	R2, RL2
-	MOVBZ	R2, RL2
+	CMP	R2, #0
 	JMP	cc_EQ, ?LBB0_6
 ; %bb.2:                                ; %land.rhs.preheader
 	MOV	R6, R1
@@ -43,7 +43,7 @@ _strstr:
 	EXTS	R3, #1
 	MOVB	RL6, [R2]
 	MOVBZ	R6, RL6
-	MOVBZ	R12, RL6
+	CMP	R6, #0
 	JMP	cc_NE, ?LBB0_3
 	JMP	cc_UC, ?LBB0_7
 ?LBB0_5:

@@ -60,20 +60,14 @@ _modf?F	PROC	FAR
 	ADD	R3, #78
 	JB	R2.0, ?LBB0_8
 ; %bb.7:                                ; %if.then.i.i
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R9
-	EXTS	R4, #1
+	EXTS	R4, #2
+	MOV	[R5+#2], R9
 	MOV	[R5], R8
 	ADD	R5, #4
 	ADDC	R4, #0
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R6
-	EXTS	R4, #1
+	EXTS	R4, #2
 	MOV	[R5], R7
+	MOV	[R5+#2], R6
 	JMP	cc_UC, ?LBB0_19
 ?LBB0_8:
 	MOV	R2, R8
@@ -83,20 +77,14 @@ _modf?F	PROC	FAR
 	OR	R1, R2
 	JMP	cc_NE, ?LBB0_10
 ; %bb.9:                                ; %if.then3.i.i
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R9
-	EXTS	R4, #1
+	EXTS	R4, #2
+	MOV	[R5+#2], R9
 	MOV	[R5], R8
 	ADD	R5, #4
 	ADDC	R4, #0
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R6
-	EXTS	R4, #1
+	EXTS	R4, #2
 	MOV	[R5], R7
+	MOV	[R5+#2], R6
 	AND	R6, #32768
 	MOV	R8, #0
 	MOV	R9, R8
@@ -188,20 +176,14 @@ _modf?F	PROC	FAR
 	AND	R10, #65520
 	OR	R10, R2
 ?LBB0_15:
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R12
-	EXTS	R4, #1
+	EXTS	R4, #2
+	MOV	[R5+#2], R12
 	MOV	[R5], R3
 	ADD	R5, #4
 	ADDC	R4, #0
-	MOV	R1, R5
-	ADD	R1, #2
-	EXTS	R4, #1
-	MOV	[R1], R10
-	EXTS	R4, #1
+	EXTS	R4, #2
 	MOV	[R5], R14
+	MOV	[R5+#2], R10
 	MOV	[R0+#28], R12
 	MOV	[R0+#10], R12
 	MOV	[R0+#26], R3

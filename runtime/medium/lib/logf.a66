@@ -122,22 +122,16 @@ __ZN16__llvm_libc_c1664math4logfEf:
 	MOV	R10, R12
 	ADD	R3, #4
 	ADDC	R10, #0
-	MOV	R13, R3
-	ADD	R13, #2
-	EXTS	R10, #1
-	MOV	R13, [R13]
-	MOV	R14, R11
-	ADD	R14, #2
-	EXTS	R12, #1
-	MOV	R14, [R14]
-	EXTS	R10, #1
-	MOV	R3, [R3]
-	EXTS	R12, #1
+	EXTS	R10, #2
+	MOV	R13, [R3]
+	MOV	R3, [R3+#2]
+	EXTS	R12, #2
 	MOV	R10, [R11]
+	MOV	R11, [R11+#2]
+	MOV	[R0+#10], R11
 	MOV	[R0+#8], R10
-	MOV	[R0+#12], R3
-	MOV	[R0+#10], R14
-	MOV	[R0+#14], R13
+	MOV	[R0+#14], R3
+	MOV	[R0+#12], R13
 	MOV	[R0+#6], R2
 	MOV	[R0+#4], R1
 	MOV	[R0+#2], R5
@@ -251,37 +245,31 @@ __ZN16__llvm_libc_c1664math4logfEf:
 	MOV	[R0], R4
 	CALL	___adddf3
 	MOV	R4, [R0+#16]
-	MOV	[R0+#36], R4
-	MOV	R4, [R0+#18]
 	MOV	[R0+#32], R4
-	MOV	R4, [R0+#20]
+	MOV	R4, [R0+#18]
 	MOV	[R0+#28], R4
+	MOV	R4, [R0+#20]
+	MOV	[R0+#26], R4
 	MOV	R4, [R0+#22]
 	MOV	[R0+#24], R4
 	MOV	R4, #SEG __ZN16__llvm_libc_c16625common_constants_internal5LOG_RE
 	MOV	R5, #SOF __ZN16__llvm_libc_c16625common_constants_internal5LOG_RE
 	ADD	R6, R5
 	ADDC	R8, R4
-	MOV	R4, R6
-	MOV	R5, R8
-	ADD	R4, #4
-	ADDC	R5, #0
-	MOV	R1, R4
-	ADD	R1, #2
-	EXTS	R5, #1
-	MOV	R1, [R1]
-	MOV	R2, R6
-	ADD	R2, #2
-	EXTS	R8, #1
-	MOV	R2, [R2]
-	EXTS	R5, #1
-	MOV	R4, [R4]
-	EXTS	R8, #1
+	MOV	R4, R8
+	MOV	R5, R6
+	ADD	R5, #4
+	ADDC	R4, #0
+	EXTS	R4, #2
+	MOV	R1, [R5]
+	MOV	R4, [R5+#2]
+	EXTS	R8, #2
 	MOV	R5, [R6]
-	MOV	[R0], R5
-	MOV	[R0+#4], R4
+	MOV	R2, [R6+#2]
 	MOV	[R0+#2], R2
-	MOV	[R0+#6], R1
+	MOV	[R0], R5
+	MOV	[R0+#6], R4
+	MOV	[R0+#4], R1
 	MOV	R4, [R0+#60]
 	MOV	[R0+#14], R4
 	MOV	R4, [R0+#62]
@@ -292,11 +280,11 @@ __ZN16__llvm_libc_c1664math4logfEf:
 	MOV	R4, [R0+#16]
 	MOV	[R0+#38], R4
 	MOV	R4, [R0+#18]
-	MOV	[R0+#34], R4
+	MOV	[R0+#36], R4
 	MOV	R4, [R0+#20]
-	MOV	[R0+#30], R4
+	MOV	[R0+#34], R4
 	MOV	R4, [R0+#22]
-	MOV	[R0+#26], R4
+	MOV	[R0+#30], R4
 	MOV	R12, [R0+#58]
 	MOV	R13, R12
 	ASHR	R13, #15
@@ -328,11 +316,11 @@ __ZN16__llvm_libc_c1664math4logfEf:
 	CALL	___muldf3
 	MOV	R4, [R0+#24]
 	MOV	[R0+#14], R4
-	MOV	R4, [R0+#28]
+	MOV	R4, [R0+#26]
 	MOV	[R0+#12], R4
-	MOV	R4, [R0+#32]
+	MOV	R4, [R0+#28]
 	MOV	[R0+#10], R4
-	MOV	R4, [R0+#36]
+	MOV	R4, [R0+#32]
 	MOV	[R0+#8], R4
 	MOV	R4, [R0+#22]
 	MOV	[R0+#6], R4
@@ -356,11 +344,11 @@ __ZN16__llvm_libc_c1664math4logfEf:
 	MOV	[R0+#10], R5
 	MOV	[R0+#8], R4
 	CALL	___muldf3
-	MOV	R4, [R0+#26]
-	MOV	[R0+#14], R4
 	MOV	R4, [R0+#30]
-	MOV	[R0+#12], R4
+	MOV	[R0+#14], R4
 	MOV	R4, [R0+#34]
+	MOV	[R0+#12], R4
+	MOV	R4, [R0+#36]
 	MOV	[R0+#10], R4
 	MOV	R4, [R0+#38]
 	MOV	[R0+#8], R4

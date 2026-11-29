@@ -1270,6 +1270,120 @@ int roundtrip(void) {
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class FarAccessTest(unittest.TestCase):
+    """Reads and writes through _huge/_shuge/_far pointers: [Rw+#data16]
+    and one EXTS for consecutive accesses with the same segment, _shuge
+    arithmetic on the segment offset only (it wraps where _huge carries),
+    a pointer from _mkfp read with EXTP, bytes compared with CMPB, and a
+    search loop that keeps one induction variable."""
+
+    SOURCE = r"""
+#include <c166.h>
+unsigned disp(const unsigned _huge *p) { return p[1] + p[3]; }
+unsigned sdisp(const unsigned _shuge *p) { return p[1] + p[3]; }
+unsigned huge_at(unsigned seg, unsigned sof) { return disp(_mkhp(sof, seg)); }
+unsigned shuge_at(unsigned seg, unsigned sof) { return sdisp(_mksp(sof, seg)); }
+unsigned mixed(const unsigned char _shuge *p) { return p[0] + (p[1] << 4) + *(const unsigned _shuge *)(p + 2); }
+unsigned mixed_at(unsigned seg, unsigned sof) { return mixed(_mksp(sof, seg)); }
+unsigned far_rd(unsigned off, unsigned pag) { return *(const unsigned _far *)_mkfp(off, pag); }
+unsigned far_rd2(unsigned off, unsigned pag) {
+  return *(const unsigned char _far *)_mkfp(off + 1, pag) + *(const unsigned _far *)_mkfp(off + 4, pag);
+}
+unsigned bytes(const unsigned char _huge *p, unsigned x)
+{ unsigned char a = p[0], b = p[1]; x &= 0xFF; return x < a ? a : b - a; }
+unsigned bytes_at(unsigned seg, unsigned sof, unsigned x) { return bytes(_mkhp(sof, seg), x); }
+/* The last word at or below x in an ascending table of n words, and its
+   position: the index is used after the loop. */
+unsigned srch(const unsigned _shuge *t, unsigned n, unsigned x) {
+  const unsigned _shuge *p = t + n;
+  do p--; while (p != t && x < *p);
+  return (unsigned)(p - t) * 100 + *p;
+}
+unsigned tab[8];
+unsigned srch_ram(unsigned x) {
+  for (unsigned i = 0; i < 8; i++)
+    tab[i] = 1000 + 700 * i;
+  return srch((const unsigned _shuge *)tab, 8, x);
+}
+int arr[6];
+int stores(int v) {
+  int _shuge *p = (int _shuge *)arr;
+  p[1] = v;
+  p[3] = v + 1;
+  ((char _shuge *)p)[10] = (char)v;
+  int _huge *h = (int _huge *)arr;
+  h[4] = v + 2;
+  return arr[1] + arr[3] + arr[4] + arr[5];
+}
+"""
+
+    def test_far_accesses(self):
+        image = bytes((i * 37 + (i >> 8)) & 0xFF for i in range(0x80000))
+        # The flash is at 0 and again at 80000H.
+        def b(a):
+            return image[a & 0x7FFFF]
+        def w(a):
+            return b(a) | b(a + 1) << 8
+        classes = {
+            "CPROGRAM": [(0xF200, 0xF8FF)],
+            "CNEARROM": [(0xF200, 0xF8FF)],
+            "CNEAR": [(0xF900, 0xF9FF)],
+        }
+        for opt in ("-O2", "-Os"):
+            p = Program([self.SOURCE], opt=opt, image=image, board="5wy19", classes=classes)
+            for seg, sof in ((8, 0x1234), (9, 0xFFF8), (9, 0xFFFC), (3, 0x0000)):
+                base = seg << 16
+                lo, _, _ = p.call("huge_at", seg, sof)
+                # _huge: a linear address, carrying into the next segment.
+                want = w(base + sof + 2) + w(base + sof + 6)
+                self.assertEqual(lo, want & 0xFFFF, f"{opt} huge_at({seg:#x}, {sof:#x})")
+                lo, _, _ = p.call("shuge_at", seg, sof)
+                # _shuge: the segment offset wraps within the segment.
+                want = w(base + ((sof + 2) & 0xFFFF)) + w(base + ((sof + 6) & 0xFFFF))
+                self.assertEqual(lo, want & 0xFFFF, f"{opt} shuge_at({seg:#x}, {sof:#x})")
+                if sof <= 0xFFF0:
+                    lo, _, _ = p.call("mixed_at", seg, sof)
+                    want = b(base + sof) + (b(base + sof + 1) << 4) + w(base + sof + 2)
+                    self.assertEqual(lo, want & 0xFFFF, f"{opt} mixed_at({seg:#x}, {sof:#x})")
+            for pag, off in ((0x21, 0x0124), (0x1F, 0x3FFC), (0x05, 0xC010)):
+                base = pag << 14
+                lo, _, _ = p.call("far_rd", off, pag)
+                self.assertEqual(lo, w(base + (off & 0x3FFF)), f"{opt} far_rd({off:#x}, {pag:#x})")
+                lo, _, _ = p.call("far_rd2", off, pag)
+                want = b(base + ((off + 1) & 0x3FFF)) + w(base + ((off + 4) & 0x3FFF))
+                self.assertEqual(lo, want & 0xFFFF, f"{opt} far_rd2({off:#x}, {pag:#x})")
+            for sof in range(0x2000, 0x2040, 3):
+                for x in (0, 0x40, 0x80, 0xFF, 0x1C0):
+                    lo, _, _ = p.call("bytes_at", 7, sof, x)
+                    b0, b1 = b(0x70000 + sof), b(0x70000 + sof + 1)
+                    want = b0 if (x & 0xFF) < b0 else (b1 - b0) & 0xFFFF
+                    self.assertEqual(lo, want, f"{opt} bytes_at({sof:#x}, {x:#x})")
+            words = [1000 + 700 * i for i in range(8)]
+            for x in (0, 999, 1000, 1001, 3099, 3100, 5899, 5900, 0xFFFF):
+                i = max([j for j in range(8) if words[j] <= x] or [0])
+                lo, _, _ = p.call("srch_ram", x)
+                self.assertEqual(lo, (i * 100 + words[i]) & 0xFFFF, f"{opt} srch_ram({x})")
+            for v in (0x1234, 0x7FFF, 0xFFFF):
+                lo, _, s = p.call("stores", v)
+                a = p.address("_arr")
+                self.assertEqual(s.read16(a + 2), v)
+                self.assertEqual(s.read16(a + 6), (v + 1) & 0xFFFF)
+                self.assertEqual(s.read16(a + 8), (v + 2) & 0xFFFF)
+                self.assertEqual(s.read16(a + 10) & 0xFF, v & 0xFF)
+            asm = p.asm[-1][1]
+            def body(name):
+                return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+            self.assertRegex(body("sdisp"), r"EXTS\tR13, #2\n\tMOV\tR\d+, \[R12\+#2\]\n\tMOV\tR\d+, \[R12\+#6\]")
+            self.assertNotIn("ADDC", body("sdisp"))
+            self.assertIn("ADDC", body("disp"))
+            self.assertRegex(body("far_rd"), r"EXTP\tR13, #1\n\tMOV\tR4, \[R12\]\n\tRETS")
+            self.assertNotIn("SHL", body("far_rd"))
+            self.assertNotIn("SHL", body("far_rd2"))
+            self.assertRegex(body("bytes"), r"CMPB\tRL\d+, RL\d+")
+            self.assertNotIn("ADDC", body("srch"))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up

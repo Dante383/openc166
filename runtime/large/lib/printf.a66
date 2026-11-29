@@ -139,7 +139,6 @@ _flush:
 	MOV	[-R0], R8
 	MOV	[-R0], R7
 	MOV	[-R0], R6
-	SUB	R0, #2
 	MOV	R14, R13
 	MOV	R13, R12
 	MOV	R6, R13
@@ -152,14 +151,10 @@ _flush:
 	JMP	cc_EQ, ?LBB2_3
 ; %bb.1:                                ; %land.lhs.true
 	MOV	R8, R14
-	MOV	R5, R13
 	MOV	R9, R13
-	ADD	R9, #2
-	EXTS	R8, #1
-	MOV	R4, [R9]
-	MOV	[R0], R5
-	EXTS	R8, #1
-	MOV	R5, [R5]
+	EXTS	R8, #2
+	MOV	R4, [R9+#2]
+	MOV	R5, [R9]
 	EXTS	R4, #1
 	MOV	R12, [R5]
 	ADD	R13, #6
@@ -170,11 +165,9 @@ _flush:
 	CMP	R4, R5
 	JMP	cc_EQ, ?LBB2_3
 ; %bb.2:                                ; %if.then
-	EXTS	R8, #1
-	MOV	R4, [R9]
-	MOV	R5, [R0]
-	EXTS	R8, #1
-	MOV	R5, [R5]
+	EXTS	R8, #2
+	MOV	R4, [R9+#2]
+	MOV	R5, [R9]
 	ADD	R5, #4
 	ADDC	R4, #0
 	EXTS	R4, #1
@@ -187,7 +180,6 @@ _flush:
 	MOV	R4, #0
 	EXTS	R7, #1
 	MOV	[R6], R4
-	ADD	R0, #2
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]
 	MOV	R8, [R0+]
