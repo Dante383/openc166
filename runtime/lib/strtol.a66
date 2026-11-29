@@ -152,15 +152,15 @@ _convert:
 	MOV	R7, #0
 	MOV	R4, [R0+#4]
 	MOV	[R4], R7
-	MOV	R9, R7
+	MOV	R8, R7
 	MOV	R6, R7
 ?LBB1_22:
-	MOV	R8, [R0+#12]
-	ADD	R8, R9
-	MOVB	RL4, [R8]
+	MOV	R9, [R0+#12]
+	ADD	R9, R8
+	MOVB	RL4, [R9]
 	MOVBZ	R12, RL4
 	CALLS	SEG _isdigit, SOF _isdigit
-	MOVB	RL5, [R8]
+	MOVB	RL5, [R9]
 	MOVBZ	R12, RL5
 	CMP	R4, #0
 	JMP	cc_EQ, ?LBB1_24
@@ -177,7 +177,7 @@ _convert:
 	JMP	cc_EQ, ?LBB1_41
 ; %bb.25:                               ; %if.then47
 	MOV	R4, [R0+#12]
-	ADD	R4, R9
+	ADD	R4, R8
 	MOVB	RL4, [R4]
 	MOVBZ	R12, RL4
 	OR	R12, #32
@@ -220,27 +220,26 @@ _convert:
 	JMP	cc_NE, ?LBB1_40
 ; %bb.34:                               ; %land.lhs.true63
 	MOV	R4, [R0+#14]
-	MUL	R4, R3
-	MOV	R1, MDL
-	CPL	R1
+	MULU	R4, R3
+	MOV	R2, MDL
+	MOV	R1, MDH
+	CPL	R2
 	MOV	R4, #1
 	MOV	R5, R4
-	CMP	R1, R12
+	CMP	R2, R12
 	JMP	cc_UGE, ?LBB1_36
 ; %bb.35:                               ; %land.lhs.true63
 	MOV	R5, #0
 ?LBB1_36:
-	MOV	R10, [R0+#14]
-	MULU	R10, R3
-	MOV	R1, MDH
 	MOV	R2, [R0+#10]
+	MOV	R10, [R0+#14]
 	MUL	R10, R2
 	MOV	R2, MDL
-	ADD	R2, R1
-	MUL	R11, R3
-	MOV	R1, MDL
 	ADD	R1, R2
-	CMP	R1, #65535
+	MUL	R11, R3
+	MOV	R2, MDL
+	ADD	R2, R1
+	CMP	R2, #65535
 	JMP	cc_EQ, ?LBB1_38
 ; %bb.37:                               ; %land.lhs.true63
 	MOV	R5, R4
@@ -252,31 +251,31 @@ _convert:
 	MOV	[R5], R4
 ?LBB1_40:
 	MULU	R7, R3
-	MOV	R4, MDH
-	MOV	R5, [R0+#10]
-	MUL	R7, R5
-	MOV	R5, MDL
-	ADD	R5, R4
+	MOV	R4, MDL
+	MOV	R5, MDH
+	MOV	R1, [R0+#10]
+	MUL	R7, R1
+	MOV	R1, MDL
+	ADD	R1, R5
 	MUL	R6, R3
 	MOV	R6, MDL
-	ADD	R6, R5
-	MUL	R7, R3
-	MOV	R7, MDL
-	MOV	R4, R12
-	ASHR	R4, #15
-	ADD	R7, R12
-	ADDC	R6, R4
-	ADD	R9, #1
+	ADD	R6, R1
+	MOV	R5, R12
+	ASHR	R5, #15
+	ADD	R4, R12
+	ADDC	R6, R5
+	ADD	R8, #1
+	MOV	R7, R4
 	JMP	cc_UC, ?LBB1_22
 ?LBB1_41:
 	MOV	R4, [R0+#2]
 	JMP	cc_EQ, ?LBB1_45
 ; %bb.42:                               ; %if.then75
 	MOV	R5, [R0]
-	CMP	R9, #0
+	CMP	R8, #0
 	JMP	cc_EQ, ?LBB1_44
 ; %bb.43:                               ; %if.then75
-	MOV	R5, R8
+	MOV	R5, R9
 ?LBB1_44:
 	MOV	[R4], R5
 ?LBB1_45:

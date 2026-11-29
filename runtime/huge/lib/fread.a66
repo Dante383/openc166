@@ -22,15 +22,15 @@ _fread?F	PROC	FAR
 	MUL	R5, R15
 	MOV	R1, MDL
 	MULU	R5, R14
-	MOV	R2, MDH
-	ADD	R2, R1
+	MOV	R2, MDL
+	MOV	R5, MDH
+	ADD	R5, R1
+	MOV	[R0+#2], R14
 	MUL	R4, R14
 	MOV	R9, MDL
-	ADD	R9, R2
-	MOV	[R0+#2], R14
-	MUL	R5, R14
-	MOV	R6, MDL
-	MOV	R4, R6
+	ADD	R9, R5
+	MOV	[R0+#8], R2
+	MOV	R4, R2
 	OR	R4, R9
 	MOV	R8, #0
 	MOV	[R0], R8
@@ -38,14 +38,13 @@ _fread?F	PROC	FAR
 	JMP	cc_EQ, ?LBB0_10
 ; %bb.1:                                ; %for.body.preheader
 	MOV	R4, [R0+#28]
-	MOV	[R0+#8], R4
-	MOV	R4, [R0+#26]
 	MOV	[R0+#6], R4
+	MOV	R6, [R0+#26]
 	MOV	R7, #0
 	MOV	R8, R7
 ?LBB0_2:
-	MOV	R12, [R0+#6]
-	MOV	R13, [R0+#8]
+	MOV	R12, R6
+	MOV	R13, [R0+#6]
 	CALLS	SEG _fgetc, SOF _fgetc
 	CMP	R4, #65535
 	JMP	cc_EQ, ?LBB0_11
@@ -62,24 +61,23 @@ _fread?F	PROC	FAR
 	MOV	R4, #1
 	MOV	R5, R4
 	CMP	R8, R9
-	JMP	cc_UGE, ?LBB0_7
+	JMP	cc_ULT, ?LBB0_5
 ; %bb.4:                                ; %for.inc
-	CMP	R7, R6
-	JMP	cc_UGE, ?LBB0_8
+	MOV	R5, R1
 ?LBB0_5:
+	MOV	R2, [R0+#8]
+	CMP	R7, R2
+	JMP	cc_UGE, ?LBB0_8
+; %bb.6:                                ; %for.inc
 	CMP	R8, R9
 	JMP	cc_NE, ?LBB0_9
-?LBB0_6:
+?LBB0_7:
 	JB	R4.0, ?LBB0_2
 	JMP	cc_UC, ?LBB0_11
-?LBB0_7:
-	MOV	R5, R1
-	CMP	R7, R6
-	JMP	cc_ULT, ?LBB0_5
 ?LBB0_8:
 	MOV	R4, R1
 	CMP	R8, R9
-	JMP	cc_EQ, ?LBB0_6
+	JMP	cc_EQ, ?LBB0_7
 ?LBB0_9:
 	MOV	R4, R5
 	JB	R4.0, ?LBB0_2

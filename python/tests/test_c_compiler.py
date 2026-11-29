@@ -789,6 +789,107 @@ long ssub32(long a, long b) { long s; if (__builtin_sub_overflow(a, b, &s)) s = 
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class MultiplyFlagsTest(unittest.TestCase):
+    """A 16x16->32 multiply is one MUL/MULU, a zero test of the product
+    jumps on the Z flag MULU sets (the halves read from MDH:MDL after the
+    jump, or 0 where the product was zero), the 32-bit signed overflow is
+    the V flag after ADDC/SUBC, and whether two bits differ is BCMP."""
+
+    SRC = r"""
+unsigned g;
+unsigned long mul(unsigned a, unsigned b) { return (unsigned long)a * b; }
+long smul(int a, int b) { return (long)a * b; }
+unsigned mulhi_nz(unsigned a, unsigned b) { unsigned long p = (unsigned long)a * b; return p == 0 ? 7 : (unsigned)(p >> 16); }
+unsigned interp(unsigned a, unsigned b, unsigned c) { unsigned long p = (unsigned long)a * b; g = 0; if (p) g = p / c; return (unsigned)(p >> 16) + g; }
+unsigned mul_lo(unsigned a, unsigned b) { unsigned long p = (unsigned long)a * b; if (p) return (unsigned)p ^ (unsigned)(p >> 16); return (unsigned)p + 5; }
+long smul_nz(int a, int b) { long p = (long)a * b; return p ? p : -1L; }
+long sadd32(long a, long b) { long r; if (__builtin_add_overflow(a, b, &r)) return r < 0 ? 0x7FFFFFFFL : (long)0x80000000UL; return r; }
+long ssub32(long a, long b) { long r; if (__builtin_sub_overflow(a, b, &r)) return r < 0 ? 0x7FFFFFFFL : (long)0x80000000UL; return r; }
+int ovf32(long a, long b) { long r; return __builtin_add_overflow(a, b, &r); }
+int bits87(int s) { return (s ^ (s >> 1)) & 0x80 ? 3 : 5; }
+int bits107(unsigned s) { if ((s ^ (s << 3)) & 0x400) return 9; return 4; }
+"""
+
+    def test_multiply(self):
+        import random
+        rnd = random.Random(8)
+        p = Program([self.SRC], opt="-O2")
+        edge = [0, 1, 2, 3, 0x7FFF, 0x8000, 0xFFFF, 0x1234]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(rnd.randrange(0x10000), rnd.randrange(0x10000)) for _ in range(30)]
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        M = 0xFFFFFFFF
+        for a, b in pairs:
+            prod = a * b
+            lo, hi, _ = p.call("mul", a, b)
+            self.assertEqual(lo | hi << 16, prod, f"mul({a:#x}, {b:#x})")
+            sp = (s16(a) * s16(b)) & M
+            lo, hi, _ = p.call("smul", a, b)
+            self.assertEqual(lo | hi << 16, sp, f"smul({a:#x}, {b:#x})")
+            lo, hi, _ = p.call("smul_nz", a, b)
+            self.assertEqual(lo | hi << 16, sp if sp else M, f"smul_nz({a:#x}, {b:#x})")
+            lo, _, _ = p.call("mulhi_nz", a, b)
+            self.assertEqual(lo, 7 if prod == 0 else prod >> 16, f"mulhi_nz({a:#x}, {b:#x})")
+            lo, _, _ = p.call("mul_lo", a, b)
+            want = ((prod & 0xFFFF) ^ (prod >> 16)) if prod else 5
+            self.assertEqual(lo, want, f"mul_lo({a:#x}, {b:#x})")
+            c = (b | 1) & 0xFFFF
+            lo, _, _ = p.call("interp", a, b, c)
+            q = (prod // c) & 0xFFFF if prod else 0
+            self.assertEqual(lo, ((prod >> 16) + q) & 0xFFFF, f"interp({a:#x}, {b:#x}, {c:#x})")
+        asm = p.asm[-1][1]
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        self.assertEqual(body("mul").count("MUL"), 1)
+        self.assertEqual(body("smul").count("MUL"), 1)
+        nz = body("mulhi_nz")
+        self.assertNotIn("CMP", nz)
+        self.assertNotIn("OR", nz)
+        self.assertIn("JMP\tcc_EQ", nz)
+
+    def test_overflow_and_bits(self):
+        import random
+        rnd = random.Random(9)
+        p = Program([self.SRC], opt="-O2")
+        edge = [0, 1, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(rnd.randrange(1 << 32), rnd.randrange(1 << 32)) for _ in range(20)]
+        M = 0xFFFFFFFF
+        def s32(v):
+            return v - (1 << 32) if v & 0x80000000 else v
+        def sat(v):
+            if v > (1 << 31) - 1:
+                return (1 << 31) - 1
+            if v < -(1 << 31):
+                return (1 << 31) & M
+            return v & M
+        for a, b in pairs:
+            regs, stack = place([[a & 0xFFFF, a >> 16], [b & 0xFFFF, b >> 16]])
+            lo, hi, _ = p.call_placed("sadd32", regs, stack)
+            self.assertEqual(lo | hi << 16, sat(s32(a) + s32(b)), f"sadd32({a:#x}, {b:#x})")
+            lo, hi, _ = p.call_placed("ssub32", regs, stack)
+            self.assertEqual(lo | hi << 16, sat(s32(a) - s32(b)), f"ssub32({a:#x}, {b:#x})")
+            lo, _, _ = p.call_placed("ovf32", regs, stack)
+            r = s32(a) + s32(b)
+            self.assertEqual(lo, int(not -(1 << 31) <= r < (1 << 31)), f"ovf32({a:#x}, {b:#x})")
+        for v in list(range(0, 0x10000, 0x3F)) + [0x80, 0x100, 0x180, 0x7F, 0xFFFF]:
+            lo, _, _ = p.call("bits87", v)
+            self.assertEqual(lo, 3 if ((v >> 8) ^ (v >> 7)) & 1 else 5, f"bits87({v:#x})")
+            lo, _, _ = p.call("bits107", v)
+            self.assertEqual(lo, 9 if ((v >> 10) ^ (v >> 7)) & 1 else 4, f"bits107({v:#x})")
+        asm = p.asm[-1][1]
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        add = body("sadd32")
+        self.assertIn("ADDC", add)
+        self.assertIn("JMP\tcc_NV", add)
+        self.assertNotIn("XOR\tR13", add)
+        self.assertIn("BCMP", body("bits87"))
+        self.assertIn("BCMP", body("bits107"))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NearDataDppTest(unittest.TestCase):
     """Near data where the DPPs are not 0..3, as in the 5WY19 application
     (DPP0 = 24H, DPP1 = 28H, DPP2 = 25H, DPP3 = 3): constants in flash page

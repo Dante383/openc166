@@ -486,31 +486,29 @@ _calloc?F	PROC	FAR
 ?LBB2_5:
 	AND	R5, R1
 	MULU	R15, R12
-	MOV	R2, MDH
-	MOV	R1, R4
-	CMP	R2, #0
+	MOV	R1, MDL
+	MOV	R3, MDH
+	MOV	R2, R4
+	CMP	R3, #0
 	JMP	cc_NE, ?LBB2_7
 ; %bb.6:                                ; %land.lhs.true
-	MOV	R1, R6
+	MOV	R2, R6
 ?LBB2_7:
-	OR	R5, R1
+	OR	R5, R2
 	MULU	R13, R14
-	MOV	R2, MDH
-	MOV	R1, R4
-	CMP	R2, #0
+	MOV	R2, MDL
+	MOV	R10, MDH
+	MOV	R3, R4
+	CMP	R10, #0
 	JMP	cc_NE, ?LBB2_9
 ; %bb.8:                                ; %land.lhs.true
-	MOV	R1, R6
+	MOV	R3, R6
 ?LBB2_9:
-	OR	R5, R1
-	MUL	R13, R14
-	MOV	R1, MDL
-	MUL	R15, R12
-	MOV	R2, MDL
-	ADD	R2, R1
+	OR	R5, R3
+	ADD	R1, R2
 	MULU	R14, R12
-	MOV	R1, MDH
-	ADD	R2, R1
+	MOV	R2, MDH
+	ADD	R1, R2
 	JMP	cc_C, ?LBB2_11
 ; %bb.10:                               ; %land.lhs.true
 	MOV	R4, R6
@@ -520,25 +518,24 @@ _calloc?F	PROC	FAR
 	JB	R5.0, ?LBB2_15
 ?LBB2_12:
 	MULU	R14, R12
+	MOV	R8, MDL
 	MOV	R4, MDH
 	MUL	R14, R13
 	MOV	R5, MDL
 	ADD	R5, R4
 	MUL	R15, R12
-	MOV	R8, MDL
-	ADD	R8, R5
-	MUL	R14, R12
 	MOV	R9, MDL
-	MOV	R12, R9
-	MOV	R13, R8
+	ADD	R9, R5
+	MOV	R12, R8
+	MOV	R13, R9
 	CALLS	SEG _malloc, SOF _malloc
 	MOV	R6, R4
 	MOV	R7, R5
 	OR	R4, R7
 	JMP	cc_EQ, ?LBB2_14
 ; %bb.13:                               ; %if.then2
-	MOV	[R0+#2], R8
-	MOV	[R0], R9
+	MOV	[R0+#2], R9
+	MOV	[R0], R8
 	MOV	R14, #0
 	MOV	R12, R6
 	MOV	R13, R7
