@@ -1242,24 +1242,24 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0+#34], R4
 	MOV	R4, [R0+#284]
 	SUB	R4, #23
-	MOV	R5, #0
+	MOV	R7, #0
 ?LBB3_1:
-	MOV	R7, R5
+	MOV	R5, R7
+	SHR	R5, #15
 	MOV	R1, R7
-	SHR	R1, #15
-	MOV	R2, R7
-	SHL	R2, #1
-	MOV	R3, #SEG __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
-	MOV	R10, #SOF __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
-	ADD	R2, R10
-	ADDC	R1, R3
-	EXTS	R1, #1
-	MOV	R1, [R2]
-	ADD	R1, R4
-	ADD	R5, #1
-	CMP	R1, #5
+	SHL	R1, #1
+	MOV	R2, #SEG __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
+	MOV	R3, #SOF __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
+	ADD	R1, R3
+	ADDC	R5, R2
+	EXTS	R5, #1
+	MOV	R5, [R1]
+	ADD	R5, R4
+	ADD	R7, #1
+	CMP	R5, #5
 	JMP	cc_SGT, ?LBB3_1
 ; %bb.2:                                ; %while.end
+	SUB	R7, #1
 	MOV	R2, R7
 	SHR	R2, #13
 	SHL	R7, #3
@@ -1285,10 +1285,10 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0], R3
 	MOV	R3, [R0+#56]
 	MOV	[R0+#4], R3
+	MOV	R3, [R0+#58]
+	MOV	[R0+#6], R3
 	MOV	[R0+#10], R2
 	MOV	[R0+#8], R5
-	MOV	R5, [R0+#58]
-	MOV	[R0+#6], R5
 	MOV	[R0+#14], R4
 	MOV	[R0+#12], R1
 	CALL	___muldf3

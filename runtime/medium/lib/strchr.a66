@@ -11,23 +11,28 @@ _strchr:
 	MOV	R1, R14
 	MOV	R5, R13
 	MOV	R4, R12
-?LBB0_1:
 	EXTS	R5, #1
 	MOVB	RL2, [R4]
-	MOVBZ	R2, RL2
 	CMPB	RL2, RL1
-	JMP	cc_EQ, ?LBB0_5
-; %bb.2:                                ; %if.end
-	MOVBZ	R2, RL2
 	JMP	cc_EQ, ?LBB0_4
+; %bb.1:                                ; %if.end.preheader
+	MOVBZ	R2, RL2
+?LBB0_2:
+	MOVBZ	R2, RL2
+	JMP	cc_EQ, ?LBB0_5
 ; %bb.3:                                ; %for.inc
 	ADD	R4, #1
 	ADDC	R5, #0
-	JMP	cc_UC, ?LBB0_1
+	EXTS	R5, #1
+	MOVB	RL3, [R4]
+	MOVBZ	R2, RL3
+	CMPB	RL3, RL1
+	JMP	cc_NE, ?LBB0_2
 ?LBB0_4:
+	RET
+?LBB0_5:
 	MOV	R4, #0
 	MOV	R5, R4
-?LBB0_5:
 	RET
 STRCHR_PR	ENDS
 	END

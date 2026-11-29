@@ -11,19 +11,17 @@ _memcmp?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	MOV	R5, [R0+#2]
 	MOV	R1, [R0]
-	MOV	R4, R1
-	OR	R4, R5
-	MOV	R2, #0
-	CMP	R4, #0
+	MOV	R2, R1
+	OR	R2, R5
+	MOV	R4, #0
+	CMP	R2, #0
 	JMP	cc_EQ, ?LBB0_3
 ?LBB0_1:
 	EXTS	R13, #1
-	MOVB	RL4, [R12]
-	MOVBZ	R4, RL4
+	MOVB	RL2, [R12]
 	EXTS	R15, #1
 	MOVB	RL3, [R14]
-	MOVBZ	R3, RL3
-	CMP	R4, R3
+	CMPB	RL2, RL3
 	JMP	cc_NE, ?LBB0_4
 ; %bb.2:                                ; %for.inc
 	ADD	R1, #65535
@@ -32,14 +30,15 @@ _memcmp?F	PROC	FAR
 	ADDC	R13, #0
 	ADD	R14, #1
 	ADDC	R15, #0
-	MOV	R4, R1
-	OR	R4, R5
+	MOV	R2, R1
+	OR	R2, R5
 	JMP	cc_NE, ?LBB0_1
 ?LBB0_3:
-	MOV	R4, R2
 	RETS
 ?LBB0_4:
-	SUB	R4, R3
+	MOVBZ	R4, RL2
+	MOVBZ	R5, RL3
+	SUB	R4, R5
 	RETS
 _memcmp?F	ENDP
 MEMCMP_PR	ENDS

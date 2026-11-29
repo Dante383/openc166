@@ -56,11 +56,10 @@ ___c166_format?F	PROC	FAR
 ?LBB0_1:
 	EXTS	R7, #1
 	MOVB	RL4, [R6]
-	MOVBZ	R4, RL4
-	CMP	R4, #37
+	CMPB	RL4, #37
 	JMP	cc_EQ, ?LBB0_7
 ; %bb.2:                                ; %while.cond
-	CMP	R4, #0
+	MOVBZ	R4, RL4
 	JMP	cc_EQ, ?LBB0_222
 ; %bb.3:                                ; %while.cond2.preheader
 	MOV	R8, R6
@@ -86,10 +85,10 @@ ___c166_format?F	PROC	FAR
 	ADD	R6, #1
 	ADDC	R7, #0
 	EXTS	R7, #1
-	MOVB	RL2, [R6]
-	MOVBZ	R2, RL2
-	CMP	R2, #42
-	JMP	cc_SLE, ?LBB0_13
+	MOVB	RL3, [R6]
+	MOVBZ	R2, RL3
+	CMPB	RL3, #42
+	JMP	cc_ULE, ?LBB0_13
 ; %bb.9:                                ; %for.cond
 	CMP	R2, #43
 	JMP	cc_EQ, ?LBB0_17
@@ -208,8 +207,7 @@ ___c166_format?F	PROC	FAR
 	ADDC	R7, #0
 	EXTS	R7, #1
 	MOVB	RL4, [R6]
-	MOVBZ	R4, RL4
-	CMP	R4, #42
+	CMPB	RL4, #42
 	JMP	cc_NE, ?LBB0_51
 ; %bb.28:                               ; %if.then84
 	MOV	R4, [R0+#114]
@@ -230,10 +228,10 @@ ___c166_format?F	PROC	FAR
 ?LBB0_31:
 	MOV	R5, R1
 	EXTS	R7, #1
-	MOVB	RL4, [R6]
-	MOVBZ	R4, RL4
-	CMP	R4, #107
-	JMP	cc_SLE, ?LBB0_36
+	MOVB	RL1, [R6]
+	MOVBZ	R4, RL1
+	CMPB	RL1, #107
+	JMP	cc_ULE, ?LBB0_36
 ; %bb.32:                               ; %for.cond106
 	CMP	R4, #122
 	JMP	cc_EQ, ?LBB0_38
@@ -314,6 +312,7 @@ ___c166_format?F	PROC	FAR
 	MOV	[R0+#58], R4
 	JMP	cc_UC, ?LBB0_198
 ?LBB0_51:
+	MOVBZ	R4, RL4
 	MOV	R5, R4
 	SUB	R5, #48
 	CMPB	RL5, #9

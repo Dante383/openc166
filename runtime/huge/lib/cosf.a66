@@ -1068,24 +1068,24 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0+#34], R4
 	MOV	R4, [R0+#284]
 	SUB	R4, #23
-	MOV	R5, #0
+	MOV	R7, #0
 ?LBB2_1:
-	MOV	R7, R5
+	MOV	R5, R7
+	SHR	R5, #15
 	MOV	R1, R7
-	SHR	R1, #15
-	MOV	R2, R7
-	SHL	R2, #1
-	MOV	R3, #SEG __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
-	MOV	R10, #SOF __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
-	ADD	R2, R10
-	ADDC	R1, R3
-	EXTS	R1, #1
-	MOV	R1, [R2]
-	ADD	R1, R4
-	ADD	R5, #1
-	CMP	R1, #5
+	SHL	R1, #1
+	MOV	R2, #SEG __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
+	MOV	R3, #SOF __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal28THIRTYTWO_OVER_PI_28_LSB_EXPE
+	ADD	R1, R3
+	ADDC	R5, R2
+	EXTS	R5, #1
+	MOV	R5, [R1]
+	ADD	R5, R4
+	ADD	R7, #1
+	CMP	R5, #5
 	JMP	cc_SGT, ?LBB2_1
 ; %bb.2:                                ; %while.end
+	SUB	R7, #1
 	MOV	R10, R7
 	SHR	R10, #13
 	SHL	R7, #3
@@ -1097,12 +1097,12 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R5, R7
 	ADD	R5, #4
 	ADDC	R4, #0
-	MOV	R1, R5
-	MOV	R2, R4
-	ADD	R1, #2
-	ADDC	R2, #0
-	EXTS	R2, #1
-	MOV	R1, [R1]
+	MOV	R1, R4
+	MOV	R2, R5
+	ADD	R2, #2
+	ADDC	R1, #0
+	EXTS	R1, #1
+	MOV	R1, [R2]
 	MOV	R2, R10
 	MOV	R3, R7
 	ADD	R3, #2
@@ -1120,9 +1120,9 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	[R0], R3
 	MOV	R3, [R0+#56]
 	MOV	[R0+#4], R3
+	MOV	R3, [R0+#58]
+	MOV	[R0+#6], R3
 	MOV	[R0+#8], R5
-	MOV	R5, [R0+#58]
-	MOV	[R0+#6], R5
 	MOV	[R0+#12], R4
 	MOV	[R0+#10], R2
 	MOV	[R0+#14], R1
@@ -1431,12 +1431,12 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R2, R4
 	ADD	R1, #4
 	ADDC	R2, #0
-	MOV	R3, R2
-	MOV	R10, R1
-	ADD	R10, #2
-	ADDC	R3, #0
-	EXTS	R3, #1
-	MOV	R3, [R10]
+	MOV	R3, R1
+	MOV	R10, R2
+	ADD	R3, #2
+	ADDC	R10, #0
+	EXTS	R10, #1
+	MOV	R3, [R3]
 	MOV	R10, R5
 	MOV	R11, R4
 	ADD	R10, #2
@@ -1782,12 +1782,12 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R2, R4
 	ADD	R1, #4
 	ADDC	R2, #0
-	MOV	R3, R1
-	MOV	R10, R2
-	ADD	R3, #2
-	ADDC	R10, #0
-	EXTS	R10, #1
-	MOV	R3, [R3]
+	MOV	R3, R2
+	MOV	R10, R1
+	ADD	R10, #2
+	ADDC	R3, #0
+	EXTS	R3, #1
+	MOV	R3, [R10]
 	MOV	R10, R5
 	MOV	R11, R4
 	ADD	R10, #2
@@ -1842,12 +1842,12 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R5, R6
 	ADD	R4, #4
 	ADDC	R5, #0
-	MOV	R1, R4
-	MOV	R2, R5
-	ADD	R1, #2
-	ADDC	R2, #0
-	EXTS	R2, #1
-	MOV	R1, [R1]
+	MOV	R1, R5
+	MOV	R2, R4
+	ADD	R2, #2
+	ADDC	R1, #0
+	EXTS	R1, #1
+	MOV	R1, [R2]
 	MOV	R2, R7
 	MOV	R3, R6
 	ADD	R2, #2

@@ -38,9 +38,9 @@ _strtod?F	PROC	FAR
 	JMP	cc_NE, ?LBB0_1
 ; %bb.2:                                ; %while.end
 	EXTS	R8, #1
-	MOVB	RL4, [R9]
-	MOVBZ	R4, RL4
-	CMP	R4, #45
+	MOVB	RL5, [R9]
+	MOVBZ	R4, RL5
+	CMPB	RL5, #45
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.3:                                ; %while.end
 	MOV	R5, #1
@@ -149,10 +149,9 @@ _strtod?F	PROC	FAR
 	MOV	R8, [R0+#56]
 	EXTS	R6, #1
 	MOVB	RL4, [R7]
-	MOVBZ	R4, RL4
 	MOV	[R0+#56], R8
 	MOV	[R0+#48], R9
-	CMP	R4, #46
+	CMPB	RL4, #46
 	JMP	cc_NE, ?LBB0_16
 ; %bb.13:                               ; %for.cond21.preheader
 	ADD	R7, #1
@@ -265,9 +264,9 @@ _strtod?F	PROC	FAR
 	MOV	R8, R4
 	MOV	R9, R5
 	EXTS	R5, #1
-	MOVB	RL4, [R4]
-	MOVBZ	R4, RL4
-	CMP	R4, #45
+	MOVB	RL5, [R4]
+	MOVBZ	R4, RL5
+	CMPB	RL5, #45
 	JMP	cc_EQ, ?LBB0_20
 ; %bb.19:                               ; %if.then43
 	MOV	R5, #1

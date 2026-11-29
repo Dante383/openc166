@@ -18,12 +18,11 @@ _strncmp?F	PROC	FAR
 ?LBB0_2:
 	MOV	R1, R4
 	EXTS	R13, #1
-	MOVB	RL4, [R12]
-	MOVBZ	R4, RL4
+	MOVB	RL3, [R12]
+	MOVBZ	R4, RL3
 	EXTS	R15, #1
 	MOVB	RL2, [R14]
-	MOVBZ	R2, RL2
-	CMP	R4, R2
+	CMPB	RL3, RL2
 	JMP	cc_NE, ?LBB0_6
 ; %bb.3:                                ; %if.end
 	CMP	R4, #0
@@ -41,7 +40,8 @@ _strncmp?F	PROC	FAR
 	MOV	R4, R5
 	RETS
 ?LBB0_6:
-	SUB	R4, R2
+	MOVBZ	R5, RL2
+	SUB	R4, R5
 	RETS
 _strncmp?F	ENDP
 STRNCMP_PR	ENDS
