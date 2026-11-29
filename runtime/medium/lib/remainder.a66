@@ -1694,19 +1694,18 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIdE3cmpERKS2_:
 	ADD	R4, #12
 	ADDC	R5, #0
 	EXTS	R5, #1
-	MOVB	RL2, [R4]
-	MOVBZ	R2, RL2
+	MOVB	RL1, [R4]
+	MOVBZ	R1, RL1
 	MOV	R4, #65535
-	MOV	R3, #1
-	MOV	R5, R3
-	JB	R2.0, ?LBB5_2
+	MOV	R2, #1
+	MOV	R5, R2
+	JB	R1.0, ?LBB5_2
 ; %bb.1:                                ; %entry
 	MOV	R5, R4
 ?LBB5_2:
-	MOVBZ	R1, RL2
-	JB	R2.0, ?LBB5_4
+	JB	R1.0, ?LBB5_4
 ; %bb.3:                                ; %entry
-	MOV	R4, R3
+	MOV	R4, R2
 ?LBB5_4:
 	MOV	R2, R14
 	MOV	R3, R15
@@ -1715,8 +1714,7 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIdE3cmpERKS2_:
 	EXTS	R3, #1
 	MOVB	RL2, [R2]
 	MOVBZ	R2, RL2
-	MOVBZ	R2, RL2
-	CMP	R1, R2
+	CMPB	RL1, RL2
 	JMP	cc_NE, ?LBB5_28
 ; %bb.5:                                ; %if.end
 	EXTS	R13, #1

@@ -131,9 +131,8 @@ _convert:
 	CMP	R14, #0
 	JMP	cc_NE, ?LBB1_20
 ?LBB1_18:
-	MOVBZ	R4, RL4
 	MOV	R14, #8
-	CMP	R4, #48
+	CMPB	RL4, #48
 	JMP	cc_EQ, ?LBB1_20
 ; %bb.19:                               ; %if.then31
 	MOV	R14, #10
@@ -198,7 +197,6 @@ _convert:
 	CMP	R6, R11
 	JMP	cc_ULE, ?LBB1_31
 ; %bb.29:                               ; %if.end57
-	CMP	R6, R11
 	JMP	cc_NE, ?LBB1_32
 ?LBB1_30:
 	JNB	R4.0, ?LBB1_33

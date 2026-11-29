@@ -17,8 +17,7 @@ _strcmp?F	PROC	FAR
 ?LBB0_2:
 	MOVB	RL5, [R13]
 	MOVBZ	R5, RL5
-	MOVBZ	R1, RL4
-	CMP	R1, R5
+	CMPB	RL4, RL5
 	JMP	cc_NE, ?LBB0_5
 ; %bb.3:                                ; %while.body
 	ADD	R13, #1
@@ -51,8 +50,7 @@ _strcoll?F	PROC	FAR
 ?LBB1_2:
 	MOVB	RL5, [R13]
 	MOVBZ	R5, RL5
-	MOVBZ	R1, RL4
-	CMP	R1, R5
+	CMPB	RL4, RL5
 	JMP	cc_NE, ?LBB1_5
 ; %bb.3:                                ; %while.body.i
 	ADD	R13, #1

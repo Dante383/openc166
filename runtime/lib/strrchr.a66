@@ -11,12 +11,11 @@ _strrchr?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	MOV	R5, R13
 	MOV	R4, #0
-	MOVBZ	R5, RL5
 	MOV	R1, R12
 ?LBB0_1:
 	MOVB	RL2, [R1+]
 	MOVBZ	R2, RL2
-	CMP	R2, R5
+	CMPB	RL2, RL5
 	JMP	cc_EQ, ?LBB0_3
 ; %bb.2:                                ; %for.cond
 	MOV	R12, R4

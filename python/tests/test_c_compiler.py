@@ -890,6 +890,87 @@ int bits107(unsigned s) { if ((s ^ (s << 3)) & 0x400) return 9; return 4; }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class CompareTest(unittest.TestCase):
+    """Compares with a word in memory (CMP Rn, mem), of bytes as bytes
+    (CMPB, also with a byte in memory and after a call returning a char),
+    a compare the block before has made reused, and CMP Rn, #0 left out
+    after MOV Rn, MDH."""
+
+    SRC = r"""
+volatile unsigned char uc1, uc2;
+volatile signed char sc1, sc2;
+volatile unsigned w1, w2;
+__attribute__((noinline)) unsigned char getb(unsigned x) { return x; }
+int cw(unsigned a, unsigned b) { w1 = a; w2 = b; return w1 >= w2 ? 3 : 5; }
+int cws(unsigned a, unsigned b) { w2 = b; if (w2 > a + 1) return 3; return 5; }
+int cwsigned(int a, int b) { w2 = b; return a < (int)w2 ? 3 : 5; }
+int cb(unsigned a, unsigned b) { uc1 = a; uc2 = b; if (uc1 < uc2) return 3; return 5; }
+int cbs(unsigned a, unsigned b) { sc1 = a; sc2 = b; return sc1 < sc2 ? 3 : 5; }
+int cbsge(unsigned a, unsigned b) { sc1 = a; sc2 = b; if (sc1 >= sc2) return 3; return 5; }
+int cbcall(unsigned a, unsigned b) { uc2 = b; return getb(a) == uc2 ? 3 : 5; }
+int cbcall_le(unsigned a, unsigned b) { uc2 = b; if (getb(a) <= uc2) return 3; return 5; }
+int cbimm(unsigned a) { return getb(a) > 40 ? 3 : 5; }
+int cbneg(unsigned a) { sc1 = a; return sc1 < -5 ? 3 : 5; }
+int mixed(unsigned a, unsigned b) { sc1 = a; uc2 = b; return sc1 < uc2 ? 3 : 5; }
+long three(unsigned a, unsigned b, long x) { if (a > b) return x + a; if (a == b) return 0x8000; return x - b; }
+long sthree(int a, int b, long x) { if (a < b) return x + a; if (a == b) return 0x8000; return x - b; }
+unsigned hi0(unsigned a, unsigned b, unsigned c) { unsigned long p = (unsigned long)a * b; if (p == 0) return c; unsigned hi = p >> 16; if (hi == 0) return c + 1; return c + ((unsigned)p >> 15) + hi; }
+"""
+
+    def test_compares(self):
+        import random
+        rnd = random.Random(10)
+        edge = [0, 1, 2, 0x28, 0x29, 0x7F, 0x80, 0x81, 0xFA, 0xFB, 0xFF, 0x100, 0x17F, 0x7FFF, 0x8000, 0xFFFF]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(rnd.randrange(0x10000), rnd.randrange(0x10000)) for _ in range(30)]
+        def s8(v):
+            v &= 0xFF
+            return v - 0x100 if v & 0x80 else v
+        def pick(c):
+            return 3 if c else 5
+        for opt in ("-O2", "-Os"):
+            p = Program([self.SRC], opt=opt)
+            for a, b in pairs:
+                def check(name, want, *args):
+                    lo, _, _ = p.call(name, *(args or (a, b)))
+                    self.assertEqual(lo, want, f"{opt} {name}({', '.join(hex(x) for x in (args or (a, b)))})")
+                check("cw", pick(a >= b))
+                check("cws", pick(b > (a + 1) & 0xFFFF))
+                check("cwsigned", pick(signed16(a) < signed16(b)))
+                check("cb", pick(a & 0xFF < b & 0xFF))
+                check("cbs", pick(s8(a) < s8(b)))
+                check("cbsge", pick(s8(a) >= s8(b)))
+                check("cbcall", pick(a & 0xFF == b & 0xFF))
+                check("cbcall_le", pick(a & 0xFF <= b & 0xFF))
+                check("cbimm", pick(a & 0xFF > 40), a)
+                check("cbneg", pick(s8(a) < -5), a)
+                check("mixed", pick(s8(a) < b & 0xFF))
+                x = (a * 0x10007 + b) & 0xFFFFFFFF
+                regs, stack = place([[a], [b], [x & 0xFFFF, x >> 16]])
+                for name, gt in (("three", a > b), ("sthree", signed16(a) < signed16(b))):
+                    lo, hi, _ = p.call_placed(name, regs, stack)
+                    sa, sb = (signed16(a), signed16(b)) if name == "sthree" else (a, b)
+                    want = (x + sa) & 0xFFFFFFFF if gt else 0x8000 if a == b else (x - sb) & 0xFFFFFFFF
+                    self.assertEqual(lo | hi << 16, want, f"{opt} {name}({a:#x}, {b:#x}, {x:#x})")
+                prod = a * b
+                c = (a ^ b) & 0xFFFF
+                want = c if prod == 0 else (c + 1) & 0xFFFF if prod >> 16 == 0 else (c + ((prod & 0xFFFF) >> 15) + (prod >> 16)) & 0xFFFF
+                check("hi0", want, a, b, c)
+            asm = p.asm[-1][1]
+            def body(name):
+                return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+            self.assertRegex(body("cw"), r"CMP\tR\d+, NOF _w2")
+            self.assertRegex(body("cws"), r"CMP\tR\d+, NOF _w2")
+            for name in ("cb", "cbs", "cbsge", "cbcall", "cbcall_le"):
+                self.assertRegex(body(name), r"CMPB\tRL\d+, NOF _(uc|sc)2", f"{opt} {name}")
+            self.assertRegex(body("cbimm"), r"CMPB\tRL\d+, #4[01]\n")
+            self.assertNotIn("CMPB", body("mixed"))
+            self.assertEqual(body("three").count("CMP"), 1, f"{opt} three")
+            self.assertEqual(body("sthree").count("CMP"), 1, f"{opt} sthree")
+            self.assertNotIn("CMP", body("hi0"), f"{opt} hi0")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NearDataDppTest(unittest.TestCase):
     """Near data where the DPPs are not 0..3, as in the 5WY19 application
     (DPP0 = 24H, DPP1 = 28H, DPP2 = 25H, DPP3 = 3): constants in flash page

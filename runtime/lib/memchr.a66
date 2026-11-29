@@ -12,22 +12,20 @@ _memchr?F	PROC	FAR
 	MOV	R5, R13
 	MOV	R4, #0
 	CMP	R14, #0
-	JMP	cc_EQ, ?LBB0_4
-; %bb.1:                                ; %for.body.lr.ph
-	MOVBZ	R5, RL5
-?LBB0_2:
+	JMP	cc_EQ, ?LBB0_3
+?LBB0_1:
 	MOVB	RL1, [R12]
 	MOVBZ	R1, RL1
-	CMP	R1, R5
-	JMP	cc_EQ, ?LBB0_5
-; %bb.3:                                ; %for.inc
+	CMPB	RL1, RL5
+	JMP	cc_EQ, ?LBB0_4
+; %bb.2:                                ; %for.inc
 	SUB	R14, #1
 	ADD	R12, #1
 	CMP	R14, #0
-	JMP	cc_NE, ?LBB0_2
-?LBB0_4:
+	JMP	cc_NE, ?LBB0_1
+?LBB0_3:
 	RETS
-?LBB0_5:
+?LBB0_4:
 	MOV	R4, R12
 	RETS
 _memchr?F	ENDP

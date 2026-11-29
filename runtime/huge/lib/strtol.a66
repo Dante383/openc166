@@ -111,16 +111,16 @@ _convert:
 	EXTS	R9, #1
 	MOVB	RL5, [R8]
 	MOVBZ	R5, RL5
-	MOVBZ	R5, RL5
+	MOVBZ	R1, RL5
 	MOV	R14, [R0+#18]
-	CMP	R5, #45
+	CMP	R1, #45
 	JMP	cc_EQ, ?LBB1_4
 ; %bb.3:                                ; %while.end
-	CMP	R5, #43
+	CMP	R1, #43
 	JMP	cc_NE, ?LBB1_7
 ?LBB1_4:
 	MOV	R1, #1
-	CMP	R5, #45
+	CMPB	RL5, #45
 	JMP	cc_EQ, ?LBB1_6
 ; %bb.5:                                ; %if.then
 	MOV	R1, R4
@@ -138,8 +138,7 @@ _convert:
 	EXTS	R9, #1
 	MOVB	RL4, [R8]
 	MOVBZ	R4, RL4
-	MOVBZ	R5, RL4
-	CMP	R5, #48
+	CMPB	RL4, #48
 	JMP	cc_NE, ?LBB1_18
 ; %bb.9:                                ; %land.lhs.true18
 	MOV	R5, R8
@@ -193,9 +192,8 @@ _convert:
 	CMP	R14, #0
 	JMP	cc_NE, ?LBB1_21
 ?LBB1_19:
-	MOVBZ	R4, RL4
 	MOV	R14, #8
-	CMP	R4, #48
+	CMPB	RL4, #48
 	JMP	cc_EQ, ?LBB1_21
 ; %bb.20:                               ; %if.then31
 	MOV	R14, #10

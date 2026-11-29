@@ -43,23 +43,23 @@ _strtod?F	PROC	FAR
 	CMP	R5, #45
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.3:                                ; %while.end
+	MOV	R1, #1
 	CMP	R5, #43
 	JMP	cc_NE, ?LBB0_7
 ?LBB0_4:
-	MOV	R4, #1
-	CMP	R5, #45
+	MOV	R5, #1
+	CMPB	RL4, #45
 	JMP	cc_NE, ?LBB0_6
 ; %bb.5:                                ; %if.then
-	MOV	R4, #0
+	MOV	R5, #0
 ?LBB0_6:
-	MOV	[R0+#30], R4
+	MOV	[R0+#30], R5
 	EXTS	R6, #1
 	MOVB	RL4, [R7]
 	MOVBZ	R4, RL4
 	JMP	cc_UC, ?LBB0_8
 ?LBB0_7:
-	MOV	R5, #1
-	MOV	[R0+#30], R5
+	MOV	[R0+#30], R1
 	MOV	R7, R9
 	MOV	R6, R8
 ?LBB0_8:
@@ -150,10 +150,9 @@ _strtod?F	PROC	FAR
 	EXTS	R6, #1
 	MOVB	RL4, [R7]
 	MOVBZ	R4, RL4
-	MOVBZ	R4, RL4
 	MOV	[R0+#54], R8
 	MOV	[R0+#46], R9
-	CMP	R4, #46
+	CMPB	RL4, #46
 	JMP	cc_NE, ?LBB0_16
 ; %bb.13:                               ; %for.cond21.preheader
 	ADD	R7, #1
@@ -272,6 +271,7 @@ _strtod?F	PROC	FAR
 	CMP	R5, #45
 	JMP	cc_EQ, ?LBB0_20
 ; %bb.19:                               ; %if.then43
+	MOV	R1, #1
 	CMP	R5, #43
 	JMP	cc_NE, ?LBB0_27
 ?LBB0_20:
@@ -279,13 +279,13 @@ _strtod?F	PROC	FAR
 	MOV	R9, R6
 	ADD	R8, #2
 	ADDC	R9, #0
-	MOV	R4, #1
-	CMP	R5, #45
+	MOV	R5, #1
+	CMPB	RL4, #45
 	JMP	cc_NE, ?LBB0_22
 ; %bb.21:                               ; %if.then51
-	MOV	R4, #0
+	MOV	R5, #0
 ?LBB0_22:
-	MOV	[R0+#48], R4
+	MOV	[R0+#48], R5
 	EXTS	R9, #1
 	MOVB	RL4, [R8]
 	MOVBZ	R4, RL4
@@ -323,8 +323,7 @@ _strtod?F	PROC	FAR
 	MOV	R5, R4
 	JMP	cc_UC, ?LBB0_58
 ?LBB0_27:
-	MOV	R5, #1
-	MOV	[R0+#48], R5
+	MOV	[R0+#48], R1
 ?LBB0_28:
 	MOVBZ	R12, RL4
 	CALLS	SEG _isdigit, SOF _isdigit

@@ -12,26 +12,23 @@ _memchr:
 	MOV	R5, R13
 	MOV	R4, R12
 	CMP	R15, #0
-	JMP	cc_EQ, ?LBB0_4
-; %bb.1:                                ; %for.body.lr.ph
-	MOVBZ	R1, RL1
-?LBB0_2:
+	JMP	cc_EQ, ?LBB0_3
+?LBB0_1:
 	EXTS	R5, #1
 	MOVB	RL2, [R4]
 	MOVBZ	R2, RL2
-	MOVBZ	R2, RL2
-	CMP	R2, R1
-	JMP	cc_EQ, ?LBB0_5
-; %bb.3:                                ; %for.inc
+	CMPB	RL2, RL1
+	JMP	cc_EQ, ?LBB0_4
+; %bb.2:                                ; %for.inc
 	SUB	R15, #1
 	ADD	R4, #1
 	ADDC	R5, #0
 	CMP	R15, #0
-	JMP	cc_NE, ?LBB0_2
-?LBB0_4:
+	JMP	cc_NE, ?LBB0_1
+?LBB0_3:
 	MOV	R4, #0
 	MOV	R5, R4
-?LBB0_5:
+?LBB0_4:
 	RET
 MEMCHR_PR	ENDS
 	END

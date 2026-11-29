@@ -148,7 +148,6 @@ _malloc?F	PROC	FAR
 	CMP	R12, R1
 	JMP	cc_UGE, ?LBB0_26
 ; %bb.24:                               ; %for.body
-	CMP	R12, R1
 	JMP	cc_NE, ?LBB0_27
 ?LBB0_25:
 	JB	R4.0, ?LBB0_20
@@ -665,7 +664,7 @@ _ready:
 	EVEN
 _free_list:
 	DSB	4
-	EXTRN	___c166_heap : WORD
+	EXTRN	___c166_heap : BYTE
 	EXTRN	___c166_heap_size : WORD
 	EXTRN	_memset : FAR
 	EXTRN	_memcpy : FAR
