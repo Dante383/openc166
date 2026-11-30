@@ -1476,6 +1476,64 @@ int srnd(int y, int a, int b)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class WideShiftTest(unittest.TestCase):
+    """32-bit shifts by a variable count are inline (a branch on bit 4 of
+    the count), not calls to ___lshrsi3 and friends, which a firmware
+    without the C runtime doesn't have."""
+
+    SRC = r"""
+#include <c166.h>
+unsigned long shr(unsigned long p, unsigned s) { return p >> s; }
+unsigned long shl(unsigned long p, unsigned s) { return p << s; }
+long sar(long p, unsigned s) { return p >> s; }
+unsigned long shrp(unsigned long p, unsigned d) { return p >> (16 - _prior(d)); }
+unsigned long shlp(unsigned long p, unsigned d) { return p << (16 - _prior(d)); }
+long sarp(long p, unsigned d) { return p >> (16 - _prior(d)); }
+"""
+
+    def check(self, opt):
+        p = Program([self.SRC], opt=opt)
+        asm = p.asm[-1][1]
+        self.assertNotIn("si3", asm)
+        values = [0, 1, 0x8000, 0xFFFF, 0x10000, 0x12345678, 0x80000000, 0xFEDCBA98, 0xFFFFFFFF]
+        M = 0xFFFFFFFF
+        def s32(v):
+            return v - (1 << 32) if v & 0x80000000 else v
+        def prior(d):
+            return 16 - d.bit_length() if d else 0
+        models = {
+            "shr": lambda v, n: v >> n,
+            "shl": lambda v, n: (v << n) & M,
+            "sar": lambda v, n: (s32(v) >> n) & M,
+        }
+        for v in values:
+            for n in range(32):
+                regs, stack = place([[v & 0xFFFF, v >> 16], [n]])
+                for name, model in models.items():
+                    lo, hi, _ = p.call_placed(name, regs, stack)
+                    self.assertEqual(lo | hi << 16, model(v, n), f"{name}({v:#x}, {n})")
+            for d in (0, 1, 2, 0x7F, 0x4000, 0x7FFF, 0x8000, 0xFFFF):
+                regs, stack = place([[v & 0xFFFF, v >> 16], [d]])
+                for name, model in models.items():
+                    lo, hi, _ = p.call_placed(name + "p", regs, stack)
+                    n = 16 - prior(d)
+                    self.assertEqual(lo | hi << 16, model(v, n), f"{name}p({v:#x}, {d:#x})")
+        return asm
+
+    def test_O0(self):
+        self.check("-O0")
+
+    def test_O2(self):
+        asm = self.check("-O2")
+        body = asm.split("_shrp?F")[1].split("ENDP")[0]
+        # The count is 1..16: the bits crossing words shift by _prior's
+        # result itself, no 16 - n or funnel shift for 0.
+        self.assertRegex(body, r"JNB\tR\d+\.4")
+        self.assertNotIn("CPL", body)
+        self.assertNotIn("NEG", body)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
