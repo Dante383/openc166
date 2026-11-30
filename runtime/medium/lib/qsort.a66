@@ -87,7 +87,6 @@ _qsort:
 	MOV	R2, R9
 	MOV	R3, R6
 ?LBB0_10:
-	SUB	R4, #1
 	EXTS	R8, #1
 	MOVB	RL7, [R12]
 	MOVBZ	R7, RL7
@@ -108,7 +107,7 @@ _qsort:
 	MOV	R8, R1
 	MOV	R9, R2
 	MOV	R6, R3
-	CMP	R4, #0
+	CMPD1	R4, #1
 	JMP	cc_NE, ?LBB0_10
 ?LBB0_11:
 	CMP	R11, R10

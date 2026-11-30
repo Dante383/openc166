@@ -18,11 +18,10 @@ _memmove?F	PROC	FAR
 ; %bb.2:                                ; %while.body.preheader
 	MOV	R5, R4
 ?LBB0_3:
-	SUB	R14, #1
 	MOVB	RL1, [R13+]
 	MOVB	[R5], RL1
 	ADD	R5, #1
-	CMP	R14, #0
+	CMPD1	R14, #1
 	JMP	cc_NE, ?LBB0_3
 	JMP	cc_UC, ?LBB0_7
 ?LBB0_4:

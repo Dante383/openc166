@@ -1469,7 +1469,8 @@ int srnd(int y, int a, int b)
             def body(name):
                 return asm.split(f"_{name}?F")[1].split("ENDP")[0]
             self.assertRegex(body("next"), r"\[R\d+\+#2\]")
-            self.assertRegex(body("bsearch8"), r"MOVB\tRL\d, \[R\d+\]\n\tCMPB")
+            # The byte is compared in memory in the loop (EXTP, CMPB Rb, [Rw]).
+            self.assertRegex(body("bsearch8"), r"EXTP\tR\d+, #1\n\tCMPB\tRL\d, \[R[1-3]\]")
             for f in ("rnd", "rnds", "rnd0", "srnd"):
                 self.assertIn("ADD\tMDL, 0FE0EH", body(f))
 

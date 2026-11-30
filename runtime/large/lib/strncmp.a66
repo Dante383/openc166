@@ -9,6 +9,7 @@ STRNCMP_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _strncmp:
 _strncmp?F	PROC	FAR
 ; %bb.0:                                ; %entry
+	MOV	R1, R14
 	MOV	R4, [R0]
 	MOV	R5, #0
 	CMP	R4, #0
@@ -16,13 +17,12 @@ _strncmp?F	PROC	FAR
 ; %bb.1:                                ; %for.body.preheader
 	SUB	R4, #1
 ?LBB0_2:
-	MOV	R1, R4
+	MOV	R2, R4
 	EXTS	R13, #1
 	MOVB	RL3, [R12]
 	MOVBZ	R4, RL3
 	EXTS	R15, #1
-	MOVB	RL2, [R14]
-	CMPB	RL3, RL2
+	CMPB	RL3, [R1]
 	JMP	cc_NE, ?LBB0_6
 ; %bb.3:                                ; %if.end
 	CMP	R4, #0
@@ -30,17 +30,19 @@ _strncmp?F	PROC	FAR
 ; %bb.4:                                ; %if.end
 	ADD	R12, #1
 	ADDC	R13, #0
-	ADD	R14, #1
+	ADD	R1, #1
 	ADDC	R15, #0
-	MOV	R4, R1
+	MOV	R4, R2
 	SUB	R4, #1
-	CMP	R1, #0
+	CMP	R2, #0
 	JMP	cc_NE, ?LBB0_2
 ?LBB0_5:
 	MOV	R4, R5
 	RETS
 ?LBB0_6:
-	MOVBZ	R5, RL2
+	EXTS	R15, #1
+	MOVB	RL5, [R1]
+	MOVBZ	R5, RL5
 	SUB	R4, R5
 	RETS
 _strncmp?F	ENDP

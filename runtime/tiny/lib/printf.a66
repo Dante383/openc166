@@ -59,14 +59,13 @@ _put:
 	CALL	_flush
 	MOV	R4, [R8+#2]
 ?LBB1_4:
-	SUB	R6, #1
 	MOVB	RL5, [R7+]
 	MOV	R1, R9
 	ADD	R1, R4
 	ADD	R4, #1
 	MOV	[R8+#2], R4
 	MOVB	[R1], RL5
-	CMP	R6, #0
+	CMPD1	R6, #1
 	JMP	cc_NE, ?LBB1_2
 ?LBB1_5:
 	MOV	R6, [R0+]

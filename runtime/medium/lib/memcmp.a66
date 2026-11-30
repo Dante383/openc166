@@ -8,30 +8,31 @@ MEMCMP_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 	PUBLIC	_memcmp
 _memcmp:
 ; %bb.0:                                ; %entry
+	MOV	R1, R12
 	MOV	R5, [R0]
 	MOV	R4, #0
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB0_3
 ?LBB0_1:
-	EXTS	R13, #1
-	MOVB	RL1, [R12]
 	EXTS	R15, #1
 	MOVB	RL2, [R14]
-	CMPB	RL1, RL2
+	EXTS	R13, #1
+	CMPB	RL2, [R1]
 	JMP	cc_NE, ?LBB0_4
 ; %bb.2:                                ; %for.inc
-	SUB	R5, #1
-	ADD	R12, #1
+	ADD	R1, #1
 	ADDC	R13, #0
 	ADD	R14, #1
 	ADDC	R15, #0
-	CMP	R5, #0
+	CMPD1	R5, #1
 	JMP	cc_NE, ?LBB0_1
 ?LBB0_3:
 	RET
 ?LBB0_4:
-	MOVBZ	R4, RL1
 	MOVBZ	R5, RL2
+	EXTS	R13, #1
+	MOVB	RL4, [R1]
+	MOVBZ	R4, RL4
 	SUB	R4, R5
 	RET
 MEMCMP_PR	ENDS

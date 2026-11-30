@@ -89,7 +89,6 @@ _put:
 	MOV	[R12], R6
 	EXTS	R11, #1
 	MOVB	[R14], RL2
-	SUB	R4, #1
 	EXTS	R1, #1
 	MOV	R2, [R5]
 	SUB	R2, #1
@@ -97,7 +96,7 @@ _put:
 	MOV	[R5], R2
 	MOV	R14, R3
 	MOV	R15, R10
-	CMP	R4, #0
+	CMPD1	R4, #1
 	JMP	cc_NE, ?LBB1_2
 ?LBB1_4:
 	MOV	R6, [R0+]

@@ -9,6 +9,7 @@ STRCMP_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _strcmp:
 _strcmp?F	PROC	FAR
 ; %bb.0:                                ; %entry
+	MOV	R1, R14
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
@@ -16,13 +17,12 @@ _strcmp?F	PROC	FAR
 	JMP	cc_EQ, ?LBB0_5
 ?LBB0_1:
 	EXTS	R15, #1
-	MOVB	RL5, [R14]
-	CMPB	RL4, RL5
+	CMPB	RL4, [R1]
 	JMP	cc_NE, ?LBB0_4
 ; %bb.2:                                ; %while.body
 	ADD	R12, #1
 	ADDC	R13, #0
-	ADD	R14, #1
+	ADD	R1, #1
 	ADDC	R15, #0
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
@@ -38,7 +38,7 @@ _strcmp?F	PROC	FAR
 	MOV	R4, #0
 ?LBB0_6:
 	EXTS	R15, #1
-	MOVB	RL5, [R14]
+	MOVB	RL5, [R1]
 	MOVBZ	R5, RL5
 	SUB	R4, R5
 	RETS
@@ -47,6 +47,7 @@ _strcmp?F	ENDP
 _strcoll:
 _strcoll?F	PROC	FAR
 ; %bb.0:                                ; %entry
+	MOV	R1, R14
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
@@ -54,13 +55,12 @@ _strcoll?F	PROC	FAR
 	JMP	cc_EQ, ?LBB1_5
 ?LBB1_1:
 	EXTS	R15, #1
-	MOVB	RL5, [R14]
-	CMPB	RL4, RL5
+	CMPB	RL4, [R1]
 	JMP	cc_NE, ?LBB1_4
 ; %bb.2:                                ; %while.body.i
 	ADD	R12, #1
 	ADDC	R13, #0
-	ADD	R14, #1
+	ADD	R1, #1
 	ADDC	R15, #0
 	EXTS	R13, #1
 	MOVB	RL4, [R12]
@@ -76,7 +76,7 @@ _strcoll?F	PROC	FAR
 	MOV	R4, #0
 ?LBB1_6:
 	EXTS	R15, #1
-	MOVB	RL5, [R14]
+	MOVB	RL5, [R1]
 	MOVBZ	R5, RL5
 	SUB	R4, R5
 	RETS

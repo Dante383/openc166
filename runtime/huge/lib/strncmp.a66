@@ -10,11 +10,12 @@ _strncmp:
 _strncmp?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	MOV	[-R0], R6
+	MOV	R1, R14
 	MOV	R5, [R0+#4]
-	MOV	R2, [R0+#2]
-	MOV	R4, R2
+	MOV	R3, [R0+#2]
+	MOV	R4, R3
 	OR	R4, R5
-	MOV	R1, #0
+	MOV	R2, #0
 	CMP	R4, #0
 	JMP	cc_EQ, ?LBB0_4
 ?LBB0_1:
@@ -22,27 +23,28 @@ _strncmp?F	PROC	FAR
 	MOVB	RL6, [R12]
 	MOVBZ	R4, RL6
 	EXTS	R15, #1
-	MOVB	RL3, [R14]
-	CMPB	RL6, RL3
+	CMPB	RL6, [R1]
 	JMP	cc_NE, ?LBB0_5
 ; %bb.2:                                ; %if.end
 	CMP	R4, #0
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.3:                                ; %if.end
-	ADD	R2, #65535
+	ADD	R3, #65535
 	ADDC	R5, #65535
 	ADD	R12, #1
 	ADDC	R13, #0
-	ADD	R14, #1
+	ADD	R1, #1
 	ADDC	R15, #0
-	MOV	R4, R2
+	MOV	R4, R3
 	OR	R4, R5
 	JMP	cc_NE, ?LBB0_1
 ?LBB0_4:
-	MOV	R4, R1
+	MOV	R4, R2
 	JMP	cc_UC, ?LBB0_6
 ?LBB0_5:
-	MOVBZ	R5, RL3
+	EXTS	R15, #1
+	MOVB	RL5, [R1]
+	MOVBZ	R5, RL5
 	SUB	R4, R5
 ?LBB0_6:
 	MOV	R6, [R0+]

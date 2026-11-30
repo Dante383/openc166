@@ -9,32 +9,30 @@ MEMCHR_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _memchr:
 _memchr?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R6
-	MOV	R1, R14
+	MOV	R4, R14
 	MOV	R5, R13
-	MOV	R4, R12
-	MOV	R2, [R0+#4]
-	MOV	R3, [R0+#2]
+	MOV	R1, R12
+	MOV	R2, [R0+#2]
+	MOV	R3, [R0]
 ?LBB0_1:
 	MOV	R10, R3
 	OR	R10, R2
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.2:                                ; %for.body
 	EXTS	R5, #1
-	MOVB	RL6, [R4]
-	CMPB	RL6, RL1
+	CMPB	RL4, [R1]
 	JMP	cc_EQ, ?LBB0_5
 ; %bb.3:                                ; %for.inc
 	ADD	R3, #65535
 	ADDC	R2, #65535
-	ADD	R4, #1
+	ADD	R1, #1
 	ADDC	R5, #0
 	JMP	cc_UC, ?LBB0_1
 ?LBB0_4:
-	MOV	R4, #0
-	MOV	R5, R4
+	MOV	R1, #0
+	MOV	R5, R1
 ?LBB0_5:
-	MOV	R6, [R0+]
+	MOV	R4, R1
 	RETS
 _memchr?F	ENDP
 MEMCHR_PR	ENDS

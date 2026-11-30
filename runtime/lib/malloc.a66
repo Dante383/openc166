@@ -17,8 +17,7 @@ _malloc?F	PROC	FAR
 	MOV	R4, #65534
 	AND	R4, NOF ___c166_heap_size
 	MOV	NOF ___c166_heap, R4
-	MOV	R4, #0
-	MOV	NOF (___c166_heap+2), R4
+	MOV	NOF (___c166_heap+2), ZEROS
 	MOV	R4, #1
 	MOVB	NOF _ready, RL4
 ?LBB0_2:
@@ -80,58 +79,56 @@ _free?F	PROC	FAR
 	CMP	R12, #0
 	JMP	cc_EQ, ?LBB1_12
 ; %bb.1:                                ; %if.end
-	MOV	R4, R12
-	SUB	R4, #2
-	MOV	R2, #NOF _free_list
-	MOV	R5, #0
+	MOV	R1, R12
+	SUB	R1, #2
+	MOV	R3, #NOF _free_list
+	MOV	R2, #0
 ?LBB1_2:
-	MOV	R1, R5
-	MOV	R5, [R2]
+	MOV	R4, R2
+	MOV	R2, [R3]
 	JMP	cc_EQ, ?LBB1_4
 ; %bb.3:                                ; %while.cond
-	MOV	R2, R5
-	ADD	R2, #2
-	CMP	R5, R4
+	MOV	R3, R2
+	ADD	R3, #2
+	CMP	R2, R1
 	JMP	cc_ULT, ?LBB1_2
 ?LBB1_4:
-	CMP	R5, #0
+	CMP	R2, #0
 	JMP	cc_EQ, ?LBB1_7
 ; %bb.5:                                ; %land.lhs.true
-	MOV	R2, [R4]
-	MOV	R3, R4
-	ADD	R3, R2
-	CMP	R3, R5
+	MOV	R5, [R1]
+	MOV	R3, R1
+	ADD	R3, R5
+	CMP	R3, R2
 	JMP	cc_NE, ?LBB1_8
 ; %bb.6:                                ; %if.then6
-	MOV	R3, [R5]
-	ADD	R3, R2
-	MOV	[R4], R3
-	MOV	R5, [R5+#2]
+	ADD	R5, [R2]
+	MOV	[R1], R5
+	MOV	R2, [R2+#2]
 	JMP	cc_UC, ?LBB1_8
 ?LBB1_7:
-	MOV	R5, #0
+	MOV	R2, #0
 ?LBB1_8:
-	MOV	[R12], R5
-	CMP	R1, #0
+	MOV	[R12], R2
+	CMP	R4, #0
 	JMP	cc_EQ, ?LBB1_11
 ; %bb.9:                                ; %land.lhs.true13
-	MOV	R2, [R1]
-	MOV	R3, R1
-	ADD	R3, R2
-	CMP	R3, R4
+	MOV	R5, [R4]
+	MOV	R3, R4
+	ADD	R3, R5
+	CMP	R3, R1
 	JMP	cc_EQ, ?LBB1_13
 ; %bb.10:                               ; %if.then23
-	MOV	[R1+#2], R4
+	MOV	[R4+#2], R1
 	RETS
 ?LBB1_11:
-	MOV	NOF _free_list, R4
+	MOV	NOF _free_list, R1
 ?LBB1_12:
 	RETS
 ?LBB1_13:
-	MOV	R4, [R4]
-	ADD	R4, R2
-	MOV	[R1], R4
-	MOV	[R1+#2], R5
+	ADD	R5, [R1]
+	MOV	[R4], R5
+	MOV	[R4+#2], R2
 	RETS
 _free?F	ENDP
 	PUBLIC	_calloc

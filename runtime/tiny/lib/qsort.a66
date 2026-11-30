@@ -69,14 +69,13 @@ _qsort:
 	MOV	R5, R6
 	MOV	R1, R8
 ?LBB0_10:
-	SUB	R4, #1
 	MOVB	RL2, [R5+]
 	MOVB	RL3, [R1+]
 	MOVB	[R6], RL3
 	MOVB	[R8], RL2
 	MOV	R6, R5
 	MOV	R8, R1
-	CMP	R4, #0
+	CMPD1	R4, #1
 	JMP	cc_NE, ?LBB0_10
 ?LBB0_11:
 	CMP	R9, R7

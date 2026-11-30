@@ -233,7 +233,6 @@ _divmod64:
 	MOV	R4, [R0+#8]
 	SUB	R15, R4
 	SUBC	R8, R12
-	SUB	R13, #1
 	MOV	R2, R15
 	MOV	R12, R11
 	MOV	R1, R10
@@ -241,7 +240,7 @@ _divmod64:
 	MOV	R3, R7
 	MOV	R14, R6
 	MOV	R7, [R0+#6]
-	CMP	R13, #0
+	CMPD1	R13, #1
 	JMP	cc_NE, ?LBB1_1
 ; %bb.30:                               ; %for.cond.cleanup
 	MOV	R4, [R0]
