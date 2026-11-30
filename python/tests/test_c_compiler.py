@@ -1384,6 +1384,97 @@ int stores(int v) {
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class SearchAndRoundTest(unittest.TestCase):
+    """A search loop whose position is used after the loop (no copy of it
+    in the loop), far bytes compared with CMPB and extended only after the
+    loop, and a product rounded to its high word added straight from
+    MDH:MDL (ADD MDL, MDL; ADDC y, MDH)."""
+
+    SOURCE = r"""
+#include <c166.h>
+unsigned next(unsigned pag, unsigned p, unsigned x) {
+  unsigned a;
+  do { p -= 2; a = *(const unsigned _far *)_mkfp(p, pag); } while (x < a);
+  return *(const unsigned _far *)_mkfp(p + 2, pag) - a;
+}
+unsigned bsearch8(unsigned pag, unsigned p, unsigned x, unsigned y) {
+  unsigned a;
+  x &= 0xFF;
+  do { p -= 1; a = *(const unsigned char _far *)_mkfp(p, pag); } while (x < a);
+  return p + y + a;
+}
+unsigned rnd(unsigned y, unsigned a, unsigned b)
+{ return y + (unsigned)(((unsigned long)a * b + 0x8000U) >> 16); }
+unsigned rnds(unsigned y, unsigned a, unsigned b)
+{ return y - (unsigned)(((unsigned long)a * b + 0x8000U) >> 16); }
+unsigned rnd0(unsigned a, unsigned b)
+{ return (unsigned)(((unsigned long)a * b + 0x8000U) >> 16); }
+int srnd(int y, int a, int b)
+{ return y + (int)(((long)a * b + 0x8000) >> 16); }
+"""
+
+    def test_search_and_round(self):
+        image = bytes((i * 37 + (i >> 8)) & 0xFF for i in range(0x80000))
+        def b(a):
+            return image[a & 0x7FFFF]
+        def w(a):
+            return b(a) | b(a + 1) << 8
+        classes = {
+            "CPROGRAM": [(0xF200, 0xF8FF)],
+            "CNEARROM": [(0xF200, 0xF8FF)],
+            "CNEAR": [(0xF900, 0xF9FF)],
+        }
+        for opt in ("-O2", "-Os"):
+            p = Program([self.SOURCE], opt=opt, image=image, board="5wy19", classes=classes)
+            pag = 0x15
+            base = pag << 14
+            for start in (0x0200, 0x1000, 0x2F00):
+                for x in (0x0100, 0x4000, 0x8000, 0xFF00):
+                    q = start
+                    while True:
+                        q -= 2
+                        self.assertGreater(q, start - 0x4000, "search does not end")
+                        a = w(base + (q & 0x3FFF))
+                        if not x < a:
+                            break
+                    lo, _, _ = p.call("next", pag, start, x)
+                    want = (w(base + ((q + 2) & 0x3FFF)) - a) & 0xFFFF
+                    self.assertEqual(lo, want, f"{opt} next({start:#x}, {x:#x})")
+                for x in (0x00, 0x30, 0x80, 0x1F0):
+                    q = start
+                    while True:
+                        q -= 1
+                        self.assertGreater(q, start - 0x4000, "search does not end")
+                        a = b(base + (q & 0x3FFF))
+                        if not (x & 0xFF) < a:
+                            break
+                    lo, _, _ = p.call("bsearch8", pag, start, x, 0x123)
+                    self.assertEqual(lo, (q + 0x123 + a) & 0xFFFF, f"{opt} bsearch8({start:#x}, {x:#x})")
+            for y, a, c in ((0, 0, 0), (1, 0x7FFF, 0x0001), (0x1234, 0xFFFF, 0xFFFF),
+                            (0xFFFF, 0x8000, 0x0001), (0x8000, 0x1234, 0x5678),
+                            (5, 0x0001, 0x8000), (5, 0x0001, 0x7FFF)):
+                r = (a * c + 0x8000) >> 16
+                lo, _, _ = p.call("rnd", y, a, c)
+                self.assertEqual(lo, (y + r) & 0xFFFF, f"{opt} rnd({y:#x}, {a:#x}, {c:#x})")
+                lo, _, _ = p.call("rnds", y, a, c)
+                self.assertEqual(lo, (y - r) & 0xFFFF, f"{opt} rnds({y:#x}, {a:#x}, {c:#x})")
+                lo, _, _ = p.call("rnd0", a, c)
+                self.assertEqual(lo, r & 0xFFFF, f"{opt} rnd0({a:#x}, {c:#x})")
+                sa = a - 0x10000 if a & 0x8000 else a
+                sc = c - 0x10000 if c & 0x8000 else c
+                lo, _, _ = p.call("srnd", y, a, c)
+                self.assertEqual(lo, (y + ((sa * sc + 0x8000) >> 16)) & 0xFFFF,
+                                 f"{opt} srnd({y:#x}, {a:#x}, {c:#x})")
+            asm = p.asm[-1][1]
+            def body(name):
+                return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+            self.assertRegex(body("next"), r"\[R\d+\+#2\]")
+            self.assertRegex(body("bsearch8"), r"MOVB\tRL\d, \[R\d+\]\n\tCMPB")
+            for f in ("rnd", "rnds", "rnd0", "srnd"):
+                self.assertIn("ADD\tMDL, 0FE0EH", body(f))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
