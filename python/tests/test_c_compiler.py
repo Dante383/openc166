@@ -1689,6 +1689,111 @@ int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class WordCompareTest(unittest.TestCase):
+    """32-bit compares as branches on the words (or the high word alone),
+    |a - b| as SUB and NEG, a difference and its sign from one SUB, and
+    the sides of a select on a min or max computed on their own path."""
+
+    OPS = {"lt": "<", "le": "<=", "gt": ">", "ge": ">=", "eq": "==", "ne": "!="}
+
+    def source(self):
+        src = ["typedef unsigned long ul;"]
+        for name, op in self.OPS.items():
+            for t, ty in (("s", "long"), ("u", "ul")):
+                src.append(f"int br{t}{name}({ty} a, {ty} b, int x) {{ if (a {op} b) x += 3; return x; }}")
+                src.append(f"int ad{t}{name}({ty} a, {ty} b, int x) {{ return x + (a {op} b); }}")
+                src.append(f"int k{t}{name}({ty} a, int x) {{ return a {op} 0x12340000L ? x : 7; }}")
+        src.append(r"""
+int big(ul p, int x) { if (p > 0x7FFFUL) x = 7; return x; }
+int fits(long q, int x) { if (q > 0x7FFF || q < -0x7FFF - 1) x = 9; return x; }
+unsigned q15(unsigned a, unsigned b)
+{ ul p = (ul)a * b; if (p & 0x80000000UL) return 0xFFFF; return (unsigned)(p >> 15); }
+int q23(int a, int b)
+{ long p = (long)a * b, s = p >> 23; if (s == 0 || s == -1) return (int)(p >> 8);
+  return p < 0 ? (int)0x8000 : 0x7FFF; }
+int lim(int a, int l) { if (l < 0) return a >= l ? a : l; return a > l ? l : a; }
+unsigned abdu(unsigned a, unsigned b) { return a < b ? b - a : a - b; }
+int abds(int a, int b) { return a > b ? a - b : b - a; }
+int absv(int a) { return a < 0 ? -a : a; }
+unsigned lerp(unsigned y0, unsigned y1, unsigned f)
+{
+    unsigned long p;
+    if (y1 >= y0) {
+        p = (unsigned long)(y1 - y0) * f;
+        return y0 + (unsigned)((p + 0x8000U) >> 16);
+    }
+    p = (unsigned long)(y0 - y1) * f;
+    return y0 - (unsigned)((p + 0x8000U) >> 16);
+}
+""")
+        return "\n".join(src)
+
+    def test_values(self):
+        import operator
+        import random
+        rnd = random.Random(28)
+        p = Program([self.source()])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        def s32(v):
+            return v - (1 << 32) if v & 0x80000000 else v
+        pyops = {"lt": operator.lt, "le": operator.le, "gt": operator.gt,
+                 "ge": operator.ge, "eq": operator.eq, "ne": operator.ne}
+        edge = [0, 1, 0xFFFF, 0x10000, 0x12340000, 0x1233FFFF, 0x12340001,
+                0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFF0000]
+        pairs = [(a, b) for a in edge for b in edge]
+        pairs += [(a, a ^ (1 << rnd.randrange(32))) for a in (rnd.randrange(1 << 32) for _ in range(20))]
+        def call(name, a, b, x):
+            regs, stack = place([[a & M, a >> 16], [b & M, b >> 16], [x]])
+            return p.call_placed(name, regs, stack)[0]
+        for name, op in pyops.items():
+            for t in ("s", "u"):
+                cv = s32 if t == "s" else (lambda v: v)
+                for a, b in pairs:
+                    want = op(cv(a), cv(b))
+                    self.assertEqual(call(f"br{t}{name}", a, b, 5), 8 if want else 5, f"br{t}{name}({a:#x}, {b:#x})")
+                    self.assertEqual(call(f"ad{t}{name}", a, b, 5), 6 if want else 5, f"ad{t}{name}({a:#x}, {b:#x})")
+                for a in edge:
+                    regs, stack = place([[a & M, a >> 16], [5]])
+                    got = p.call_placed(f"k{t}{name}", regs, stack)[0]
+                    self.assertEqual(got, 5 if op(cv(a), 0x12340000) else 7, f"k{t}{name}({a:#x})")
+        for a in edge + [0x7FFF, 0x8000, 0xFFFF8000, 0xFFFF7FFF]:
+            regs, stack = place([[a & M, a >> 16], [5]])
+            self.assertEqual(p.call_placed("big", regs, stack)[0], 7 if a > 0x7FFF else 5)
+            self.assertEqual(p.call_placed("fits", regs, stack)[0], 5 if -0x8000 <= s32(a) <= 0x7FFF else 9)
+        vals = [0, 1, 2, 0x7F, 0x80, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0xB504, 0xB505]
+        vals += [rnd.randrange(0x10000) for _ in range(10)]
+        for a in vals:
+            for b in vals:
+                pr = a * b
+                self.assertEqual(p.call("q15", a, b)[0], M if pr & 0x80000000 else (pr >> 15) & M)
+                sp = s16(a) * s16(b)
+                q = (s16(sp >> 8) if -1 <= sp >> 23 <= 0 else (-0x8000 if sp < 0 else 0x7FFF)) & M
+                self.assertEqual(p.call("q23", a, b)[0], q, f"q23({a:#x}, {b:#x})")
+                sa, sb = s16(a), s16(b)
+                lim = (sa if sa >= sb else sb) if sb < 0 else (sb if sa > sb else sa)
+                self.assertEqual(s16(p.call("lim", a, b)[0]), lim)
+                self.assertEqual(p.call("abdu", a, b)[0], abs(a - b))
+                self.assertEqual(p.call("abds", a, b)[0], abs(sa - sb) & M)
+                f = (a * 7 + b) & M
+                d = abs(b - a) * f + 0x8000 >> 16
+                self.assertEqual(p.call("lerp", a, b, f)[0], (a + d if b >= a else a - d) & M)
+            self.assertEqual(p.call("absv", a)[0], abs(s16(a)) & M)
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        # No 0/1 values: branches on the words, the high word's sign alone.
+        self.assertRegex(body("q15"), r"JB\tR\d+\.15")
+        self.assertNotIn("CMP", body("q15"))
+        self.assertNotRegex(body("adslt"), r"MOV\tR\d+, #1\n")
+        self.assertRegex(body("abdu"), r"SUB\tR\d+, R\d+\n\tJMP\tcc_NC, [^\n]+\n\tNEG")
+        self.assertRegex(body("lerp"), r"SUB\tR\d+, R\d+\n\tJMP\tcc_UGE, [^\n]+\n(;[^\n]*\n)?\tNEG")
+        self.assertRegex(body("lim"), r"JB\tR13\.15")
+        self.assertEqual(body("lim").count("CMP"), 2)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
