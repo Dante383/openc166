@@ -14,64 +14,62 @@ _fwrite?F	PROC	FAR
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	SUB	R0, #8
-	MOV	R6, R15
 	MOV	R7, R14
 	MOV	R14, R13
 	MOV	R13, R12
 	MOV	R1, R7
-	OR	R1, R6
+	OR	R1, R15
 	MOV	R5, #0
 	MOV	R4, R5
 	CMP	R1, #0
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.1:                                ; %entry
 	MOV	R1, [R0+#18]
 	MOV	R2, [R0+#16]
 	MOV	R3, R2
 	OR	R3, R1
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.2:                                ; %if.end
-	MOV	R4, [R0+#22]
-	MOV	R5, [R0+#20]
-	MOV	[R0+#6], R4
-	MOV	[R0+#4], R5
-	EXTS	R4, #1
-	MOV	R12, [R5]
+	MOV	R8, [R0+#22]
+	MOV	R9, [R0+#20]
+	EXTS	R8, #1
+	MOV	R12, [R9]
 	MULU	R2, R7
-	MOV	R8, MDL
+	MOV	R3, MDL
 	MOV	R4, MDH
-	MUL	R2, R6
+	MOV	[R0+#6], R15
+	MUL	R2, R15
 	MOV	R5, MDL
 	ADD	R5, R4
 	MUL	R1, R7
-	MOV	R9, MDL
-	ADD	R9, R5
-	MOV	[R0+#2], R9
-	MOV	[R0], R8
+	MOV	R6, MDL
+	ADD	R6, R5
+	MOV	[R0+#2], R6
+	MOV	[R0+#4], R3
+	MOV	[R0], R3
 	CALLS	SEG __write, SOF __write
-	XOR	R9, R5
-	MOV	R1, R4
-	XOR	R1, R8
-	OR	R1, R9
-	JMP	cc_EQ, ?LBB0_4
-; %bb.3:                                ; %if.then3
-	MOV	R2, [R0+#6]
-	MOV	R3, [R0+#4]
-	ADD	R3, #4
-	ADDC	R2, #0
-	EXTS	R2, #1
-	MOVB	RL1, [R3]
+	CMP	R5, R6
+	JMP	cc_NE, ?LBB0_4
+; %bb.3:
+	MOV	R1, [R0+#4]
+	CMP	R4, R1
+	JMP	cc_EQ, ?LBB0_5
+?LBB0_4:
+	ADD	R9, #4
+	ADDC	R8, #0
+	EXTS	R8, #1
+	MOVB	RL1, [R9]
 	MOVBZ	R1, RL1
 	OR	R1, #2
-	EXTS	R2, #1
-	MOVB	[R3], RL1
-?LBB0_4:
+	EXTS	R8, #1
+	MOVB	[R9], RL1
+?LBB0_5:
 	MOV	R12, R4
 	MOV	R13, R5
 	MOV	R14, R7
-	MOV	R15, R6
+	MOV	R15, [R0+#6]
 	CALLS	SEG ___udivsi3, SOF ___udivsi3
-?LBB0_5:
+?LBB0_6:
 	ADD	R0, #8
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

@@ -22,19 +22,20 @@ _cosf:
 ?LBB0_2:
 	MOV	R7, [R0+#112]
 	CMP	R6, #32640
-	JMP	cc_ULT, ?LBB0_5
+	JMP	cc_ULT, ?LBB0_6
 ; %bb.3:                                ; %if.then.i
-	XOR	R6, #32640
-	OR	R7, R6
 	MOV	R5, #32704
 	MOV	R4, #0
+	CMP	R6, #32640
+	JMP	cc_NE, ?LBB0_7
+; %bb.4:
 	CMP	R7, #0
-	JMP	cc_NE, ?LBB0_6
-; %bb.4:                                ; %if.then8.i
+	JMP	cc_NE, ?LBB0_7
+; %bb.5:                                ; %if.then8.i
 	MOV	R1, #33
 	MOV	_errno, R1
-	JMP	cc_UC, ?LBB0_6
-?LBB0_5:
+	JMP	cc_UC, ?LBB0_7
+?LBB0_6:
 	MOV	[R0+#2], R6
 	MOV	[R0], R7
 	CALL	___extendsfdf2
@@ -159,7 +160,7 @@ _cosf:
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
 	CALL	___truncdfsf2
-?LBB0_6:
+?LBB0_7:
 	ADD	R0, #104
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

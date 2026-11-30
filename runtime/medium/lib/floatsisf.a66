@@ -16,24 +16,24 @@ ___floatsisf:
 	OR	R4, R13
 	JMP	cc_EQ, ?LBB0_7
 ; %bb.1:                                ; %if.end
-	MOV	R2, #0
-	MOV	R1, R2
-	SUB	R2, R12
-	SUBC	R1, R13
+	MOV	R1, #0
+	MOV	R2, R1
+	SUB	R1, R12
+	SUBC	R2, R13
 	JB	R13.15, ?LBB0_3
 ; %bb.2:                                ; %if.end
-	MOV	R2, R12
+	MOV	R1, R12
 ?LBB0_3:
 	JB	R13.15, ?LBB0_5
 ; %bb.4:                                ; %if.end
-	MOV	R1, R13
+	MOV	R2, R13
 ?LBB0_5:
-	MOV	R5, R2
+	MOV	R5, R1
 	SHR	R5, #1
-	CMP	R1, #0
+	CMP	R2, #0
 	JMP	cc_NE, ?LBB0_8
 ; %bb.6:                                ; %if.end
-	MOV	R4, R2
+	MOV	R4, R1
 	OR	R4, R5
 	MOV	R3, R4
 	SHR	R3, #2
@@ -69,9 +69,9 @@ ___floatsisf:
 	MOV	R5, R4
 	RET
 ?LBB0_8:
-	MOV	R4, R1
+	MOV	R4, R2
 	SHR	R4, #1
-	OR	R4, R1
+	OR	R4, R2
 	MOV	R3, R4
 	SHR	R3, #2
 	OR	R3, R4
@@ -106,57 +106,64 @@ ___floatsisf:
 ; %bb.10:                               ; %if.then6
 	MOV	R4, R3
 	SUB	R4, #8
-	JNB	R4.4, ?LBB0_17
+	JNB	R4.4, ?LBB0_20
 ; %bb.11:
-	SHL	R2, R4
+	SHL	R1, R4
 	MOV	R4, #0
-	MOV	R5, R2
-	JMP	cc_UC, ?LBB0_18
+	MOV	R5, R1
+	JMP	cc_UC, ?LBB0_21
 ?LBB0_12:
 	MOV	R4, #8
 	SUB	R4, R3
-	MOV	R5, R2
+	MOV	R5, R1
 	SHR	R5, R4
 	MOV	R11, R4
 	XOR	R11, #15
-	MOV	R10, R1
+	MOV	R10, R2
 	SHL	R10, #1
 	SHL	R10, R11
 	OR	R10, R5
-	SHR	R1, R4
-	XOR	R1, #128
+	SHR	R2, R4
+	XOR	R2, #128
 	MOV	R4, R3
 	OR	R4, #8
-	SHL	R2, R4
-	MOV	R5, #0
-	MOV	R4, #1
-	MOV	R11, R4
-	CMP	R2, #32768
-	JMP	cc_UGT, ?LBB0_14
-; %bb.13:                               ; %if.else
-	MOV	R11, R5
-?LBB0_14:
-	ADD	R10, R11
-	ADDC	R1, #0
-	CMP	R2, #32768
-	JMP	cc_EQ, ?LBB0_16
-; %bb.15:                               ; %if.else
-	MOV	R4, R5
-?LBB0_16:
-	AND	R4, R10
-	ADD	R4, R10
-	ADDC	R5, R1
-	JMP	cc_UC, ?LBB0_19
-?LBB0_17:
 	SHL	R1, R4
+	MOV	R4, R10
+	MOV	R5, R2
+	ADD	R4, #1
+	ADDC	R5, #0
+	CMP	R1, #32768
+	JMP	cc_UGT, ?LBB0_16
+; %bb.13:
+	JMP	cc_NE, ?LBB0_15
+; %bb.14:
+	MOV	R11, #0
+	JMP	cc_NE, ?LBB0_16
+?LBB0_15:
+	MOV	R4, R10
+	MOV	R5, R2
+?LBB0_16:
+	CMP	R1, #32768
+	JMP	cc_NE, ?LBB0_18
+; %bb.17:
+	MOV	R1, #1
+	JMP	cc_NE, ?LBB0_23
+?LBB0_18:
+	MOV	R1, #0
+?LBB0_19:
+	ADD	R4, R1
+	ADDC	R5, #0
+	JMP	cc_UC, ?LBB0_22
+?LBB0_20:
 	SHL	R2, R4
+	SHL	R1, R4
 	CPL	R4
 	SHR	R5, R4
-	OR	R5, R1
-	MOV	R4, R2
-?LBB0_18:
+	OR	R5, R2
+	MOV	R4, R1
+?LBB0_21:
 	XOR	R5, #128
-?LBB0_19:
+?LBB0_22:
 	MOV	R1, #158
 	SUB	R1, R3
 	SHL	R1, #7
@@ -165,5 +172,9 @@ ___floatsisf:
 	ADDC	R5, R1
 	OR	R5, R13
 	RET
+?LBB0_23:
+	MOV	R1, R4
+	AND	R1, #1
+	JMP	cc_UC, ?LBB0_19
 FLOATSISF_PR	ENDS
 	END

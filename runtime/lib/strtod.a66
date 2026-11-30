@@ -322,11 +322,10 @@ _strtod?F	PROC	FAR
 	MOV	R4, [R0+#38]
 	MOV	[R0+#38], R4
 	MOV	[R0+#36], R9
-	MOV	R4, R8
-	ASHR	R4, #15
 	MOV	[R0+#24], R8
-	XOR	R8, R4
-	SUB	R8, R4
+	JNB	R8.15, ?Ltmp0
+	NEG	R8
+?Ltmp0:
 	MOV	R5, #16420
 	MOV	R7, #0
 	MOV	R1, #16368

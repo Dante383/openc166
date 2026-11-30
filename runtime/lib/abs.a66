@@ -10,10 +10,9 @@ _abs:
 _abs?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	MOV	R4, R12
-	MOV	R5, R4
-	ASHR	R5, #15
-	XOR	R4, R5
-	SUB	R4, R5
+	JNB	R4.15, ?Ltmp0
+	NEG	R4
+?Ltmp0:
 	RETS
 _abs?F	ENDP
 	PUBLIC	_labs

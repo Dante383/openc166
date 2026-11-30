@@ -20,27 +20,26 @@ _ceilf?F	PROC	FAR
 	SUB	R0, #8
 	MOV	R8, [R0+#18]
 	MOV	R6, R8
-	MOV	R9, [R0+#16]
-	MOV	R7, R9
+	MOV	R7, [R0+#16]
 	MOV	R4, #0
 	MOV	[R0+#6], R4
 	MOV	[R0+#4], R4
 	MOV	[R0+#2], R8
-	MOV	[R0], R9
+	MOV	[R0], R7
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
-	JMP	cc_EQ, ?LBB0_15
+	JMP	cc_EQ, ?LBB0_17
 ; %bb.1:                                ; %entry
 	MOV	R4, R8
 	AND	R4, #32640
-	CMP	R4, #32640
-	JMP	cc_EQ, ?LBB0_15
+	CMP	R4, #32639
+	JMP	cc_UGT, ?LBB0_17
 ; %bb.2:                                ; %if.end.i.i
 	MOV	R4, R8
 	SHR	R4, #7
 	MOVBZ	R5, RL4
 	CMP	R5, #149
-	JMP	cc_UGT, ?LBB0_15
+	JMP	cc_UGT, ?LBB0_17
 ; %bb.3:                                ; %if.end5.i.i
 	CMP	R5, #126
 	JMP	cc_UGT, ?LBB0_7
@@ -51,46 +50,46 @@ _ceilf?F	PROC	FAR
 	MOV	R6, #16256
 ?LBB0_6:
 	MOV	R7, #0
-	JMP	cc_UC, ?LBB0_15
+	JMP	cc_UC, ?LBB0_17
 ?LBB0_7:
 	MOV	R4, #150
+	MOV	R9, #65535
 	SUB	R4, R5
 	JNB	R4.4, ?LBB0_9
 ; %bb.8:
-	MOV	R5, #65535
-	SHL	R5, R4
-	MOV	R1, #0
+	SHL	R9, R4
+	MOV	R5, #0
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_9:
-	MOV	R5, #65535
-	MOV	R1, R5
-	SHL	R1, R4
+	MOV	R5, R9
+	SHL	R5, R4
 ?LBB0_10:
-	AND	R5, R8
-	AND	R1, R9
-	XOR	R9, R1
-	MOV	R4, R5
-	XOR	R4, R8
-	OR	R4, R9
-	JMP	cc_EQ, ?LBB0_15
-; %bb.11:                               ; %if.end13.i.i
+	AND	R5, R7
+	AND	R9, R8
+	CMP	R9, R8
+	JMP	cc_NE, ?LBB0_12
+; %bb.11:
+	CMP	R5, R7
+	JMP	cc_EQ, ?LBB0_17
+?LBB0_12:
 	MOV	R4, #16256
 	MOV	[R0+#6], R4
 	MOV	R4, #0
 	MOV	[R0+#4], R4
-	MOV	R6, R5
-	MOV	[R0+#2], R5
-	MOV	R7, R1
-	MOV	[R0], R1
+	MOV	[R0+#2], R9
+	MOV	R7, R5
+	MOV	[R0], R5
 	CALLS	SEG ___addsf3, SOF ___addsf3
-	JB	R8.15, ?LBB0_13
-; %bb.12:                               ; %if.end13.i.i
-	MOV	R6, R5
-?LBB0_13:
-	JB	R8.15, ?LBB0_15
-; %bb.14:                               ; %if.end13.i.i
+	JB	R8.15, ?LBB0_14
+; %bb.13:                               ; %if.end13.i.i
+	MOV	R9, R5
+?LBB0_14:
+	JB	R8.15, ?LBB0_16
+; %bb.15:                               ; %if.end13.i.i
 	MOV	R7, R4
-?LBB0_15:
+?LBB0_16:
+	MOV	R6, R9
+?LBB0_17:
 	MOV	R4, R7
 	MOV	R5, R6
 	ADD	R0, #8

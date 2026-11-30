@@ -34,14 +34,16 @@ _fputc?F	PROC	FAR
 	MOV	R4, #1
 	MOV	[R0], R4
 	CALLS	SEG __write, SOF __write
-	XOR	R4, #1
-	OR	R4, R5
-	JMP	cc_NE, ?LBB0_2
-; %bb.1:                                ; %if.end
+	CMP	R5, #0
+	JMP	cc_NE, ?LBB0_3
+; %bb.1:
+	CMP	R4, #1
+	JMP	cc_NE, ?LBB0_3
+; %bb.2:                                ; %if.end
 	MOVB	RL4, [R0+#5]
 	MOVBZ	R4, RL4
-	JMP	cc_UC, ?LBB0_3
-?LBB0_2:
+	JMP	cc_UC, ?LBB0_4
+?LBB0_3:
 	ADD	R7, #4
 	ADDC	R6, #0
 	EXTS	R6, #1
@@ -51,7 +53,7 @@ _fputc?F	PROC	FAR
 	EXTS	R6, #1
 	MOVB	[R7], RL4
 	MOV	R4, #65535
-?LBB0_3:
+?LBB0_4:
 	ADD	R0, #6
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

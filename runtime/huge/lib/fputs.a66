@@ -15,39 +15,38 @@ _fputs?F	PROC	FAR
 	MOV	[-R0], R6
 	SUB	R0, #8
 	MOV	R6, R15
-	MOV	R8, R14
+	MOV	R7, R14
 	MOV	[R0+#6], R13
-	MOV	R9, R12
+	MOV	R8, R12
 	CALLS	SEG _strlen, SOF _strlen
-	MOV	R7, R5
-	MOV	[R0+#4], R6
+	MOV	R9, R5
 	EXTS	R6, #1
-	MOV	R12, [R8]
-	MOV	[R0+#2], R7
+	MOV	R12, [R7]
+	MOV	[R0+#2], R9
+	MOV	[R0+#4], R4
 	MOV	[R0], R4
-	MOV	R6, R4
-	MOV	R13, R9
+	MOV	R13, R8
 	MOV	R14, [R0+#6]
 	CALLS	SEG __write, SOF __write
-	MOV	R1, R4
-	XOR	R5, R7
-	XOR	R1, R6
-	OR	R1, R5
-	MOV	R4, #0
-	CMP	R1, #0
-	JMP	cc_EQ, ?LBB0_2
-; %bb.1:                                ; %if.then
-	MOV	R5, [R0+#4]
-	ADD	R8, #4
-	ADDC	R5, #0
-	EXTS	R5, #1
-	MOVB	RL4, [R8]
+	CMP	R5, R9
+	JMP	cc_NE, ?LBB0_2
+; %bb.1:
+	MOV	R5, #0
+	MOV	R1, [R0+#4]
+	CMP	R4, R1
+	JMP	cc_EQ, ?LBB0_3
+?LBB0_2:
+	ADD	R7, #4
+	ADDC	R6, #0
+	EXTS	R6, #1
+	MOVB	RL4, [R7]
 	MOVBZ	R4, RL4
 	OR	R4, #2
-	EXTS	R5, #1
-	MOVB	[R8], RL4
-	MOV	R4, #65535
-?LBB0_2:
+	EXTS	R6, #1
+	MOVB	[R7], RL4
+	MOV	R5, #65535
+?LBB0_3:
+	MOV	R4, R5
 	ADD	R0, #8
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

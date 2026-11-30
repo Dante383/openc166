@@ -394,12 +394,11 @@ _strtod?F	PROC	FAR
 ?LBB0_40:
 	MOV	[R0+#26], R9
 	MOV	[R0+#28], R8
-	MOV	R4, R6
-	ASHR	R4, #15
 	MOV	[R0+#24], R6
 	MOV	R7, R6
-	XOR	R7, R4
-	SUB	R7, R4
+	JNB	R7.15, ?Ltmp0
+	NEG	R7
+?Ltmp0:
 	MOV	R1, #16420
 	MOV	R6, #0
 	MOV	R5, #16368

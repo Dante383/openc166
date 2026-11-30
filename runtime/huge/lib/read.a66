@@ -13,7 +13,7 @@ __read?F	PROC	FAR
 	MOV	R4, [R0]
 	MOV	R1, R4
 	OR	R1, R5
-	JMP	cc_EQ, ?LBB0_10
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.1:                                ; %while.cond.preheader.preheader
 	MOV	R1, #0
 	MOV	R2, R1
@@ -30,32 +30,14 @@ __read?F	PROC	FAR
 	MOVB	[R10], RL3
 	ADD	R2, #1
 	ADDC	R1, #0
-	MOV	R11, #0
-	MOV	R3, #1
-	MOV	R10, R3
 	CMP	R1, R5
-	JMP	cc_UGE, ?LBB0_7
-; %bb.4:                                ; %while.end
+	JMP	cc_ULT, ?LBB0_2
+; %bb.4:                                ;   in Loop: Header=BB0_2 Depth=1
+	JMP	cc_NE, ?LBB0_6
+; %bb.5:                                ;   in Loop: Header=BB0_2 Depth=1
 	CMP	R2, R4
-	JMP	cc_UGE, ?LBB0_8
-?LBB0_5:
-	CMP	R1, R5
-	JMP	cc_NE, ?LBB0_9
+	JMP	cc_ULT, ?LBB0_2
 ?LBB0_6:
-	JB	R3.0, ?LBB0_2
-	JMP	cc_UC, ?LBB0_10
-?LBB0_7:
-	MOV	R10, R11
-	CMP	R2, R4
-	JMP	cc_ULT, ?LBB0_5
-?LBB0_8:
-	MOV	R3, R11
-	CMP	R1, R5
-	JMP	cc_EQ, ?LBB0_6
-?LBB0_9:
-	MOV	R3, R10
-	JB	R3.0, ?LBB0_2
-?LBB0_10:
 	RETS
 __read?F	ENDP
 READ_PR	ENDS

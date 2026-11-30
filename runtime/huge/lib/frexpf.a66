@@ -22,8 +22,8 @@ _frexpf?F	PROC	FAR
 	MOV	R4, [R0+#18]
 	MOV	R6, R8
 	AND	R6, #32640
-	CMP	R6, #32640
-	JMP	cc_EQ, ?LBB0_13
+	CMP	R6, #32639
+	JMP	cc_UGT, ?LBB0_16
 ; %bb.1:                                ; %if.end.i.i
 	MOV	R9, [R0+#24]
 	MOV	R7, [R0+#22]
@@ -41,7 +41,7 @@ _frexpf?F	PROC	FAR
 	EXTS	R9, #1
 	MOV	[R7], R4
 	MOV	R4, [R0+#8]
-	JMP	cc_UC, ?LBB0_13
+	JMP	cc_UC, ?LBB0_16
 ?LBB0_3:
 	CMP	R6, #0
 	JMP	cc_EQ, ?LBB0_5
@@ -52,44 +52,51 @@ _frexpf?F	PROC	FAR
 	SUB	R1, #127
 	MOV	R5, R8
 	MOV	R4, [R0+#8]
-	JMP	cc_UC, ?LBB0_12
+	JMP	cc_UC, ?LBB0_15
 ?LBB0_5:
-	MOV	R12, #0
+	MOV	R5, #0
+	MOV	R13, R5
 	MOV	R4, [R0+#8]
-	MOV	R5, R4
-	MOV	R1, R8
+	MOV	R1, R4
+	MOV	R2, R8
 ?LBB0_6:
-	MOV	R2, R12
-	ADD	R12, #1
-	JB	R1.6, ?LBB0_8
+	MOV	R3, #1
+	CMP	R13, #22
+	JMP	cc_ULT, ?LBB0_8
 ; %bb.7:                                ; %for.inc.i.i.i.i.i
 	MOV	R3, R5
-	SHR	R3, #15
-	SHL	R1, #1
-	OR	R1, R3
-	SHL	R5, #1
-	CMP	R2, #22
-	JMP	cc_ULT, ?LBB0_6
 ?LBB0_8:
-	JNB	R12.4, ?LBB0_10
-; %bb.9:
-	MOV	R5, R4
-	SHL	R5, R12
-	MOV	R4, #0
-	JMP	cc_UC, ?LBB0_11
+	JNB	R2.6, ?LBB0_10
+; %bb.9:                                ;   in Loop: Header=BB0_6 Depth=1
+	MOV	R3, #0
 ?LBB0_10:
+	MOV	R10, R1
+	SHR	R10, #15
+	SHL	R2, #1
+	OR	R2, R10
+	SHL	R1, #1
+	ADD	R13, #1
+	JB	R3.0, ?LBB0_6
+; %bb.11:                               ; %_ZN16__llvm_libc_c1666fputil11NormalFloatIfE28evaluate_normalization_shiftEm.exit.i.i.i.i
+	JNB	R13.4, ?LBB0_13
+; %bb.12:
+	MOV	R5, R4
+	SHL	R5, R13
+	MOV	R4, #0
+	JMP	cc_UC, ?LBB0_14
+?LBB0_13:
 	MOV	R1, R8
-	SHL	R1, R12
-	MOV	R2, R12
+	SHL	R1, R13
+	MOV	R2, R13
 	NEG	R2
 	MOV	R5, R4
 	SHR	R5, R2
 	OR	R5, R1
-	SHL	R4, R12
-?LBB0_11:
+	SHL	R4, R13
+?LBB0_14:
 	MOV	R1, #65410
-	SUB	R1, R12
-?LBB0_12:
+	SUB	R1, R13
+?LBB0_15:
 	AND	R5, #127
 	ADD	R1, #1
 	EXTS	R9, #1
@@ -97,7 +104,7 @@ _frexpf?F	PROC	FAR
 	AND	R8, #32768
 	OR	R8, R5
 	OR	R8, #16128
-?LBB0_13:
+?LBB0_16:
 	MOV	R5, R8
 	ADD	R0, #10
 	MOV	R6, [R0+]

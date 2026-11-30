@@ -13,7 +13,7 @@ __write?F	PROC	FAR
 	MOV	R4, [R0]
 	MOV	R1, R4
 	OR	R1, R5
-	JMP	cc_EQ, ?LBB0_11
+	JMP	cc_EQ, ?LBB0_7
 ; %bb.1:                                ; %for.body.preheader
 	MOV	R1, #0
 	MOV	R2, R1
@@ -32,32 +32,14 @@ __write?F	PROC	FAR
 ; %bb.4:                                ; %for.inc
 	ADD	R2, #1
 	ADDC	R1, #0
-	MOV	R11, #0
-	MOV	R3, #1
-	MOV	R10, R3
 	CMP	R1, R5
-	JMP	cc_UGE, ?LBB0_8
-; %bb.5:                                ; %for.inc
+	JMP	cc_ULT, ?LBB0_2
+; %bb.5:                                ;   in Loop: Header=BB0_2 Depth=1
+	JMP	cc_NE, ?LBB0_7
+; %bb.6:                                ;   in Loop: Header=BB0_2 Depth=1
 	CMP	R2, R4
-	JMP	cc_UGE, ?LBB0_9
-?LBB0_6:
-	CMP	R1, R5
-	JMP	cc_NE, ?LBB0_10
+	JMP	cc_ULT, ?LBB0_2
 ?LBB0_7:
-	JB	R3.0, ?LBB0_2
-	JMP	cc_UC, ?LBB0_11
-?LBB0_8:
-	MOV	R10, R11
-	CMP	R2, R4
-	JMP	cc_ULT, ?LBB0_6
-?LBB0_9:
-	MOV	R3, R11
-	CMP	R1, R5
-	JMP	cc_EQ, ?LBB0_7
-?LBB0_10:
-	MOV	R3, R10
-	JB	R3.0, ?LBB0_2
-?LBB0_11:
 	RETS
 __write?F	ENDP
 WRITE_PR	ENDS

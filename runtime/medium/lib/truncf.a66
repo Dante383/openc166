@@ -13,11 +13,11 @@ TRUNCF_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _truncf:
 ; %bb.0:                                ; %entry
 	MOV	R5, [R0+#2]
-	MOV	R1, R5
-	CPL	R1
 	MOV	R4, [R0]
+	MOV	R1, R5
 	AND	R1, #32640
-	JMP	cc_EQ, ?LBB0_8
+	CMP	R1, #32639
+	JMP	cc_UGT, ?LBB0_8
 ; %bb.1:                                ; %if.end.i.i
 	MOV	R1, R5
 	SHR	R1, #7

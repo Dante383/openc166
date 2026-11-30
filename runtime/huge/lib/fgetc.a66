@@ -14,19 +14,19 @@ _fgetc?F	PROC	FAR
 	SUB	R0, #6
 	MOV	R6, R13
 	MOV	R7, R12
-	MOV	R5, R7
-	MOV	R1, R6
-	ADD	R5, #2
-	ADDC	R1, #0
-	EXTS	R1, #1
-	MOV	R4, [R5]
+	MOV	R5, R6
+	MOV	R1, R7
+	ADD	R1, #2
+	ADDC	R5, #0
+	EXTS	R5, #1
+	MOV	R4, [R1]
 	CMP	R4, #65535
 	JMP	cc_EQ, ?LBB0_2
 ; %bb.1:                                ; %if.then
 	MOV	R2, #65535
-	EXTS	R1, #1
-	MOV	[R5], R2
-	JMP	cc_UC, ?LBB0_5
+	EXTS	R5, #1
+	MOV	[R1], R2
+	JMP	cc_UC, ?LBB0_6
 ?LBB0_2:
 	MOV	R4, R0
 	ADD	R4, #5
@@ -46,14 +46,16 @@ _fgetc?F	PROC	FAR
 	MOV	R4, #1
 	MOV	[R0], R4
 	CALLS	SEG __read, SOF __read
-	XOR	R4, #1
-	OR	R4, R5
-	JMP	cc_NE, ?LBB0_4
-; %bb.3:                                ; %if.end8
+	CMP	R5, #0
+	JMP	cc_NE, ?LBB0_5
+; %bb.3:
+	CMP	R4, #1
+	JMP	cc_NE, ?LBB0_5
+; %bb.4:                                ; %if.end8
 	MOVB	RL4, [R0+#5]
 	MOVBZ	R4, RL4
-	JMP	cc_UC, ?LBB0_5
-?LBB0_4:
+	JMP	cc_UC, ?LBB0_6
+?LBB0_5:
 	ADD	R7, #4
 	ADDC	R6, #0
 	EXTS	R6, #1
@@ -63,7 +65,7 @@ _fgetc?F	PROC	FAR
 	EXTS	R6, #1
 	MOVB	[R7], RL4
 	MOV	R4, #65535
-?LBB0_5:
+?LBB0_6:
 	ADD	R0, #6
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

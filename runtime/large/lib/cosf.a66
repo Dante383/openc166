@@ -25,20 +25,21 @@ _cosf?F	PROC	FAR
 ?LBB0_2:
 	MOV	R1, [R0+#120]
 	CMP	R6, #32640
-	JMP	cc_ULT, ?LBB0_5
+	JMP	cc_ULT, ?LBB0_6
 ; %bb.3:                                ; %if.then.i
-	XOR	R6, #32640
-	OR	R1, R6
 	MOV	R5, #32704
 	MOV	R4, #0
+	CMP	R6, #32640
+	JMP	cc_NE, ?LBB0_7
+; %bb.4:
 	CMP	R1, #0
-	JMP	cc_NE, ?LBB0_6
-; %bb.4:                                ; %if.then8.i
+	JMP	cc_NE, ?LBB0_7
+; %bb.5:                                ; %if.then8.i
 	MOV	R1, #33
 	EXTS	#SEG _errno, #1
 	MOV	SOF _errno, R1
-	JMP	cc_UC, ?LBB0_6
-?LBB0_5:
+	JMP	cc_UC, ?LBB0_7
+?LBB0_6:
 	MOV	R4, R0
 	ADD	R4, #80
 	MOV	R5, R4
@@ -72,9 +73,9 @@ _cosf?F	PROC	FAR
 	SHR	R4, #13
 	AND	R4, #6
 	MOV	R4, [R4+#65024]
-	MOV	R7, R4
-	SHL	R7, #14
-	OR	R7, R5
+	MOV	R9, R4
+	SHL	R9, #14
+	OR	R9, R5
 	SHR	R4, #2
 	MOV	[R0+#30], R4
 	MOV	R4, R0
@@ -83,11 +84,11 @@ _cosf?F	PROC	FAR
 	AND	R5, #16382
 	SHR	R4, #13
 	AND	R4, #6
-	MOV	R9, [R4+#65024]
-	MOV	R8, R9
+	MOV	R7, [R4+#65024]
+	MOV	R8, R7
 	SHL	R8, #14
 	OR	R8, R5
-	SHR	R9, #2
+	SHR	R7, #2
 	MOV	[R0+#2], R6
 	MOV	[R0], R1
 	MOV	[R0+#28], R1
@@ -123,8 +124,8 @@ _cosf?F	PROC	FAR
 	MOV	[R0+#20], R3
 	MOV	R3, [R0+#30]
 	MOV	[R0+#18], R3
-	MOV	[R0+#16], R7
-	MOV	[R0+#14], R9
+	MOV	[R0+#16], R9
+	MOV	[R0+#14], R7
 	MOV	[R0+#12], R8
 	MOV	[R0+#10], R6
 	MOV	R3, [R0+#28]
@@ -215,7 +216,7 @@ _cosf?F	PROC	FAR
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
 	CALLS	SEG ___truncdfsf2, SOF ___truncdfsf2
-?LBB0_6:
+?LBB0_7:
 	ADD	R0, #112
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

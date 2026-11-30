@@ -71,90 +71,92 @@ _put?F	PROC	FAR
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	SUB	R0, #16
-	MOV	R9, R15
-	MOV	R8, R14
 	MOV	[R0+#6], R13
 	MOV	[R0+#4], R12
-	MOV	R6, [R0+#26]
-	MOV	R7, [R0+#24]
-	MOV	R4, R7
-	OR	R4, R6
-	JMP	cc_EQ, ?LBB1_5
+	MOV	R8, [R0+#26]
+	MOV	R9, [R0+#24]
+	MOV	R4, R9
+	OR	R4, R8
+	JMP	cc_EQ, ?LBB1_7
 ; %bb.1:                                ; %while.body.lr.ph
 	MOV	R5, [R0+#4]
-	MOV	R14, R5
+	MOV	R12, R5
 	MOV	R4, [R0+#6]
-	MOV	R15, R4
-	ADD	R14, #4
-	ADDC	R15, #0
+	MOV	R13, R4
+	ADD	R12, #4
+	ADDC	R13, #0
 	ADD	R5, #8
 	ADDC	R4, #0
 	MOV	[R0+#8], R4
 	MOV	[R0+#10], R5
-	EXTS	R15, #1
-	MOV	R4, [R14]
-	MOV	R5, R15
-	MOV	R1, R14
-	ADD	R1, #2
-	ADDC	R5, #0
+	EXTS	R13, #1
+	MOV	R4, [R12]
+	MOV	R5, R12
+	MOV	R1, R13
+	ADD	R5, #2
+	ADDC	R1, #0
 	MOV	[R0+#14], R5
 	MOV	[R0+#12], R1
-	EXTS	R5, #1
-	MOV	R5, [R1]
-	MOV	[R0+#2], R14
-	MOV	[R0], R15
+	EXTS	R1, #1
+	MOV	R5, [R5]
+	MOV	[R0+#2], R12
+	MOV	[R0], R13
 ?LBB1_2:
+	MOV	R7, R15
+	MOV	R6, R14
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB1_4
+; %bb.3:                                ;   in Loop: Header=BB1_2 Depth=1
 	MOV	R1, R4
-	XOR	R1, #32
-	OR	R1, R5
-	JMP	cc_NE, ?LBB1_4
-; %bb.3:                                ; %if.then
+	MOV	R2, R5
+	JMP	cc_UC, ?LBB1_6
+?LBB1_4:
+	MOV	R1, R4
+	MOV	R2, R5
+	CMP	R4, #32
+	JMP	cc_NE, ?LBB1_6
+; %bb.5:                                ; %if.then
 	MOV	R12, [R0+#4]
 	MOV	R13, [R0+#6]
 	CALL	_flush
-	MOV	R15, [R0]
-	MOV	R14, [R0+#2]
-	EXTS	R15, #1
-	MOV	R4, [R14]
-	MOV	R5, [R0+#14]
-	MOV	R1, [R0+#12]
-	EXTS	R5, #1
-	MOV	R5, [R1]
-?LBB1_4:
-	ADD	R7, #65535
-	ADDC	R6, #65535
-	MOV	R1, R8
-	MOV	R2, R9
-	ADD	R1, #1
-	ADDC	R2, #0
-	EXTS	R9, #1
-	MOVB	RL3, [R8]
-	MOVBZ	R3, RL3
-	MOV	R10, R4
-	MOV	R11, R5
-	ADD	R10, #1
-	ADDC	R11, #0
-	EXTS	R15, #1
-	MOV	[R14], R10
-	MOV	R12, [R0+#14]
-	MOV	R13, [R0+#12]
-	EXTS	R12, #1
-	MOV	[R13], R11
-	MOV	R12, [R0+#10]
-	MOV	R13, [R0+#8]
-	ADD	R12, R4
-	ADDC	R13, R5
+	MOV	R13, [R0]
+	MOV	R12, [R0+#2]
 	EXTS	R13, #1
-	MOVB	[R12], RL3
-	MOV	R3, R7
-	OR	R3, R6
-	MOV	R4, R10
-	MOV	R5, R11
-	MOV	R8, R1
-	MOV	R9, R2
-	CMP	R3, #0
+	MOV	R1, [R12]
+	MOV	R4, [R0+#14]
+	MOV	R5, [R0+#12]
+	EXTS	R5, #1
+	MOV	R2, [R4]
+?LBB1_6:
+	ADD	R9, #65535
+	ADDC	R8, #65535
+	MOV	R14, R6
+	MOV	R15, R7
+	ADD	R14, #1
+	ADDC	R15, #0
+	EXTS	R7, #1
+	MOVB	RL3, [R6]
+	MOVBZ	R3, RL3
+	MOV	R5, R2
+	MOV	R4, R1
+	ADD	R4, #1
+	ADDC	R5, #0
+	EXTS	R13, #1
+	MOV	[R12], R4
+	MOV	R10, [R0+#14]
+	MOV	R11, [R0+#12]
+	EXTS	R11, #1
+	MOV	[R10], R5
+	MOV	R10, [R0+#10]
+	MOV	R11, [R0+#8]
+	ADD	R10, R1
+	ADDC	R11, R2
+	EXTS	R11, #1
+	MOVB	[R10], RL3
+	MOV	R1, R9
+	OR	R1, R8
 	JMP	cc_NE, ?LBB1_2
-?LBB1_5:
+?LBB1_7:
 	ADD	R0, #16
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]
@@ -171,58 +173,59 @@ _flush:
 	SUB	R0, #12
 	MOV	R14, R13
 	MOV	R13, R12
-	MOV	R2, R13
-	MOV	R6, R14
-	ADD	R2, #4
-	ADDC	R6, #0
-	EXTS	R6, #1
-	MOV	R4, [R2]
-	MOV	R3, R2
-	MOV	R7, R6
-	ADD	R3, #2
+	MOV	R6, R13
+	MOV	R7, R14
+	ADD	R6, #4
 	ADDC	R7, #0
 	EXTS	R7, #1
-	MOV	R5, [R3]
+	MOV	R4, [R6]
+	MOV	R2, R6
+	MOV	R8, R7
+	ADD	R2, #2
+	ADDC	R8, #0
+	EXTS	R8, #1
+	MOV	R5, [R2]
 	MOV	R1, R4
 	OR	R1, R5
-	JMP	cc_EQ, ?LBB2_3
+	JMP	cc_EQ, ?LBB2_4
 ; %bb.1:                                ; %land.lhs.true
 	MOV	R1, R14
-	MOV	R10, R13
-	MOV	[R0+#6], R1
-	MOV	[R0+#4], R10
+	MOV	R3, R13
+	MOV	[R0+#8], R1
+	MOV	[R0+#6], R3
 	EXTS	R1, #1
-	MOV	R1, [R10]
-	MOV	R8, R13
+	MOV	R1, [R3]
 	MOV	R9, R14
-	ADD	R8, #2
+	ADD	R3, #2
 	ADDC	R9, #0
 	MOV	[R0+#10], R2
+	MOV	[R0+#4], R3
 	EXTS	R9, #1
-	MOV	R2, [R8]
+	MOV	R2, [R3]
 	EXTS	R2, #1
 	MOV	R12, [R1]
 	ADD	R13, #8
 	ADDC	R14, #0
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
-	MOV	[R0+#8], R3
 	CALLS	SEG __write, SOF __write
-	MOV	R3, [R0+#8]
 	MOV	R2, [R0+#10]
+	EXTS	R8, #1
+	CMP	R5, [R2]
+	JMP	cc_NE, ?LBB2_3
+; %bb.2:
 	EXTS	R7, #1
-	XOR	R5, [R3]
-	EXTS	R6, #1
-	XOR	R4, [R2]
-	OR	R4, R5
-	JMP	cc_EQ, ?LBB2_3
-; %bb.2:                                ; %if.then
-	MOV	R4, [R0+#6]
-	MOV	R5, [R0+#4]
+	MOV	R5, [R6]
+	CMP	R4, R5
+	JMP	cc_EQ, ?LBB2_4
+?LBB2_3:
+	MOV	R4, [R0+#8]
+	MOV	R5, [R0+#6]
 	EXTS	R4, #1
 	MOV	R4, [R5]
+	MOV	R5, [R0+#4]
 	EXTS	R9, #1
-	MOV	R5, [R8]
+	MOV	R5, [R5]
 	ADD	R4, #4
 	ADDC	R5, #0
 	EXTS	R5, #1
@@ -231,12 +234,12 @@ _flush:
 	OR	R1, #2
 	EXTS	R5, #1
 	MOVB	[R4], RL1
-?LBB2_3:
+?LBB2_4:
 	MOV	R4, #0
-	EXTS	R6, #1
-	MOV	[R2], R4
 	EXTS	R7, #1
-	MOV	[R3], R4
+	MOV	[R6], R4
+	EXTS	R8, #1
+	MOV	[R2], R4
 	ADD	R0, #12
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]
