@@ -1534,6 +1534,46 @@ long sarp(long p, unsigned d) { return p >> (16 - _prior(d)); }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class CarryTest(unittest.TestCase):
+    """Unsigned compares added as the C flag (CMP, ADDC/SUBC), and the
+    carry of an add of a constant branched on directly."""
+
+    SRC = r"""
+unsigned inc(unsigned q, unsigned d, unsigned r) { if (d - r <= r) q++; return q; }
+unsigned dec(unsigned q, unsigned a, unsigned b) { return q - (a < b); }
+unsigned dec2(unsigned q, unsigned a, unsigned b) { return q - (a >= b); }
+unsigned incgt(unsigned q, unsigned a, unsigned b) { return q + (a > b); }
+unsigned inck(unsigned q, unsigned a) { return q + (a > 100); }
+unsigned inck2(unsigned q, unsigned a) { return q + (a <= 100); }
+unsigned r8(unsigned q) { if (__builtin_add_overflow(q, 0x80U, &q)) return 0xFF; return q >> 8; }
+unsigned sat1(unsigned q) { unsigned r; if (__builtin_add_overflow(q, 1U, &r)) return 0xFFFF; return r; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        for f in ("inc", "dec", "dec2", "incgt", "inck", "inck2"):
+            self.assertNotRegex(body(f), r"JMP|MOV\tR\d+, #1\n", f)
+        self.assertRegex(body("r8"), r"ADD\tR\d+, #128\n(\tMOV[^\n]*\n)*\tJMP\tcc_C")
+        self.assertRegex(body("sat1"), r"ADD\tR\d+, #1\n\tJMP\tcc_NC")
+        M = 0xFFFF
+        vals = [0, 1, 2, 99, 100, 101, 0x7FFF, 0x8000, 0xFF7F, 0xFF80, 0xFFFE, 0xFFFF]
+        for a in vals:
+            for b in vals:
+                q = (a * 7 + b) & M
+                self.assertEqual(p.call("inc", q, a, b)[0], (q + (((a - b) & M) <= b)) & M)
+                self.assertEqual(p.call("dec", q, a, b)[0], (q - (a < b)) & M)
+                self.assertEqual(p.call("dec2", q, a, b)[0], (q - (a >= b)) & M)
+                self.assertEqual(p.call("incgt", q, a, b)[0], (q + (a > b)) & M)
+            self.assertEqual(p.call("inck", 5, a)[0], 5 + (a > 100))
+            self.assertEqual(p.call("inck2", 5, a)[0], 5 + (a <= 100))
+            self.assertEqual(p.call("r8", a)[0], 0xFF if a + 0x80 > M else (a + 0x80) >> 8)
+            self.assertEqual(p.call("sat1", a)[0], min(a + 1, M))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
