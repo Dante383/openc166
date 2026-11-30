@@ -1595,6 +1595,17 @@ unsigned rnd(unsigned long n, unsigned d) {
   if (d - r <= r) q++;
   return q;
 }
+unsigned md(unsigned a, unsigned b, unsigned c, unsigned d)
+{
+    unsigned long p = (unsigned long)a * b, qc;
+    unsigned hi = (unsigned)(p >> 16), lo = (unsigned)p, q, t;
+    q = _divu32(p >> 1, d | 0x8000U);
+    qc = (unsigned long)q * c;
+    if (__builtin_add_overflow(q * d, (unsigned)(qc >> 16), &t) || t > hi ||
+        (t == hi && (unsigned)qc > lo))
+        q--;
+    return q;
+}
 unsigned qr16(unsigned m, unsigned d) { return m / d ^ (m % d << 3); }
 int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
 """
@@ -1639,6 +1650,14 @@ int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
             sc = rnd.choice([0x7FFF, -0x7FFF, 0x4000, -0x4000])
             if -0x8000 <= tdiv(sa * sb, sc) <= 0x7FFF:
                 self.assertEqual(s16(p.call("smuldiv", sa, sb, sc)[0]), tdiv(sa * sb, sc))
+            c, d = rnd.randrange(0x10000), rnd.randrange(0x10000)
+            pr = a * b
+            q = (pr >> 1) // (d | 0x8000)
+            qc = q * c
+            t = (q * d & M) + (qc >> 16)
+            if t > M or (t & M) > pr >> 16 or ((t & M) == pr >> 16 and qc & M > pr & M):
+                q -= 1
+            self.assertEqual(p.call("md", a, b, c, d)[0], q & M, f"md({a}, {b}, {c}, {d})")
             m, d = rnd.randrange(0x10000), rnd.randrange(1, 0x10000)
             self.assertEqual(p.call("qr16", m, d)[0], (m // d ^ (m % d << 3)) & M)
             sm, sd16 = s16(m), s16(d) or 1
@@ -1661,6 +1680,9 @@ int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
         for f in ("qr16", "sqr16"):
             self.assertEqual(len(re.findall(r"\tDIV", body(f))), 1, f)
             self.assertNotIn("MUL", body(f), f)
+        # The || of an overflow and compares: a branch on each (issue 27).
+        self.assertNotRegex(body("md"), r"JN?B\tR\d+\.0")
+        self.assertRegex(body("md"), r"JMP\tcc_C,")
         # The product divided where MULU left it.
         self.assertRegex(body("muldiv"), r"MULU\tR\d+, R\d+\n\tDIVLU\tR\d+")
         self.assertRegex(body("smuldiv"), r"MUL\tR\d+, R\d+\n\tDIVL\tR\d+")
