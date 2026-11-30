@@ -29,13 +29,12 @@ _vsnprintf?F	PROC	FAR
 	SHR	R15, #2
 	MOV	[R0+#10], R13
 	MOV	[R0+#8], R12
-	MOV	R3, #1
-	MOV	R10, R6
-	SUB	R10, R3
+	MOV	R3, R6
+	SUB	R3, #1
 	JMP	cc_NC, ?Ltmp0
-	MOV	R10, #0
+	MOV	R3, #0
 ?Ltmp0:
-	MOV	[R0+#12], R10
+	MOV	[R0+#12], R3
 	MOV	[R0+#6], R2
 	MOV	[R0+#4], R1
 	MOV	[R0+#2], R5
@@ -179,13 +178,12 @@ _snprintf?F	PROC	FAR
 	SHR	R15, #2
 	MOV	[R0+#14], R13
 	MOV	[R0+#12], R12
-	MOV	R3, #1
-	MOV	R10, R6
-	SUB	R10, R3
+	MOV	R3, R6
+	SUB	R3, #1
 	JMP	cc_NC, ?Ltmp1
-	MOV	R10, #0
+	MOV	R3, #0
 ?Ltmp1:
-	MOV	[R0+#16], R10
+	MOV	[R0+#16], R3
 	MOV	[R0+#6], R2
 	MOV	[R0+#4], R1
 	MOV	[R0+#2], R5

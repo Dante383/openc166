@@ -9,11 +9,9 @@ _div:
 	MOV	MDL, R12
 	DIV	R13
 	MOV	R4, MDL
+	MOV	R5, MDH
 	MOV	[R0], R4
-	MUL	R4, R13
-	MOV	R4, MDL
-	SUB	R12, R4
-	MOV	[R0+#2], R12
+	MOV	[R0+#2], R5
 	MOV	R4, R0
 	RET
 	PUBLIC	_ldiv
@@ -30,19 +28,13 @@ _ldiv:
 	CALL	___divsi3
 	MOV	[R0+#10], R5
 	MOV	[R0+#8], R4
-	MUL	R4, R6
-	MOV	R1, MDL
-	MULU	R4, R7
-	MOV	R4, MDL
-	MOV	R2, MDH
-	ADD	R2, R1
-	MUL	R5, R7
-	MOV	R5, MDL
-	ADD	R5, R2
-	SUB	R9, R4
-	SUBC	R8, R5
-	MOV	[R0+#14], R8
-	MOV	[R0+#12], R9
+	MOV	R12, R9
+	MOV	R13, R8
+	MOV	R14, R7
+	MOV	R15, R6
+	CALL	___modsi3
+	MOV	[R0+#14], R5
+	MOV	[R0+#12], R4
 	MOV	R4, R0
 	ADD	R4, #8
 	MOV	R6, [R0+]
@@ -133,6 +125,7 @@ _lldiv:
 	MOV	R9, [R0+]
 	RET
 	EXTRN	___divsi3 : NEAR
+	EXTRN	___modsi3 : NEAR
 	EXTRN	___divdi3 : NEAR
 	EXTRN	___muldi3 : NEAR
 DIV_PR	ENDS

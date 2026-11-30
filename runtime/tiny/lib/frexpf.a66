@@ -17,12 +17,12 @@ _frexpf:
 	SUB	R0, #8
 	MOV	R6, [R0+#18]
 	MOV	R7, [R0+#16]
-	MOV	R8, R6
-	AND	R8, #32640
-	CMP	R8, #32640
-	JMP	cc_EQ, ?LBB0_10
+	MOV	R9, R6
+	AND	R9, #32640
+	CMP	R9, #32640
+	JMP	cc_EQ, ?LBB0_13
 ; %bb.1:                                ; %if.end.i.i
-	MOV	R9, [R0+#20]
+	MOV	R8, [R0+#20]
 	MOV	R4, #0
 	MOV	[R0+#6], R4
 	MOV	[R0+#4], R4
@@ -33,50 +33,61 @@ _frexpf:
 	JMP	cc_NE, ?LBB0_3
 ; %bb.2:                                ; %if.then2.i.i
 	MOV	R4, #0
-	MOV	[R9], R4
-	JMP	cc_UC, ?LBB0_10
+	MOV	[R8], R4
+	JMP	cc_UC, ?LBB0_13
 ?LBB0_3:
-	CMP	R8, #0
+	CMP	R9, #0
 	JMP	cc_EQ, ?LBB0_5
 ; %bb.4:                                ; %if.else.i.i.i.i
 	MOV	R4, R6
 	SHR	R4, #7
-	MOVBZ	R4, RL4
-	SUB	R4, #127
+	MOVBZ	R1, RL4
+	SUB	R1, #127
 	MOV	R5, R6
-	JMP	cc_UC, ?LBB0_9
+	JMP	cc_UC, ?LBB0_12
 ?LBB0_5:
-	MOV	R8, #0
-	MOV	R4, R7
-	MOV	R5, R6
+	MOV	R4, #0
+	MOV	R5, R7
+	MOV	R1, R6
 ?LBB0_6:
-	MOV	R1, R8
-	ADD	R8, #1
-	JB	R5.6, ?LBB0_8
-; %bb.7:                                ; %for.inc.i.i.i.i.i
 	MOV	R2, R4
-	SHR	R2, #15
+	ADD	R4, #1
+	JB	R1.6, ?LBB0_8
+; %bb.7:                                ; %for.inc.i.i.i.i.i
+	MOV	R3, R5
+	SHR	R3, #15
+	SHL	R1, #1
+	OR	R1, R3
 	SHL	R5, #1
-	OR	R5, R2
-	SHL	R4, #1
-	CMP	R1, #22
+	CMP	R2, #22
 	JMP	cc_ULT, ?LBB0_6
 ?LBB0_8:
-	MOV	R12, R7
-	MOV	R13, R6
-	MOV	R14, R8
-	CALL	___ashlsi3
-	MOV	R7, R4
-	MOV	R4, #65410
-	SUB	R4, R8
-?LBB0_9:
+	JNB	R4.4, ?LBB0_10
+; %bb.9:
+	MOV	R5, R7
+	SHL	R5, R4
+	MOV	R7, #0
+	JMP	cc_UC, ?LBB0_11
+?LBB0_10:
+	MOV	R1, R6
+	SHL	R1, R4
+	MOV	R2, R4
+	NEG	R2
+	MOV	R5, R7
+	SHR	R5, R2
+	OR	R5, R1
+	SHL	R7, R4
+?LBB0_11:
+	MOV	R1, #65410
+	SUB	R1, R4
+?LBB0_12:
 	AND	R5, #127
-	ADD	R4, #1
-	MOV	[R9], R4
+	ADD	R1, #1
+	MOV	[R8], R1
 	AND	R6, #32768
 	OR	R6, R5
 	OR	R6, #16128
-?LBB0_10:
+?LBB0_13:
 	MOV	R4, R7
 	MOV	R5, R6
 	ADD	R0, #8
@@ -86,6 +97,5 @@ _frexpf:
 	MOV	R9, [R0+]
 	RET
 	EXTRN	___nesf2 : NEAR
-	EXTRN	___ashlsi3 : NEAR
 FREXPF_PR	ENDS
 	END

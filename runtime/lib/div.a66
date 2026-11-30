@@ -12,11 +12,9 @@ _div?F	PROC	FAR
 	MOV	MDL, R12
 	DIV	R13
 	MOV	R4, MDL
+	MOV	R5, MDH
 	MOV	[R0], R4
-	MUL	R4, R13
-	MOV	R4, MDL
-	SUB	R12, R4
-	MOV	[R0+#2], R12
+	MOV	[R0+#2], R5
 	MOV	R4, R0
 	RETS
 _div?F	ENDP
@@ -35,19 +33,13 @@ _ldiv?F	PROC	FAR
 	CALLS	SEG ___divsi3, SOF ___divsi3
 	MOV	[R0+#10], R5
 	MOV	[R0+#8], R4
-	MUL	R4, R6
-	MOV	R1, MDL
-	MULU	R4, R7
-	MOV	R4, MDL
-	MOV	R2, MDH
-	ADD	R2, R1
-	MUL	R5, R7
-	MOV	R5, MDL
-	ADD	R5, R2
-	SUB	R9, R4
-	SUBC	R8, R5
-	MOV	[R0+#14], R8
-	MOV	[R0+#12], R9
+	MOV	R12, R9
+	MOV	R13, R8
+	MOV	R14, R7
+	MOV	R15, R6
+	CALLS	SEG ___modsi3, SOF ___modsi3
+	MOV	[R0+#14], R5
+	MOV	[R0+#12], R4
 	MOV	R4, R0
 	ADD	R4, #8
 	MOV	R6, [R0+]
@@ -141,6 +133,7 @@ _lldiv?F	PROC	FAR
 	RETS
 _lldiv?F	ENDP
 	EXTRN	___divsi3 : FAR
+	EXTRN	___modsi3 : FAR
 	EXTRN	___divdi3 : FAR
 	EXTRN	___muldi3 : FAR
 DIV_PR	ENDS

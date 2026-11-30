@@ -121,8 +121,6 @@ _lround?F	PROC	FAR
 	MOV	[R0+#52], R3
 	MOV	[R0+#50], R3
 	MOV	[R0+#48], R3
-	MOV	R11, R4
-	AND	R11, #15
 	MOV	R5, R4
 	SHR	R5, #3
 	AND	R5, #6
@@ -131,27 +129,27 @@ _lround?F	PROC	FAR
 	ADD	R2, #8
 	SUB	R2, R5
 	MOV	R1, [R2+#6]
-	SHL	R1, R11
-	MOV	R12, R11
-	XOR	R12, #15
-	MOV	R13, [R2+#4]
-	MOV	R5, R13
+	SHL	R1, R4
+	MOV	R11, R4
+	CPL	R11
+	MOV	R12, [R2+#4]
+	MOV	R5, R12
 	SHR	R5, #1
-	SHR	R5, R12
+	SHR	R5, R11
 	OR	R5, R1
 	MOV	R1, [R2+#2]
-	MOV	R14, R1
-	SHL	R14, R11
+	MOV	R13, R1
+	SHL	R13, R4
 	MOV	R2, [R2]
 	MOV	R10, R2
 	SHR	R10, #1
-	SHR	R10, R12
-	OR	R10, R14
-	SHL	R13, R11
+	SHR	R10, R11
+	OR	R10, R13
+	SHL	R12, R4
 	SHR	R1, #1
-	SHR	R1, R12
-	OR	R1, R13
-	SHL	R2, R11
+	SHR	R1, R11
+	OR	R1, R12
+	SHL	R2, R4
 	AND	R1, R8
 	AND	R10, R9
 	AND	R5, R6
@@ -187,7 +185,6 @@ _lround?F	PROC	FAR
 	ADD	R11, #32
 	ADD	R11, R3
 	MOV	R3, [R11]
-	AND	R4, #15
 	SHR	R3, R4
 	JNB	R3.0, ?LBB0_18
 ; %bb.17:                               ; %if.else.i.i.i

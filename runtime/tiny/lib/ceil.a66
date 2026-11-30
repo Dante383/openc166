@@ -82,8 +82,8 @@ _ceil:
 	MOV	R2, R1
 	JMP	cc_UC, ?LBB0_4
 ?LBB0_9:
-	MOV	R1, #1075
-	SUB	R1, R4
+	MOV	R5, #1075
+	SUB	R5, R4
 	MOV	R4, #65535
 	MOV	[R0+#56], R4
 	MOV	[R0+#54], R4
@@ -94,8 +94,7 @@ _ceil:
 	MOV	[R0+#46], R4
 	MOV	[R0+#44], R4
 	MOV	[R0+#42], R4
-	MOV	R5, R1
-	AND	R5, #15
+	MOV	R1, R5
 	SHR	R1, #3
 	AND	R1, #6
 	MOV	R2, R0
@@ -105,7 +104,7 @@ _ceil:
 	MOV	R1, [R2+#6]
 	SHL	R1, R5
 	MOV	R3, R5
-	XOR	R3, #15
+	CPL	R3
 	MOV	R10, [R2+#4]
 	MOV	R11, R10
 	SHR	R11, #1

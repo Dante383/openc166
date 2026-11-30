@@ -10,13 +10,12 @@ _vsnprintf:
 	SUB	R0, #4
 	MOV	R6, R13
 	MOV	[R0], R12
-	MOV	R4, #1
-	MOV	R5, R6
-	SUB	R5, R4
+	MOV	R4, R6
+	SUB	R4, #1
 	JMP	cc_NC, ?Ltmp0
-	MOV	R5, #0
+	MOV	R4, #0
 ?Ltmp0:
-	MOV	[R0+#2], R5
+	MOV	[R0+#2], R4
 	MOV	R12, #_put
 	MOV	R13, R0
 	CALL	___c166_format
@@ -80,13 +79,12 @@ _snprintf:
 	ADD	R15, #8
 	MOV	[R0], R15
 	MOV	[R0+#2], R12
-	MOV	R4, #1
-	MOV	R5, R6
-	SUB	R5, R4
+	MOV	R4, R6
+	SUB	R4, #1
 	JMP	cc_NC, ?Ltmp1
-	MOV	R5, #0
+	MOV	R4, #0
 ?Ltmp1:
-	MOV	[R0+#4], R5
+	MOV	[R0+#4], R4
 	MOV	R12, #_put
 	MOV	R13, R0
 	ADD	R13, #2

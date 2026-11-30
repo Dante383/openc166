@@ -34,32 +34,31 @@ ___fixdfsi:
 ?LBB0_3:
 	MOV	R4, [R0+#20]
 	MOV	R5, [R0+#18]
-	MOV	R3, [R0+#16]
-	MOV	R10, R1
-	AND	R10, #15
-	OR	R10, #16
-	MOV	R11, #1075
-	SUB	R11, R2
+	MOV	R10, [R0+#16]
+	MOV	R11, R1
+	AND	R11, #15
+	OR	R11, #16
+	MOV	R3, #1075
+	SUB	R3, R2
 	MOV	R2, #0
 	MOV	[R0+#14], R2
 	MOV	[R0+#12], R2
 	MOV	[R0+#10], R2
 	MOV	[R0+#8], R2
-	MOV	[R0], R3
+	MOV	[R0], R10
 	MOV	[R0+#2], R5
 	MOV	[R0+#4], R4
-	MOV	[R0+#6], R10
-	MOV	R3, R11
-	AND	R3, #15
-	SHR	R11, #3
-	AND	R11, #6
+	MOV	[R0+#6], R11
+	MOV	R4, R3
+	SHR	R4, #3
+	AND	R4, #6
 	MOV	R10, R0
-	ADD	R10, R11
+	ADD	R10, R4
 	MOV	R4, [R10+#2]
 	MOV	R11, R4
 	SHR	R11, R3
 	MOV	R12, R3
-	XOR	R12, #15
+	CPL	R12
 	MOV	R5, [R10+#4]
 	SHL	R5, #1
 	SHL	R5, R12

@@ -14,13 +14,12 @@ _vsnprintf?F	PROC	FAR
 	MOV	R4, R14
 	MOV	R6, R13
 	MOV	[R0+#2], R12
-	MOV	R5, #1
-	MOV	R1, R6
-	SUB	R1, R5
+	MOV	R5, R6
+	SUB	R5, #1
 	JMP	cc_NC, ?Ltmp0
-	MOV	R1, #0
+	MOV	R5, #0
 ?Ltmp0:
-	MOV	[R0+#4], R1
+	MOV	[R0+#4], R5
 	MOV	[R0], R15
 	MOV	R12, #SOF _put
 	MOV	R13, #SEG _put
@@ -97,13 +96,12 @@ _snprintf?F	PROC	FAR
 	ADD	R4, #10
 	MOV	[R0+#2], R4
 	MOV	[R0+#4], R12
-	MOV	R5, #1
-	MOV	R1, R6
-	SUB	R1, R5
+	MOV	R5, R6
+	SUB	R5, #1
 	JMP	cc_NC, ?Ltmp1
-	MOV	R1, #0
+	MOV	R5, #0
 ?Ltmp1:
-	MOV	[R0+#6], R1
+	MOV	[R0+#6], R5
 	MOV	[R0], R4
 	MOV	R12, #SOF _put
 	MOV	R13, #SEG _put

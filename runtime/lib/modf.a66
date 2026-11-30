@@ -93,17 +93,17 @@ _modf?F	PROC	FAR
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB0_15
 ; %bb.11:                               ; %if.end.i.i.i
-	MOV	R5, R6
-	SHR	R5, #4
-	AND	R5, #2047
+	MOV	R1, R6
+	SHR	R1, #4
+	AND	R1, #2047
 	MOV	R2, R8
 	MOV	R11, R9
 	MOV	R13, R7
 	MOV	R3, R6
-	CMP	R5, #1074
+	CMP	R1, #1074
 	JMP	cc_UGT, ?LBB0_15
 ; %bb.12:                               ; %if.end3.i.i.i
-	CMP	R5, #1022
+	CMP	R1, #1022
 	JMP	cc_UGT, ?LBB0_14
 ; %bb.13:                               ; %if.then5.i.i.i
 	MOV	R3, R6
@@ -113,20 +113,19 @@ _modf?F	PROC	FAR
 	MOV	R13, R2
 	JMP	cc_UC, ?LBB0_15
 ?LBB0_14:
-	MOV	R1, #1075
-	SUB	R1, R5
-	MOV	R5, #65535
-	MOV	[R0+#56], R5
-	MOV	[R0+#54], R5
-	MOV	[R0+#52], R5
-	MOV	[R0+#50], R5
-	MOV	R5, #0
-	MOV	[R0+#48], R5
-	MOV	[R0+#46], R5
-	MOV	[R0+#44], R5
-	MOV	[R0+#42], R5
-	MOV	R5, R1
-	AND	R5, #15
+	MOV	R5, #1075
+	SUB	R5, R1
+	MOV	R1, #65535
+	MOV	[R0+#56], R1
+	MOV	[R0+#54], R1
+	MOV	[R0+#52], R1
+	MOV	[R0+#50], R1
+	MOV	R1, #0
+	MOV	[R0+#48], R1
+	MOV	[R0+#46], R1
+	MOV	[R0+#44], R1
+	MOV	[R0+#42], R1
+	MOV	R1, R5
 	SHR	R1, #3
 	AND	R1, #6
 	MOV	R2, R0
@@ -137,7 +136,7 @@ _modf?F	PROC	FAR
 	MOV	R3, R1
 	SHL	R3, R5
 	MOV	R10, R5
-	XOR	R10, #15
+	CPL	R10
 	MOV	R11, [R2+#2]
 	MOV	R12, R11
 	SHR	R12, #1

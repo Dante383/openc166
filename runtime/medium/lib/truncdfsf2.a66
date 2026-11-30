@@ -174,8 +174,8 @@ ___truncdfsf2:
 	MOV	R4, R14
 ?LBB0_34:
 	MOV	[R0], R4
-	MOV	R11, #64
-	SUB	R11, R13
+	MOV	R4, #64
+	SUB	R4, R13
 	MOV	[R0+#28], R10
 	MOV	[R0+#26], R14
 	MOV	[R0+#24], R14
@@ -184,8 +184,7 @@ ___truncdfsf2:
 	MOV	[R0+#30], R3
 	MOV	[R0+#32], R5
 	MOV	[R0+#34], R2
-	MOV	R4, R11
-	AND	R4, #15
+	MOV	R11, R4
 	SHR	R11, #3
 	AND	R11, #6
 	MOV	R6, R0
@@ -196,7 +195,7 @@ ___truncdfsf2:
 	MOV	R7, R11
 	SHL	R7, R4
 	MOV	R8, R4
-	XOR	R8, #15
+	CPL	R8
 	MOV	R12, [R6+#2]
 	MOV	R9, R12
 	SHR	R9, #1
@@ -241,13 +240,12 @@ ___truncdfsf2:
 	ADD	R3, #4
 	ADD	R3, R4
 	MOV	R4, [R3]
-	AND	R13, #15
 	SHR	R4, R13
 	MOV	R10, [R3+#2]
 	MOV	R5, R10
 	SHL	R5, #1
 	MOV	R11, R13
-	XOR	R11, #15
+	CPL	R11
 	SHL	R5, R11
 	OR	R5, R4
 	SHR	R10, R13

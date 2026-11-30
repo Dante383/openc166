@@ -28,13 +28,12 @@ _vsnprintf:
 	SHR	R14, #2
 	MOV	[R0+#10], R13
 	MOV	[R0+#8], R12
-	MOV	R10, #1
-	MOV	R11, R6
-	SUB	R11, R10
+	MOV	R10, R6
+	SUB	R10, #1
 	JMP	cc_NC, ?Ltmp0
-	MOV	R11, #0
+	MOV	R10, #0
 ?Ltmp0:
-	MOV	[R0+#12], R11
+	MOV	[R0+#12], R10
 	MOV	[R0+#6], R3
 	MOV	[R0+#4], R2
 	MOV	[R0+#2], R1
@@ -171,13 +170,12 @@ _snprintf:
 	SHR	R14, #2
 	MOV	[R0+#14], R13
 	MOV	[R0+#12], R12
-	MOV	R10, #1
-	MOV	R11, R6
-	SUB	R11, R10
+	MOV	R10, R6
+	SUB	R10, #1
 	JMP	cc_NC, ?Ltmp1
-	MOV	R11, #0
+	MOV	R10, #0
 ?Ltmp1:
-	MOV	[R0+#16], R11
+	MOV	[R0+#16], R10
 	MOV	[R0+#6], R3
 	MOV	[R0+#4], R2
 	MOV	[R0+#2], R1
