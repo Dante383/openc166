@@ -13,6 +13,7 @@ the user stack in R0, the return address on the system stack.
 
 import math
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -1571,6 +1572,98 @@ unsigned sat1(unsigned q) { unsigned r; if (__builtin_add_overflow(q, 1U, &r)) r
             self.assertEqual(p.call("inck2", 5, a)[0], 5 + (a <= 100))
             self.assertEqual(p.call("r8", a)[0], 0xFF if a + 0x80 > M else (a + 0x80) >> 8)
             self.assertEqual(p.call("sat1", a)[0], min(a + 1, M))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class DivisionTest(unittest.TestCase):
+    """_divu32/_modu32/_div32/_mod32 (DIVLU/DIVL) and / with % of 16-bit
+    values: a quotient and a remainder of the same operands from one
+    division, a product divided where MULU leaves it."""
+
+    SRC = r"""
+#include <c166.h>
+unsigned dq(unsigned long n, unsigned d) { return _divu32(n, d); }
+unsigned dr(unsigned long n, unsigned d) { return _modu32(n, d); }
+unsigned dqr(unsigned long n, unsigned d) { return _divu32(n, d) ^ (_modu32(n, d) << 3); }
+int sq(long n, int d) { return _div32(n, d); }
+int sr(long n, int d) { return _mod32(n, d); }
+int sqr(long n, int d) { return _div32(n, d) ^ (_mod32(n, d) << 3); }
+unsigned muldiv(unsigned a, unsigned b, unsigned c) { return _divu32((unsigned long)a * b, c); }
+int smuldiv(int a, int b, int c) { return _div32((long)a * b, c); }
+unsigned rnd(unsigned long n, unsigned d) {
+  unsigned q = _divu32(n, d), r = _modu32(n, d);
+  if (d - r <= r) q++;
+  return q;
+}
+unsigned qr16(unsigned m, unsigned d) { return m / d ^ (m % d << 3); }
+int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
+"""
+
+    def check(self, opt):
+        import random
+        rnd = random.Random(23)
+        p = Program([self.SRC], opt=opt)
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        def tdiv(a, b):  # C: towards zero
+            q = abs(a) // abs(b)
+            return q if (a < 0) == (b < 0) else -q
+        def call32(name, n, d):
+            regs, stack = place([[n & 0xFFFF, (n >> 16) & 0xFFFF], [d & 0xFFFF]])
+            return p.call_placed(name, regs, stack)[0]
+        for _ in range(150):
+            d = rnd.choice([1, 2, 3, 7, 100, 0x7FFF, 0x8000, 0xFFFF, rnd.randrange(1, 0x10000)])
+            n = rnd.randrange(d << 16)  # the quotient fits 16 bits
+            q, r = divmod(n, d)
+            self.assertEqual(call32("dq", n, d), q, f"dq({n:#x}, {d:#x})")
+            self.assertEqual(call32("dr", n, d), r, f"dr({n:#x}, {d:#x})")
+            self.assertEqual(call32("dqr", n, d), (q ^ (r << 3)) & M)
+            self.assertEqual(call32("rnd", n, d), (q + ((d - r) & M <= r)) & M)
+            sd = rnd.choice([1, -1, 3, -7, 0x7FFF, -0x8000, rnd.randrange(-0x8000, 0x8000) or 5])
+            sn = rnd.randrange(-0x8000 * abs(sd) + 1, 0x8000 * abs(sd))
+            sq = tdiv(sn, sd)
+            if not -0x8000 <= sq <= 0x7FFF:
+                continue
+            sr = sn - sq * sd
+            self.assertEqual(s16(call32("sq", sn, sd)), sq, f"sq({sn}, {sd})")
+            self.assertEqual(s16(call32("sr", sn, sd)), sr, f"sr({sn}, {sd})")
+            self.assertEqual(call32("sqr", sn, sd), (sq ^ (sr << 3)) & M)
+        for _ in range(60):
+            a, b = rnd.randrange(0x10000), rnd.randrange(0x10000)
+            c = rnd.randrange((a * b >> 16) + 1, 0x10000) if (a * b >> 16) < M else M
+            if (a * b) // c > M:
+                continue
+            self.assertEqual(p.call("muldiv", a, b, c)[0], (a * b) // c)
+            sa, sb = s16(a) >> 4, s16(b) >> 4
+            sc = rnd.choice([0x7FFF, -0x7FFF, 0x4000, -0x4000])
+            if -0x8000 <= tdiv(sa * sb, sc) <= 0x7FFF:
+                self.assertEqual(s16(p.call("smuldiv", sa, sb, sc)[0]), tdiv(sa * sb, sc))
+            m, d = rnd.randrange(0x10000), rnd.randrange(1, 0x10000)
+            self.assertEqual(p.call("qr16", m, d)[0], (m // d ^ (m % d << 3)) & M)
+            sm, sd16 = s16(m), s16(d) or 1
+            if not (sm == -0x8000 and sd16 == -1):
+                sq16 = tdiv(sm, sd16)
+                self.assertEqual(p.call("sqr16", sm, sd16)[0], (sq16 ^ ((sm - sq16 * sd16) << 3)) & M)
+        return p.asm[-1][1]
+
+    def test_O0(self):
+        self.check("-O0")
+
+    def test_O2(self):
+        asm = self.check("-O2")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        self.assertNotIn("CALLS", asm)
+        for f in ("dqr", "sqr", "rnd"):
+            self.assertEqual(len(re.findall(r"\tDIVL", body(f))), 1, f)
+            self.assertNotIn("MUL", body(f), f)
+        for f in ("qr16", "sqr16"):
+            self.assertEqual(len(re.findall(r"\tDIV", body(f))), 1, f)
+            self.assertNotIn("MUL", body(f), f)
+        # The product divided where MULU left it.
+        self.assertRegex(body("muldiv"), r"MULU\tR\d+, R\d+\n\tDIVLU\tR\d+")
+        self.assertRegex(body("smuldiv"), r"MUL\tR\d+, R\d+\n\tDIVL\tR\d+")
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
