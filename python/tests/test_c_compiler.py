@@ -1946,6 +1946,42 @@ unsigned t_k(int x, int y, unsigned v) { flags = v; k(x, y); return flags; }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class Usr0ResultTest(unittest.TestCase):
+    """A _Bool result in USR0 set straight from a bit (BMOV/BMOVN USR0,
+    Rw.n or a flag word's bit), and a branch on one as JB/JNB USR0."""
+
+    SRC = r"""
+#define fw (*(volatile unsigned *)0xFD50U)
+#define _Bool __attribute__((noinline)) _Bool
+_Bool bit6(unsigned x) { return (x >> 6) & 1; }
+_Bool nbit6(unsigned x) { return !(x & 0x40); }
+_Bool fbit(void) { return (fw >> 10) & 1; }
+_Bool fbyte(void) { return *(volatile unsigned char *)0xFD51U & 4; }
+#undef _Bool
+unsigned t_bit6(unsigned x) { return bit6(x) ? 11 : 22; }
+unsigned t_nbit6(unsigned x) { if (!nbit6(x)) return 33; return 44; }
+unsigned t_fbit(unsigned v) { fw = v; return fbit() ? 1 : 2; }
+unsigned t_fbyte(unsigned v) { fw = v; return fbyte() ? 1 : 2; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        for v in (0, 0xFFFF, 0x0040, 0xFFBF, 0x0400, 0xFBFF, 0x1234):
+            self.assertEqual(p.call("t_bit6", v)[0], 11 if v & 0x40 else 22)
+            self.assertEqual(p.call("t_nbit6", v)[0], 33 if v & 0x40 else 44)
+            self.assertEqual(p.call("t_fbit", v)[0], 1 if v & 0x400 else 2)
+            self.assertEqual(p.call("t_fbyte", v)[0], 1 if v & 0x400 else 2)
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        self.assertIn("BMOV\tUSR0, R12.6", body("bit6"))
+        self.assertIn("BMOVN\tUSR0, R12.6", body("nbit6"))
+        self.assertIn("BMOV\tUSR0, 0FD50H.10", body("fbit"))
+        self.assertIn("BMOV\tUSR0, 0FD50H.10", body("fbyte"))
+        self.assertRegex(body("t_bit6"), r"J(N?)B\tUSR0")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
