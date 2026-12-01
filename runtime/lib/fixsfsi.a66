@@ -13,83 +13,83 @@ FIXSFSI_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 ___fixsfsi:
 ___fixsfsi?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R2, [R0+#2]
-	MOV	R4, R2
+	MOV	R11, [R0+#2]
+	MOV	R4, R11
 	SHR	R4, #7
-	MOVBZ	R10, RL4
+	MOVBZ	R13, RL4
 	MOV	R4, #0
 	MOV	R5, R4
-	CMP	R10, #127
+	CMP	R13, #127
 	JMP	cc_ULT, ?LBB0_11
 ; %bb.1:                                ; %if.end.i
-	MOV	R1, R2
-	ASHR	R1, #15
-	MOV	R4, R10
+	MOV	R10, R11
+	ASHR	R10, #15
+	MOV	R4, R13
 	SUB	R4, #159
 	CMP	R4, #65503
 	JMP	cc_UGT, ?LBB0_3
 ; %bb.2:                                ; %if.then7.i
-	MOV	R5, R1
+	MOV	R5, R10
 	XOR	R5, #32767
-	CPL	R1
-	MOV	R4, R1
+	CPL	R10
+	MOV	R4, R10
 	RETS
 ?LBB0_3:
-	MOV	R3, [R0]
-	MOV	R5, R1
+	MOV	R12, [R0]
+	MOV	R5, R10
 	OR	R5, #1
-	AND	R2, #127
-	OR	R2, #128
-	CMP	R10, #149
+	AND	R11, #127
+	OR	R11, #128
+	CMP	R13, #149
 	JMP	cc_UGT, ?LBB0_6
 ; %bb.4:                                ; %if.then14.i
 	MOV	R4, #150
-	SUB	R4, R10
+	SUB	R4, R13
 	JNB	R4.4, ?LBB0_8
 ; %bb.5:
-	SHR	R2, R4
-	MOV	R3, #0
+	SHR	R11, R4
+	MOV	R12, #0
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_6:
-	SUB	R10, #150
-	JNB	R10.4, ?LBB0_9
+	SUB	R13, #150
+	JNB	R13.4, ?LBB0_9
 ; %bb.7:
-	SHL	R3, R10
-	MOV	R2, #0
+	SHL	R12, R13
+	MOV	R11, #0
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_8:
-	SHR	R3, R4
-	MOV	R10, R4
-	CPL	R10
-	MOV	R11, R2
-	SHL	R11, #1
-	SHL	R11, R10
-	OR	R11, R3
-	MOV	R3, R2
-	SHR	R3, R4
-	MOV	R2, R11
+	SHR	R12, R4
+	MOV	R13, R4
+	CPL	R13
+	MOV	R14, R11
+	SHL	R14, #1
+	SHL	R14, R13
+	OR	R14, R12
+	MOV	R12, R11
+	SHR	R12, R4
+	MOV	R11, R14
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_9:
-	SHL	R2, R10
-	MOV	R4, R10
+	SHL	R11, R13
+	MOV	R4, R13
 	CPL	R4
-	MOV	R11, R3
-	SHR	R11, #1
-	SHR	R11, R4
-	OR	R11, R2
-	SHL	R3, R10
-	MOV	R2, R3
-	MOV	R3, R11
+	MOV	R14, R12
+	SHR	R14, #1
+	SHR	R14, R4
+	OR	R14, R11
+	SHL	R12, R13
+	MOV	R11, R12
+	MOV	R12, R14
 ?LBB0_10:
-	MULU	R2, R5
+	MULU	R11, R5
 	MOV	R4, MDL
-	MOV	R10, MDH
-	MUL	R2, R1
-	MOV	R1, MDL
-	ADD	R1, R10
-	MUL	R3, R5
+	MOV	R13, MDH
+	MUL	R11, R10
+	MOV	R10, MDL
+	ADD	R10, R13
+	MUL	R12, R5
 	MOV	R5, MDL
-	ADD	R5, R1
+	ADD	R5, R10
 ?LBB0_11:
 	RETS
 ___fixsfsi?F	ENDP

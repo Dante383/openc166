@@ -25,31 +25,31 @@ ___assert?F	PROC	FAR
 	ADD	R4, #9
 	ADD	R4, #5
 ?LBB0_1:
-	MOV	R2, R5
-	MOV	R1, R4
+	MOV	R11, R5
+	MOV	R10, R4
 	MOV	R5, #52429
-	MULU	R2, R5
+	MULU	R11, R5
 	MOV	R5, MDH
 	SHR	R5, #3
-	MOV	R3, #10
-	MUL	R5, R3
-	MOV	R3, MDL
-	MOV	R6, R2
-	SUB	R6, R3
-	OR	R6, #48
-	MOV	R3, R1
-	SHR	R3, #13
-	AND	R3, #6
-	MOV	R8, [R3+#65024]
-	MOVB	[R1], RL6
+	MOV	R12, #10
+	MUL	R5, R12
+	MOV	R12, MDL
+	MOV	R1, R11
+	SUB	R1, R12
+	OR	R1, #48
+	MOV	R12, R10
+	SHR	R12, #13
+	AND	R12, #6
+	MOV	R8, [R12+#65024]
+	MOVB	[R10], RL1
 	SUB	R4, #1
-	CMP	R2, #9
+	CMP	R11, #9
 	JMP	cc_UGT, ?LBB0_1
 ; %bb.2:                                ; %do.end
-	AND	R1, #16383
+	AND	R10, #16383
 	MOV	R7, R8
 	SHL	R7, #14
-	OR	R7, R1
+	OR	R7, R10
 	SHR	R8, #2
 	MOV	R12, #SOF L_?str
 	MOV	R13, #SEG L_?str

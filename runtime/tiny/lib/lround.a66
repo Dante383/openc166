@@ -72,11 +72,11 @@ _lround:
 ; %bb.10:                               ; %if.else.i7.i.i
 	MOV	R5, R6
 	AND	R5, #32783
-	MOV	R1, R7
-	OR	R1, R8
+	MOV	R10, R7
+	OR	R10, R8
 	XOR	R5, #32768
 	OR	R5, R9
-	OR	R5, R1
+	OR	R5, R10
 	JMP	cc_EQ, ?LBB0_14
 ; %bb.11:                               ; %if.else.i7.i.i
 	CMP	R4, #1054
@@ -112,87 +112,87 @@ _lround:
 	MOV	[R0+#60], R5
 	MOV	[R0+#58], R5
 	MOV	[R0+#56], R5
-	MOV	R3, #0
-	MOV	[R0+#54], R3
-	MOV	[R0+#52], R3
-	MOV	[R0+#50], R3
-	MOV	[R0+#48], R3
+	MOV	R12, #0
+	MOV	[R0+#54], R12
+	MOV	[R0+#52], R12
+	MOV	[R0+#50], R12
+	MOV	[R0+#48], R12
 	MOV	R5, R4
 	SHR	R5, #3
 	AND	R5, #6
-	MOV	R2, R0
-	ADD	R2, #48
-	ADD	R2, #8
-	SUB	R2, R5
-	MOV	R1, [R2+#6]
-	SHL	R1, R4
-	MOV	R11, R4
-	CPL	R11
-	MOV	R12, [R2+#4]
-	MOV	R5, R12
+	MOV	R11, R0
+	ADD	R11, #48
+	ADD	R11, #8
+	SUB	R11, R5
+	MOV	R10, [R11+#6]
+	SHL	R10, R4
+	MOV	R14, R4
+	CPL	R14
+	MOV	R15, [R11+#4]
+	MOV	R5, R15
 	SHR	R5, #1
-	SHR	R5, R11
-	OR	R5, R1
-	MOV	R1, [R2+#2]
-	MOV	R13, R1
-	SHL	R13, R4
-	MOV	R2, [R2]
-	MOV	R10, R2
+	SHR	R5, R14
+	OR	R5, R10
+	MOV	R10, [R11+#2]
+	MOV	R1, R10
+	SHL	R1, R4
+	MOV	R11, [R11]
+	MOV	R13, R11
+	SHR	R13, #1
+	SHR	R13, R14
+	OR	R13, R1
+	SHL	R15, R4
 	SHR	R10, #1
-	SHR	R10, R11
-	OR	R10, R13
-	SHL	R12, R4
-	SHR	R1, #1
-	SHR	R1, R11
-	OR	R1, R12
-	SHL	R2, R4
-	AND	R1, R8
-	AND	R10, R9
+	SHR	R10, R14
+	OR	R10, R15
+	SHL	R11, R4
+	AND	R10, R8
+	AND	R13, R9
 	AND	R5, R6
-	AND	R2, R7
-	MOV	R11, R5
-	XOR	R11, R6
-	MOV	R12, R10
-	XOR	R12, R9
-	OR	R12, R11
-	MOV	R11, R1
-	XOR	R11, R8
-	MOV	R13, R2
-	XOR	R13, R7
-	OR	R13, R11
-	OR	R13, R12
+	AND	R11, R7
+	MOV	R14, R5
+	XOR	R14, R6
+	MOV	R15, R13
+	XOR	R15, R9
+	OR	R15, R14
+	MOV	R14, R10
+	XOR	R14, R8
+	MOV	R1, R11
+	XOR	R1, R7
+	OR	R1, R14
+	OR	R1, R15
 	JMP	cc_EQ, ?LBB0_8
 ; %bb.16:                               ; %if.end23.i.i.i
-	MOV	R11, R6
-	AND	R11, #15
+	MOV	R14, R6
+	AND	R14, #15
 	SUB	R4, #1
-	MOV	[R0+#46], R3
-	MOV	[R0+#44], R3
-	MOV	[R0+#42], R3
-	MOV	[R0+#40], R3
+	MOV	[R0+#46], R12
+	MOV	[R0+#44], R12
+	MOV	[R0+#42], R12
+	MOV	[R0+#40], R12
 	MOV	[R0+#32], R7
 	MOV	[R0+#34], R9
 	MOV	[R0+#36], R8
-	MOV	[R0+#38], R11
-	MOV	R3, R4
-	SHR	R3, #3
-	AND	R3, #6
-	MOV	R11, R0
-	ADD	R11, #32
-	ADD	R11, R3
-	MOV	R3, [R11]
-	SHR	R3, R4
-	JNB	R3.0, ?LBB0_18
+	MOV	[R0+#38], R14
+	MOV	R12, R4
+	SHR	R12, #3
+	AND	R12, #6
+	MOV	R14, R0
+	ADD	R14, #32
+	ADD	R14, R12
+	MOV	R12, [R14]
+	SHR	R12, R4
+	JNB	R12.0, ?LBB0_18
 ; %bb.17:                               ; %if.else.i.i.i
 	AND	R6, #32768
 	OR	R6, #16368
-	MOV	[R0+#10], R10
-	MOV	[R0+#8], R2
+	MOV	[R0+#10], R13
+	MOV	[R0+#8], R11
 	MOV	R4, #0
 	MOV	[R0+#4], R4
 	MOV	[R0+#2], R4
 	MOV	[R0], R4
-	MOV	[R0+#12], R1
+	MOV	[R0+#12], R10
 	MOV	[R0+#14], R5
 	MOV	[R0+#6], R6
 	CALL	___adddf3
@@ -202,9 +202,9 @@ _lround:
 	MOV	R7, [R0+#16]
 	JMP	cc_UC, ?LBB0_8
 ?LBB0_18:
-	MOV	R7, R2
-	MOV	R9, R10
-	MOV	R8, R1
+	MOV	R7, R11
+	MOV	R9, R13
+	MOV	R8, R10
 	MOV	R6, R5
 	JMP	cc_UC, ?LBB0_8
 	EXTRN	___eqdf2 : NEAR

@@ -11,33 +11,33 @@ __write?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	MOV	R5, [R0+#2]
 	MOV	R4, [R0]
-	MOV	R1, R4
-	OR	R1, R5
+	MOV	R10, R4
+	OR	R10, R5
 	JMP	cc_EQ, ?LBB0_7
 ; %bb.1:                                ; %for.body.preheader
-	MOV	R1, #0
-	MOV	R2, R1
+	MOV	R10, #0
+	MOV	R11, R10
 ?LBB0_2:
 	BCLR	S0TIR
-	MOV	R3, R13
-	MOV	R10, R14
-	ADD	R3, R2
-	ADDC	R10, R1
-	EXTS	R10, #1
-	MOVB	RL3, [R3]
-	MOVBZ	R3, RL3
-	MOV	S0TBUF, R3
+	MOV	R12, R13
+	MOV	R15, R14
+	ADD	R12, R11
+	ADDC	R15, R10
+	EXTS	R15, #1
+	MOVB	RL1, [R12]
+	MOVBZ	R1, RL1
+	MOV	S0TBUF, R1
 ?LBB0_3:
 	JNB	S0TIR, ?LBB0_3
 ; %bb.4:                                ; %for.inc
-	ADD	R2, #1
-	ADDC	R1, #0
-	CMP	R1, R5
+	ADD	R11, #1
+	ADDC	R10, #0
+	CMP	R10, R5
 	JMP	cc_ULT, ?LBB0_2
 ; %bb.5:                                ;   in Loop: Header=BB0_2 Depth=1
 	JMP	cc_NE, ?LBB0_7
 ; %bb.6:                                ;   in Loop: Header=BB0_2 Depth=1
-	CMP	R2, R4
+	CMP	R11, R4
 	JMP	cc_ULT, ?LBB0_2
 ?LBB0_7:
 	RETS

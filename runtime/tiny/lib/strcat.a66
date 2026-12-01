@@ -7,12 +7,12 @@ STRCAT_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _strcat:
 ; %bb.0:                                ; %entry
 	MOV	R4, R12
-	MOV	R1, R4
+	MOV	R10, R4
 ?LBB0_1:
-	MOV	R5, R1
-	MOVB	RL2, [R1+]
-	MOVBZ	R2, RL2
-	CMP	R2, #0
+	MOV	R5, R10
+	MOVB	RL1, [R10+]
+	MOVBZ	R1, RL1
+	CMP	R1, #0
 	JMP	cc_NE, ?LBB0_1
 ?LBB0_2:
 	MOVB	RL1, [R13+]

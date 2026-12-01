@@ -11,9 +11,9 @@ _memmove:
 	MOV	[-R0], R6
 	MOV	R5, R13
 	MOV	R4, R12
-	MOV	R3, #0
-	MOV	R2, #1
-	MOV	R1, R2
+	MOV	R12, #0
+	MOV	R11, #1
+	MOV	R10, R11
 	CMP	R5, R15
 	JMP	cc_ULT, ?LBB0_8
 ; %bb.1:                                ; %entry
@@ -23,67 +23,67 @@ _memmove:
 	CMP	R5, R15
 	JMP	cc_EQ, ?LBB0_4
 ?LBB0_3:
-	MOV	R2, R1
+	MOV	R11, R10
 ?LBB0_4:
-	MOV	R1, [R0+#2]
-	JB	R2.0, ?LBB0_10
+	MOV	R10, [R0+#2]
+	JB	R11.0, ?LBB0_10
 ; %bb.5:                                ; %while.cond.preheader
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_EQ, ?LBB0_13
 ; %bb.6:                                ; %while.body.preheader
-	MOV	R3, R4
-	MOV	R12, R5
-	MOV	R2, R14
-	MOV	R10, R15
-	MOV	R11, R3
-	MOV	R13, R12
+	MOV	R12, R4
+	MOV	R2, R5
+	MOV	R11, R14
+	MOV	R13, R15
+	MOV	R1, R12
+	MOV	R3, R2
 ?LBB0_7:
-	ADD	R2, #1
-	ADDC	R10, #0
+	ADD	R11, #1
+	ADDC	R13, #0
 	EXTS	R15, #1
 	MOVB	RL6, [R14]
 	MOVBZ	R6, RL6
-	ADD	R11, #1
-	ADDC	R13, #0
-	EXTS	R12, #1
-	MOVB	[R3], RL6
-	MOV	R14, R2
-	MOV	R15, R10
-	MOV	R3, R11
-	MOV	R12, R13
-	CMPD1	R1, #1
+	ADD	R1, #1
+	ADDC	R3, #0
+	EXTS	R2, #1
+	MOVB	[R12], RL6
+	MOV	R14, R11
+	MOV	R15, R13
+	MOV	R12, R1
+	MOV	R2, R3
+	CMPD1	R10, #1
 	JMP	cc_NE, ?LBB0_7
 	JMP	cc_UC, ?LBB0_13
 ?LBB0_8:
-	MOV	R1, R3
+	MOV	R10, R12
 	CMP	R4, R14
 	JMP	cc_UGE, ?LBB0_2
 ?LBB0_9:
-	MOV	R2, R3
+	MOV	R11, R12
 	CMP	R5, R15
 	JMP	cc_NE, ?LBB0_3
 	JMP	cc_UC, ?LBB0_4
 ?LBB0_10:
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_EQ, ?LBB0_13
 ; %bb.11:                               ; %while.body7.preheader
-	ADD	R14, R1
+	ADD	R14, R10
 	ADDC	R15, #0
-	MOV	R2, R4
-	MOV	R3, R5
-	ADD	R2, R1
-	ADDC	R3, #0
+	MOV	R11, R4
+	MOV	R12, R5
+	ADD	R11, R10
+	ADDC	R12, #0
 ?LBB0_12:
 	ADD	R14, #65535
 	ADDC	R15, #65535
 	EXTS	R15, #1
-	MOVB	RL6, [R14]
-	MOVBZ	R6, RL6
-	ADD	R2, #65535
-	ADDC	R3, #65535
-	EXTS	R3, #1
-	MOVB	[R2], RL6
-	CMPD1	R1, #1
+	MOVB	RL1, [R14]
+	MOVBZ	R1, RL1
+	ADD	R11, #65535
+	ADDC	R12, #65535
+	EXTS	R12, #1
+	MOVB	[R11], RL1
+	CMPD1	R10, #1
 	JMP	cc_NE, ?LBB0_12
 ?LBB0_13:
 	MOV	R6, [R0+]

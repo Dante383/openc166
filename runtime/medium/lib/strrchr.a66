@@ -9,31 +9,27 @@ STRRCHR_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _strrchr:
 ; %bb.0:                                ; %entry
 	MOV	R1, R14
-	MOV	R2, #0
-	MOV	R10, R2
+	MOV	R10, #0
+	MOV	R11, R10
 ?LBB0_1:
 	EXTS	R13, #1
-	MOVB	RL3, [R12]
+	MOVB	RL2, [R12]
 	MOV	R5, R13
-	CMPB	RL3, RL1
+	MOV	R4, R12
+	CMPB	RL2, RL1
 	JMP	cc_EQ, ?LBB0_3
 ; %bb.2:                                ; %for.cond
-	MOV	R5, R10
+	MOV	R5, R11
+	MOV	R4, R10
 ?LBB0_3:
-	MOV	R4, R12
-	CMPB	RL3, RL1
-	JMP	cc_EQ, ?LBB0_5
-; %bb.4:                                ; %for.cond
-	MOV	R4, R2
-?LBB0_5:
-	MOVBZ	R3, RL3
+	MOVBZ	R14, RL2
 	ADD	R12, #1
 	ADDC	R13, #0
-	MOV	R2, R4
-	MOV	R10, R5
-	CMP	R3, #0
+	MOV	R10, R4
+	MOV	R11, R5
+	CMP	R14, #0
 	JMP	cc_NE, ?LBB0_1
-; %bb.6:                                ; %if.then4
+; %bb.4:                                ; %if.then4
 	RET
 STRRCHR_PR	ENDS
 	END

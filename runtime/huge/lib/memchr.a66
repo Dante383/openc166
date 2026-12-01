@@ -12,19 +12,19 @@ _memchr?F	PROC	FAR
 	MOV	R4, R14
 	MOV	R5, R13
 	MOV	R1, R12
-	MOV	R2, [R0+#2]
-	MOV	R3, [R0]
+	MOV	R10, [R0+#2]
+	MOV	R11, [R0]
 ?LBB0_1:
-	MOV	R10, R3
-	OR	R10, R2
+	MOV	R12, R11
+	OR	R12, R10
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.2:                                ; %for.body
 	EXTS	R5, #1
 	CMPB	RL4, [R1]
 	JMP	cc_EQ, ?LBB0_5
 ; %bb.3:                                ; %for.inc
-	ADD	R3, #65535
-	ADDC	R2, #65535
+	ADD	R11, #65535
+	ADDC	R10, #65535
 	ADD	R1, #1
 	ADDC	R5, #0
 	JMP	cc_UC, ?LBB0_1

@@ -21,10 +21,10 @@ _atexit:
 	MOV	R4, R5
 	SHR	R4, #15
 	SHL	R5, #1
-	MOV	R1, #SEG _handlers
-	MOV	R2, #SOF _handlers
-	ADD	R5, R2
-	ADDC	R4, R1
+	MOV	R10, #SEG _handlers
+	MOV	R11, #SOF _handlers
+	ADD	R5, R11
+	ADDC	R4, R10
 	EXTS	R4, #1
 	MOV	[R5], R12
 	MOV	R4, #0
@@ -47,10 +47,10 @@ _exit:
 	MOV	R5, R4
 	SHR	R5, #15
 	SHL	R4, #1
-	MOV	R1, #SEG _handlers
-	MOV	R2, #SOF _handlers
-	ADD	R4, R2
-	ADDC	R5, R1
+	MOV	R10, #SEG _handlers
+	MOV	R11, #SOF _handlers
+	ADD	R4, R11
+	ADDC	R5, R10
 	EXTS	R5, #1
 	MOV	R4, [R4]
 	CALLI	cc_UC, [R4]

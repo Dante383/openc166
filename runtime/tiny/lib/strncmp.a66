@@ -12,12 +12,12 @@ _strncmp:
 ; %bb.1:                                ; %for.body.preheader
 	SUB	R14, #1
 ?LBB0_2:
-	MOV	R1, R14
+	MOV	R10, R14
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
-	MOVB	RL2, [R13]
-	MOVBZ	R2, RL2
-	CMP	R4, R2
+	MOVB	RL1, [R13]
+	MOVBZ	R11, RL1
+	CMP	R4, R11
 	JMP	cc_NE, ?LBB0_6
 ; %bb.3:                                ; %if.end
 	CMP	R4, #0
@@ -25,15 +25,15 @@ _strncmp:
 ; %bb.4:                                ; %if.end
 	ADD	R12, #1
 	ADD	R13, #1
-	MOV	R14, R1
+	MOV	R14, R10
 	SUB	R14, #1
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_NE, ?LBB0_2
 ?LBB0_5:
 	MOV	R4, R5
 	RET
 ?LBB0_6:
-	SUB	R4, R2
+	SUB	R4, R11
 	RET
 STRNCMP_PR	ENDS
 	END

@@ -14,71 +14,61 @@ _bsearch?F	PROC	FAR
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	SUB	R0, #14
-	MOV	R7, R15
+	MOV	R6, R15
+	MOV	R7, R14
 	MOV	[R0+#6], R13
 	MOV	[R0+#4], R12
 	MOV	R9, [R0+#22]
-	JMP	cc_EQ, ?LBB0_10
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.1:                                ; %while.body.lr.ph
 	MOV	R4, [R0+#28]
 	MOV	[R0+#2], R4
 	MOV	R4, [R0+#26]
 	MOV	[R0], R4
-	MOV	R8, [R0+#24]
-	MOV	[R0+#12], R14
-	MOV	R6, R14
+	MOV	R4, [R0+#24]
+	MOV	[R0+#12], R4
 ?LBB0_2:
 	MOV	[R0+#10], R9
 	SHR	R9, #1
-	MUL	R9, R8
+	MOV	R4, [R0+#12]
+	MUL	R9, R4
 	MOV	R4, MDL
 	MOV	[R0+#8], R7
-	ADD	R6, R4
-	ADDC	R7, #0
+	MOV	R8, R6
+	ADD	R7, R4
+	ADDC	R6, #0
 	MOV	R12, [R0+#4]
 	MOV	R13, [R0+#6]
-	MOV	R14, R6
-	MOV	R15, R7
+	MOV	R14, R7
+	MOV	R15, R6
 	MOV	R4, [R0]
 	MOV	R5, [R0+#2]
 	CALLS	SEG ___c166_icall, SOF ___c166_icall
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB0_11
+	JMP	cc_EQ, ?LBB0_7
 ; %bb.3:                                ; %cleanup
-	ADD	R6, R8
-	ADDC	R7, #0
-	CMP	R4, #0
-	JMP	cc_SLE, ?LBB0_8
+	JMP	cc_SGT, ?LBB0_5
 ; %bb.4:                                ; %cleanup
-	JMP	cc_SLE, ?LBB0_9
+	MOV	R6, R8
+	MOV	R7, [R0+#8]
+	CMP	R9, #0
+	JMP	cc_NE, ?LBB0_2
+	JMP	cc_UC, ?LBB0_6
 ?LBB0_5:
-	CMP	R4, #0
-	JMP	cc_SLE, ?LBB0_7
-?LBB0_6:
+	MOV	R4, [R0+#12]
+	ADD	R7, R4
+	ADDC	R6, #0
 	CPL	R9
 	MOV	R4, [R0+#10]
 	ADD	R4, R9
 	MOV	R9, R4
-?LBB0_7:
-	MOV	[R0+#12], R6
-	CMP	R9, #0
 	JMP	cc_NE, ?LBB0_2
-	JMP	cc_UC, ?LBB0_10
-?LBB0_8:
-	MOV	R7, [R0+#8]
-	CMP	R4, #0
-	JMP	cc_SGT, ?LBB0_5
-?LBB0_9:
-	MOV	R6, [R0+#12]
-	CMP	R4, #0
-	JMP	cc_SGT, ?LBB0_6
-	JMP	cc_UC, ?LBB0_7
-?LBB0_10:
-	MOV	R6, #0
-	MOV	R7, R6
-?LBB0_11:
-	MOV	R4, R6
-	MOV	R5, R7
+?LBB0_6:
+	MOV	R7, #0
+	MOV	R6, R7
+?LBB0_7:
+	MOV	R4, R7
+	MOV	R5, R6
 	ADD	R0, #14
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

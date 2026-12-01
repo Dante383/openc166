@@ -8,18 +8,18 @@ _strrchr:
 ; %bb.0:                                ; %entry
 	MOV	R5, R13
 	MOV	R4, #0
-	MOV	R1, R12
+	MOV	R10, R12
 ?LBB0_1:
-	MOVB	RL2, [R1+]
-	MOVBZ	R2, RL2
-	CMPB	RL2, RL5
+	MOVB	RL1, [R10+]
+	MOVBZ	R1, RL1
+	CMPB	RL1, RL5
 	JMP	cc_EQ, ?LBB0_3
 ; %bb.2:                                ; %for.cond
 	MOV	R12, R4
 ?LBB0_3:
 	MOV	R4, R12
-	MOV	R12, R1
-	CMP	R2, #0
+	MOV	R12, R10
+	CMP	R1, #0
 	JMP	cc_NE, ?LBB0_1
 ; %bb.4:                                ; %if.then4
 	RET

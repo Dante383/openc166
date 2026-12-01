@@ -91,18 +91,18 @@ _lroundf?F	PROC	FAR
 	MOV	R6, R4
 	JMP	cc_UC, ?LBB0_13
 ?LBB0_15:
-	MOV	R1, #150
-	SUB	R1, R4
-	JNB	R1.4, ?LBB0_17
+	MOV	R10, #150
+	SUB	R10, R4
+	JNB	R10.4, ?LBB0_17
 ; %bb.16:
 	MOV	R4, #65535
-	SHL	R4, R1
+	SHL	R4, R10
 	MOV	R5, #0
 	JMP	cc_UC, ?LBB0_18
 ?LBB0_17:
 	MOV	R4, #65535
 	MOV	R5, R4
-	SHL	R5, R1
+	SHL	R5, R10
 ?LBB0_18:
 	AND	R5, R7
 	AND	R4, R6
@@ -112,23 +112,23 @@ _lroundf?F	PROC	FAR
 	CMP	R5, R7
 	JMP	cc_EQ, ?LBB0_8
 ?LBB0_20:
-	MOV	R2, R6
-	AND	R2, #127
-	SUB	R1, #1
-	JNB	R1.4, ?LBB0_22
+	MOV	R11, R6
+	AND	R11, #127
+	SUB	R10, #1
+	JNB	R10.4, ?LBB0_22
 ; %bb.21:
-	MOV	R3, #1
-	SHL	R3, R1
-	MOV	R10, #0
+	MOV	R12, #1
+	SHL	R12, R10
+	MOV	R13, #0
 	JMP	cc_UC, ?LBB0_23
 ?LBB0_22:
-	MOV	R3, #0
-	MOV	R10, #1
-	SHL	R10, R1
+	MOV	R12, #0
+	MOV	R13, #1
+	SHL	R13, R10
 ?LBB0_23:
-	AND	R7, R10
-	AND	R2, R3
-	OR	R2, R7
+	AND	R7, R13
+	AND	R11, R12
+	OR	R11, R7
 	JMP	cc_EQ, ?LBB0_25
 ; %bb.24:                               ; %if.else.i.i.i
 	AND	R6, #32768

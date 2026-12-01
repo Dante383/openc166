@@ -19,7 +19,7 @@ _fgets:
 	MOV	[R0+#2], R12
 	MOV	R5, R12
 	MOV	[R0], R13
-	MOV	R1, R13
+	MOV	R10, R13
 	CMP	R14, #1
 	JMP	cc_EQ, ?LBB0_7
 ; %bb.2:                                ; %while.body.preheader
@@ -38,9 +38,9 @@ _fgets:
 	JMP	cc_EQ, ?LBB0_6
 ; %bb.4:                                ; %if.end6
 	MOV	R5, R6
-	MOV	R1, R7
+	MOV	R10, R7
 	ADD	R5, #1
-	ADDC	R1, #0
+	ADDC	R10, #0
 	EXTS	R7, #1
 	MOVB	[R6], RL4
 	CMP	R4, #10
@@ -49,23 +49,23 @@ _fgets:
 	MOV	R14, R8
 	SUB	R14, #1
 	MOV	R6, R5
-	MOV	R7, R1
+	MOV	R7, R10
 	CMP	R8, #0
 	JMP	cc_NE, ?LBB0_3
 	JMP	cc_UC, ?LBB0_7
 ?LBB0_6:
 	MOV	R4, [R0+#2]
 	XOR	R4, R6
-	MOV	R2, [R0]
-	XOR	R2, R7
-	OR	R2, R4
+	MOV	R11, [R0]
+	XOR	R11, R7
+	OR	R11, R4
 	MOV	R5, R6
-	MOV	R1, R7
-	CMP	R2, #0
+	MOV	R10, R7
+	CMP	R11, #0
 	JMP	cc_EQ, ?LBB0_8
 ?LBB0_7:
 	MOV	R4, #0
-	EXTS	R1, #1
+	EXTS	R10, #1
 	MOVB	[R5], RL4
 	MOV	R4, [R0+#2]
 	MOV	R5, [R0]

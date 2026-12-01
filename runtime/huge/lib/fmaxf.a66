@@ -57,56 +57,47 @@ _fmaxf?F	PROC	FAR
 	JMP	cc_NE, ?LBB0_4
 ?LBB0_8:
 	XOR	R4, R8
-	JB	R4.15, ?LBB0_14
+	JB	R4.15, ?LBB0_13
 ; %bb.9:
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R6
 	MOV	[R0+#2], R8
 	MOV	[R0], R9
 	CALLS	SEG ___gtsf2, SOF ___gtsf2
-	MOV	R3, #0
-	MOV	R1, #1
-	MOV	R2, R1
+	MOV	R12, #0
+	MOV	R10, #1
+	MOV	R11, R10
 	CMP	R5, #0
-	JMP	cc_SLE, ?LBB0_18
+	JMP	cc_SLE, ?LBB0_15
 ; %bb.10:
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB0_19
+	JMP	cc_EQ, ?LBB0_16
 ?LBB0_11:
 	CMP	R5, #0
-	JMP	cc_NE, ?LBB0_20
+	JMP	cc_NE, ?LBB0_17
 ?LBB0_12:
-	CMP	R1, #0
-	JMP	cc_EQ, ?LBB0_21
-?LBB0_13:
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_NE, ?LBB0_4
-	JMP	cc_UC, ?LBB0_22
-?LBB0_14:
-	JB	R8.15, ?LBB0_16
-; %bb.15:
-	MOV	R7, R8
-?LBB0_16:
+	JMP	cc_UC, ?LBB0_18
+?LBB0_13:
 	JB	R8.15, ?LBB0_5
-; %bb.17:
+; %bb.14:
+	MOV	R7, R8
 	MOV	R6, R9
 	JMP	cc_UC, ?LBB0_5
-?LBB0_18:
-	MOV	R2, R3
+?LBB0_15:
+	MOV	R11, R12
 	CMP	R4, #0
 	JMP	cc_NE, ?LBB0_11
-?LBB0_19:
-	MOV	R1, R3
+?LBB0_16:
+	MOV	R10, R12
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB0_12
-?LBB0_20:
-	MOV	R1, R2
-	JMP	cc_NE, ?LBB0_13
-?LBB0_21:
-	MOV	R8, R7
-	CMP	R1, #0
+?LBB0_17:
+	MOV	R10, R11
 	JMP	cc_NE, ?LBB0_4
-?LBB0_22:
+?LBB0_18:
+	MOV	R8, R7
 	MOV	R9, R6
 	JMP	cc_UC, ?LBB0_4
 _fmaxf?F	ENDP

@@ -15,21 +15,21 @@ _copysign:
 	MOV	R4, R0
 	ADD	R4, #16
 	MOV	R5, [R0]
-	MOV	R1, [R0+#2]
-	MOV	R2, [R0+#4]
-	MOV	R3, [R0+#6]
-	MOV	R10, [R0+#14]
-	SHR	R10, #15
-	MOV	R11, R3
-	SHR	R11, #15
-	CMP	R10, R11
+	MOV	R10, [R0+#2]
+	MOV	R11, [R0+#4]
+	MOV	R12, [R0+#6]
+	MOV	R13, [R0+#14]
+	SHR	R13, #15
+	MOV	R14, R12
+	SHR	R14, #15
+	CMP	R13, R14
 	JMP	cc_EQ, ?LBB0_2
 ; %bb.1:                                ; %entry
-	XOR	R3, #32768
+	XOR	R12, #32768
 ?LBB0_2:
-	MOV	[R4+#6], R3
-	MOV	[R4+#4], R2
-	MOV	[R4+#2], R1
+	MOV	[R4+#6], R12
+	MOV	[R4+#4], R11
+	MOV	[R4+#2], R10
 	MOV	[R4], R5
 	RET
 COPYSIGN_PR	ENDS

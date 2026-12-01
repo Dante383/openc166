@@ -12,42 +12,42 @@ _truncf:
 ; %bb.0:                                ; %entry
 	MOV	R5, [R0+#2]
 	MOV	R4, [R0]
-	MOV	R1, R5
-	AND	R1, #32640
-	CMP	R1, #32639
+	MOV	R10, R5
+	AND	R10, #32640
+	CMP	R10, #32639
 	JMP	cc_UGT, ?LBB0_8
 ; %bb.1:                                ; %if.end.i.i
 	MOV	R1, R5
 	SHR	R1, #7
-	MOVBZ	R1, RL1
-	CMP	R1, #149
+	MOVBZ	R10, RL1
+	CMP	R10, #149
 	JMP	cc_UGT, ?LBB0_8
 ; %bb.2:                                ; %if.end3.i.i
-	CMP	R1, #126
+	CMP	R10, #126
 	JMP	cc_UGT, ?LBB0_4
 ; %bb.3:                                ; %if.then5.i.i
 	AND	R5, #32768
 	MOV	R4, #0
 	RET
 ?LBB0_4:
-	MOV	R3, #150
-	SUB	R3, R1
-	MOV	R1, R5
-	AND	R1, #127
-	MOV	R2, #65535
-	JNB	R3.4, ?LBB0_6
+	MOV	R12, #150
+	SUB	R12, R10
+	MOV	R10, R5
+	AND	R10, #127
+	MOV	R11, #65535
+	JNB	R12.4, ?LBB0_6
 ; %bb.5:
-	SHL	R2, R3
-	MOV	R10, #0
+	SHL	R11, R12
+	MOV	R13, #0
 	JMP	cc_UC, ?LBB0_7
 ?LBB0_6:
-	MOV	R10, R2
-	SHL	R10, R3
+	MOV	R13, R11
+	SHL	R13, R12
 ?LBB0_7:
-	AND	R4, R10
-	AND	R1, R2
+	AND	R4, R13
+	AND	R10, R11
 	AND	R5, #65408
-	OR	R5, R1
+	OR	R5, R10
 ?LBB0_8:
 	RET
 TRUNCF_PR	ENDS

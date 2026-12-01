@@ -13,8 +13,8 @@ _memcmp:
 	MOVB	RL4, [R12]
 	MOVBZ	R4, RL4
 	MOVB	RL1, [R13]
-	MOVBZ	R1, RL1
-	CMP	R4, R1
+	MOVBZ	R10, RL1
+	CMP	R4, R10
 	JMP	cc_NE, ?LBB0_4
 ; %bb.2:                                ; %for.inc
 	ADD	R12, #1
@@ -25,7 +25,7 @@ _memcmp:
 	MOV	R4, R5
 	RET
 ?LBB0_4:
-	SUB	R4, R1
+	SUB	R4, R10
 	RET
 MEMCMP_PR	ENDS
 	END

@@ -24,9 +24,9 @@ _qsort:
 	MOV	R5, MDH
 	SHR	R5, #1
 	MOV	R4, #1
-	MOV	R1, #3
+	MOV	R10, #3
 ?LBB0_2:
-	MUL	R4, R1
+	MUL	R4, R10
 	MOV	R4, MDL
 	ADD	R4, #1
 	CMP	R4, R5
@@ -67,14 +67,14 @@ _qsort:
 ; %bb.9:                                ; %while.body.i.preheader
 	MOV	R4, R14
 	MOV	R5, R6
-	MOV	R1, R8
+	MOV	R10, R8
 ?LBB0_10:
-	MOVB	RL2, [R5+]
-	MOVB	RL3, [R1+]
-	MOVB	[R6], RL3
-	MOVB	[R8], RL2
+	MOVB	RL1, [R5+]
+	MOVB	RL2, [R10+]
+	MOVB	[R6], RL2
+	MOVB	[R8], RL1
 	MOV	R6, R5
-	MOV	R8, R1
+	MOV	R8, R10
 	CMPD1	R4, #1
 	JMP	cc_NE, ?LBB0_10
 ?LBB0_11:

@@ -20,17 +20,17 @@ _fread?F	PROC	FAR
 	MOV	R5, [R0+#22]
 	MOV	[R0+#4], R15
 	MUL	R5, R15
-	MOV	R1, MDL
+	MOV	R10, MDL
 	MULU	R5, R14
-	MOV	R2, MDL
+	MOV	R11, MDL
 	MOV	R5, MDH
-	ADD	R5, R1
+	ADD	R5, R10
 	MOV	[R0+#2], R14
 	MUL	R4, R14
 	MOV	R6, MDL
 	ADD	R6, R5
-	MOV	[R0+#6], R2
-	MOV	R4, R2
+	MOV	[R0+#6], R11
+	MOV	R4, R11
 	OR	R4, R6
 	MOV	R9, #0
 	MOV	[R0], R9
@@ -50,10 +50,10 @@ _fread?F	PROC	FAR
 	JMP	cc_EQ, ?LBB0_7
 ; %bb.3:                                ; %for.inc
 	MOV	R5, [R0+#8]
-	MOV	R1, [R0+#10]
+	MOV	R10, [R0+#10]
 	ADD	R5, R8
-	ADDC	R1, R9
-	EXTS	R1, #1
+	ADDC	R10, R9
+	EXTS	R10, #1
 	MOVB	[R5], RL4
 	ADD	R8, #1
 	ADDC	R9, #0

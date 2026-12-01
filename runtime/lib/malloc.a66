@@ -21,7 +21,7 @@ _malloc?F	PROC	FAR
 	MOV	R4, #1
 	MOVB	NOF _ready, RL4
 ?LBB0_2:
-	MOV	R2, #0
+	MOV	R11, #0
 	CMP	R12, #65532
 	JMP	cc_UGT, ?LBB0_12
 ; %bb.3:                                ; %if.end2
@@ -36,39 +36,39 @@ _malloc?F	PROC	FAR
 	MOV	R4, NOF _free_list
 	JMP	cc_EQ, ?LBB0_12
 ; %bb.6:                                ; %for.body.preheader
-	MOV	R3, [R4]
-	MOV	R1, #NOF _free_list
-	CMP	R3, R5
+	MOV	R12, [R4]
+	MOV	R10, #NOF _free_list
+	CMP	R12, R5
 	JMP	cc_UGE, ?LBB0_10
 ?LBB0_7:
-	MOV	R1, R4
-	MOV	R4, [R1+#2]
+	MOV	R10, R4
+	MOV	R4, [R10+#2]
 	JMP	cc_EQ, ?LBB0_12
 ; %bb.8:                                ; %for.body
-	MOV	R3, [R4]
-	CMP	R3, R5
+	MOV	R12, [R4]
+	CMP	R12, R5
 	JMP	cc_ULT, ?LBB0_7
 ; %bb.9:                                ; %if.end11.loopexit
-	ADD	R1, #2
+	ADD	R10, #2
 ?LBB0_10:
-	SUB	R3, R5
-	CMP	R3, #6
+	SUB	R12, R5
+	CMP	R12, #6
 	JMP	cc_ULT, ?LBB0_13
 ; %bb.11:                               ; %if.then14
-	MOV	R2, R4
-	ADD	R2, R5
-	MOV	[R2], R3
-	MOV	R3, [R4+#2]
-	MOV	[R2+#2], R3
+	MOV	R11, R4
+	ADD	R11, R5
+	MOV	[R11], R12
+	MOV	R12, [R4+#2]
+	MOV	[R11+#2], R12
 	MOV	[R4], R5
 	JMP	cc_UC, ?LBB0_14
 ?LBB0_12:
-	MOV	R4, R2
+	MOV	R4, R11
 	RETS
 ?LBB0_13:
-	MOV	R2, [R4+#2]
+	MOV	R11, [R4+#2]
 ?LBB0_14:
-	MOV	[R1], R2
+	MOV	[R10], R11
 	ADD	R4, #2
 	RETS
 _malloc?F	ENDP
@@ -114,9 +114,9 @@ _free?F	PROC	FAR
 	JMP	cc_EQ, ?LBB1_11
 ; %bb.9:                                ; %land.lhs.true13
 	MOV	R5, [R4]
-	MOV	R3, R4
-	ADD	R3, R5
-	CMP	R3, R1
+	MOV	R10, R4
+	ADD	R10, R5
+	CMP	R10, R1
 	JMP	cc_EQ, ?LBB1_13
 ; %bb.10:                               ; %if.then23
 	MOV	[R4+#2], R1

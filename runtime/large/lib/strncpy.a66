@@ -9,51 +9,49 @@ STRNCPY_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _strncpy:
 _strncpy?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R6
 	MOV	R5, R13
 	MOV	R4, R12
-	MOV	R1, [R0+#2]
+	MOV	R10, [R0]
 	JMP	cc_EQ, ?LBB0_6
 ; %bb.1:                                ; %land.rhs.preheader
-	MOV	R2, R4
-	MOV	R3, R5
+	MOV	R11, R4
+	MOV	R12, R5
 ?LBB0_2:
 	EXTS	R15, #1
-	MOVB	RL6, [R14]
-	MOVBZ	R6, RL6
-	CMP	R6, #0
+	MOVB	RL1, [R14]
+	MOVBZ	R1, RL1
+	CMP	R1, #0
 	JMP	cc_EQ, ?LBB0_4
 ; %bb.3:                                ; %for.body
 	ADD	R14, #1
 	ADDC	R15, #0
-	MOV	R10, R2
-	MOV	R11, R3
-	ADD	R10, #1
-	ADDC	R11, #0
-	EXTS	R3, #1
-	MOVB	[R2], RL6
-	MOV	R2, R10
-	MOV	R3, R11
-	CMPD1	R1, #1
+	MOV	R13, R11
+	MOV	R2, R12
+	ADD	R13, #1
+	ADDC	R2, #0
+	EXTS	R12, #1
+	MOVB	[R11], RL1
+	MOV	R11, R13
+	MOV	R12, R2
+	CMPD1	R10, #1
 	JMP	cc_NE, ?LBB0_2
 	JMP	cc_UC, ?LBB0_6
 ?LBB0_4:
-	MOV	R6, #0
-	MOV	R10, R6
-	MOV	R11, R2
-	MOV	R12, R3
+	MOV	R1, #0
+	MOV	R13, R1
+	MOV	R14, R11
+	MOV	R15, R12
 ?LBB0_5:
-	ADD	R11, #1
-	ADDC	R12, #0
-	EXTS	R3, #1
-	MOVB	[R2], RL6
-	ADD	R10, #1
-	MOV	R2, R11
-	MOV	R3, R12
-	CMP	R1, R10
+	ADD	R14, #1
+	ADDC	R15, #0
+	EXTS	R12, #1
+	MOVB	[R11], RL1
+	ADD	R13, #1
+	MOV	R11, R14
+	MOV	R12, R15
+	CMP	R10, R13
 	JMP	cc_NE, ?LBB0_5
 ?LBB0_6:
-	MOV	R6, [R0+]
 	RETS
 _strncpy?F	ENDP
 STRNCPY_PR	ENDS

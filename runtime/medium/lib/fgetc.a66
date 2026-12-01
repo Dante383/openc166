@@ -14,17 +14,17 @@ _fgetc:
 	MOV	R6, R13
 	MOV	R7, R12
 	MOV	R5, R7
-	MOV	R1, R6
+	MOV	R10, R6
 	ADD	R5, #2
-	ADDC	R1, #0
-	EXTS	R1, #1
+	ADDC	R10, #0
+	EXTS	R10, #1
 	MOV	R4, [R5]
 	CMP	R4, #65535
 	JMP	cc_EQ, ?LBB0_2
 ; %bb.1:                                ; %if.then
-	MOV	R2, #65535
-	EXTS	R1, #1
-	MOV	[R5], R2
+	MOV	R11, #65535
+	EXTS	R10, #1
+	MOV	[R5], R11
 	JMP	cc_UC, ?LBB0_5
 ?LBB0_2:
 	MOV	R4, R0
@@ -83,20 +83,20 @@ _ungetc:
 	CMP	R5, #65535
 	JMP	cc_EQ, ?LBB3_2
 ; %bb.1:                                ; %lor.lhs.false
-	MOV	R1, R14
-	MOV	R2, R13
-	ADD	R2, #2
-	ADDC	R1, #0
-	EXTS	R1, #1
-	MOV	R3, [R2]
-	CMP	R3, #65535
+	MOV	R10, R14
+	MOV	R11, R13
+	ADD	R11, #2
+	ADDC	R10, #0
+	EXTS	R10, #1
+	MOV	R12, [R11]
+	CMP	R12, #65535
 	JMP	cc_EQ, ?LBB3_3
 ?LBB3_2:
 	RET
 ?LBB3_3:
 	MOVBZ	R4, RL5
-	EXTS	R1, #1
-	MOV	[R2], R4
+	EXTS	R10, #1
+	MOV	[R11], R4
 	ADD	R13, #4
 	ADDC	R14, #0
 	EXTS	R14, #1

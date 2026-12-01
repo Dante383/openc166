@@ -18,22 +18,22 @@ _vfprintf?F	PROC	FAR
 	MOV	R7, R12
 	MOV	R4, [R0+#58]
 	MOV	R5, [R0+#60]
-	MOV	R1, R0
-	ADD	R1, #10
-	MOV	R2, R1
-	AND	R2, #16382
-	SHR	R1, #13
-	AND	R1, #6
-	MOV	R6, [R1+#65024]
+	MOV	R10, R0
+	ADD	R10, #10
+	MOV	R11, R10
+	AND	R11, #16382
+	SHR	R10, #13
+	AND	R10, #6
+	MOV	R6, [R10+#65024]
 	MOV	R9, R6
 	SHL	R9, #14
-	OR	R9, R2
+	OR	R9, R11
 	SHR	R6, #2
 	MOV	[R0+#12], R13
 	MOV	[R0+#10], R7
-	MOV	R1, #0
-	MOV	[R0+#16], R1
-	MOV	[R0+#14], R1
+	MOV	R10, #0
+	MOV	[R0+#16], R10
+	MOV	[R0+#14], R10
 	MOV	[R0+#6], R5
 	MOV	[R0+#4], R4
 	MOV	[R0+#2], R15
@@ -80,53 +80,53 @@ _put?F	PROC	FAR
 	JMP	cc_EQ, ?LBB1_7
 ; %bb.1:                                ; %while.body.lr.ph
 	MOV	R5, [R0+#4]
-	MOV	R12, R5
+	MOV	R2, R5
 	MOV	R4, [R0+#6]
-	MOV	R13, R4
-	ADD	R12, #4
-	ADDC	R13, #0
+	MOV	R3, R4
+	ADD	R2, #4
+	ADDC	R3, #0
 	ADD	R5, #8
 	ADDC	R4, #0
 	MOV	[R0+#8], R4
 	MOV	[R0+#10], R5
-	EXTS	R13, #1
-	MOV	R4, [R12]
-	MOV	R5, R12
-	MOV	R1, R13
+	EXTS	R3, #1
+	MOV	R4, [R2]
+	MOV	R5, R2
+	MOV	R10, R3
 	ADD	R5, #2
-	ADDC	R1, #0
+	ADDC	R10, #0
 	MOV	[R0+#14], R5
-	MOV	[R0+#12], R1
-	EXTS	R1, #1
+	MOV	[R0+#12], R10
+	EXTS	R10, #1
 	MOV	R5, [R5]
-	MOV	[R0+#2], R12
-	MOV	[R0], R13
+	MOV	[R0+#2], R2
+	MOV	[R0], R3
 ?LBB1_2:
 	MOV	R7, R15
 	MOV	R6, R14
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB1_4
 ; %bb.3:                                ;   in Loop: Header=BB1_2 Depth=1
-	MOV	R1, R4
-	MOV	R2, R5
+	MOV	R10, R4
+	MOV	R11, R5
 	JMP	cc_UC, ?LBB1_6
 ?LBB1_4:
-	MOV	R1, R4
-	MOV	R2, R5
+	MOV	R10, R4
+	MOV	R11, R5
 	CMP	R4, #32
 	JMP	cc_NE, ?LBB1_6
 ; %bb.5:                                ; %if.then
 	MOV	R12, [R0+#4]
 	MOV	R13, [R0+#6]
 	CALL	_flush
-	MOV	R13, [R0]
-	MOV	R12, [R0+#2]
-	EXTS	R13, #1
-	MOV	R1, [R12]
+	MOV	R3, [R0]
+	MOV	R2, [R0+#2]
+	EXTS	R3, #1
+	MOV	R10, [R2]
 	MOV	R4, [R0+#14]
 	MOV	R5, [R0+#12]
 	EXTS	R5, #1
-	MOV	R2, [R4]
+	MOV	R11, [R4]
 ?LBB1_6:
 	ADD	R9, #65535
 	ADDC	R8, #65535
@@ -135,26 +135,26 @@ _put?F	PROC	FAR
 	ADD	R14, #1
 	ADDC	R15, #0
 	EXTS	R7, #1
-	MOVB	RL3, [R6]
-	MOVBZ	R3, RL3
-	MOV	R5, R2
-	MOV	R4, R1
+	MOVB	RL1, [R6]
+	MOVBZ	R1, RL1
+	MOV	R5, R11
+	MOV	R4, R10
 	ADD	R4, #1
 	ADDC	R5, #0
+	EXTS	R3, #1
+	MOV	[R2], R4
+	MOV	R12, [R0+#14]
+	MOV	R13, [R0+#12]
 	EXTS	R13, #1
-	MOV	[R12], R4
-	MOV	R10, [R0+#14]
-	MOV	R11, [R0+#12]
-	EXTS	R11, #1
-	MOV	[R10], R5
-	MOV	R10, [R0+#10]
-	MOV	R11, [R0+#8]
-	ADD	R10, R1
-	ADDC	R11, R2
-	EXTS	R11, #1
-	MOVB	[R10], RL3
-	MOV	R1, R9
-	OR	R1, R8
+	MOV	[R12], R5
+	MOV	R12, [R0+#10]
+	MOV	R13, [R0+#8]
+	ADD	R12, R10
+	ADDC	R13, R11
+	EXTS	R13, #1
+	MOVB	[R12], RL1
+	MOV	R10, R9
+	OR	R10, R8
 	JMP	cc_NE, ?LBB1_2
 ?LBB1_7:
 	ADD	R0, #16
@@ -185,29 +185,29 @@ _flush:
 	ADDC	R8, #0
 	EXTS	R8, #1
 	MOV	R5, [R2]
-	MOV	R1, R4
-	OR	R1, R5
+	MOV	R10, R4
+	OR	R10, R5
 	JMP	cc_EQ, ?LBB2_4
 ; %bb.1:                                ; %land.lhs.true
-	MOV	R1, R14
-	MOV	R3, R13
-	MOV	[R0+#8], R1
-	MOV	[R0+#6], R3
-	EXTS	R1, #1
-	MOV	R1, [R3]
+	MOV	R10, R14
+	MOV	R11, R13
+	MOV	[R0+#8], R10
+	MOV	[R0+#6], R11
+	EXTS	R10, #1
+	MOV	R10, [R11]
 	MOV	R9, R14
-	ADD	R3, #2
+	ADD	R11, #2
 	ADDC	R9, #0
-	MOV	[R0+#10], R2
-	MOV	[R0+#4], R3
+	MOV	[R0+#4], R11
 	EXTS	R9, #1
-	MOV	R2, [R3]
-	EXTS	R2, #1
-	MOV	R12, [R1]
+	MOV	R11, [R11]
+	EXTS	R11, #1
+	MOV	R12, [R10]
 	ADD	R13, #8
 	ADDC	R14, #0
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
+	MOV	[R0+#10], R2
 	CALLS	SEG __write, SOF __write
 	MOV	R2, [R0+#10]
 	EXTS	R8, #1
@@ -257,14 +257,14 @@ _fprintf?F	PROC	FAR
 	SHR	R5, #13
 	AND	R5, #6
 	MOV	R5, [R5+#65024]
-	MOV	R1, R5
-	SHR	R1, #2
-	MOV	[R0+#6], R1
+	MOV	R10, R5
+	SHR	R10, #2
+	MOV	[R0+#6], R10
 	AND	R4, #16382
 	SHL	R5, #14
 	OR	R5, R4
 	MOV	[R0+#4], R5
-	MOV	[R0+#2], R1
+	MOV	[R0+#2], R10
 	MOV	[R0], R5
 	CALLS	SEG _vfprintf, SOF _vfprintf
 	ADD	R0, #8
@@ -300,14 +300,14 @@ _printf?F	PROC	FAR
 	SHR	R5, #13
 	AND	R5, #6
 	MOV	R5, [R5+#65024]
-	MOV	R1, R5
-	SHR	R1, #2
-	MOV	[R0+#6], R1
+	MOV	R10, R5
+	SHR	R10, #2
+	MOV	[R0+#6], R10
 	AND	R4, #16382
 	SHL	R5, #14
 	OR	R5, R4
 	MOV	[R0+#4], R5
-	MOV	[R0+#2], R1
+	MOV	[R0+#2], R10
 	MOV	[R0], R5
 	MOV	R12, #SOF (___c166_iob+6)
 	MOV	R13, #SEG (___c166_iob+6)

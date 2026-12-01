@@ -18,9 +18,9 @@ _frexp:
 	MOV	[-R0], R6
 	SUB	R0, #42
 	MOV	R8, [R0+#56]
-	MOV	R11, [R0+#54]
-	MOV	R3, [R0+#52]
-	MOV	R12, [R0+#50]
+	MOV	R14, [R0+#54]
+	MOV	R12, [R0+#52]
+	MOV	R15, [R0+#50]
 	MOV	R7, R0
 	ADD	R7, #62
 	MOV	R6, R8
@@ -36,12 +36,12 @@ _frexp:
 	MOV	[R0+#12], R4
 	MOV	[R0+#10], R4
 	MOV	[R0+#8], R4
-	MOV	[R0+#20], R3
-	MOV	[R0+#2], R3
-	MOV	[R0+#24], R12
-	MOV	[R0], R12
-	MOV	[R0+#22], R11
-	MOV	[R0+#4], R11
+	MOV	[R0+#20], R12
+	MOV	[R0+#2], R12
+	MOV	[R0+#24], R15
+	MOV	[R0], R15
+	MOV	[R0+#22], R14
+	MOV	[R0+#4], R14
 	MOV	[R0+#6], R8
 	CALL	___nedf2
 	OR	R5, R4
@@ -51,55 +51,55 @@ _frexp:
 	MOV	R5, [R0+#18]
 	EXTS	R5, #1
 	MOV	[R9], R4
-	MOV	R11, [R0+#22]
-	MOV	R3, [R0+#20]
-	MOV	R12, [R0+#24]
+	MOV	R14, [R0+#22]
+	MOV	R12, [R0+#20]
+	MOV	R15, [R0+#24]
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_3:
 	MOV	[R0+#16], R9
-	MOV	R14, [R0+#18]
+	MOV	R2, [R0+#18]
 	CMP	R6, #0
 	JMP	cc_EQ, ?LBB0_5
 ; %bb.4:                                ; %if.else.i.i.i.i
-	MOV	R1, R8
-	SHR	R1, #4
-	AND	R1, #2047
-	SUB	R1, #1023
+	MOV	R10, R8
+	SHR	R10, #4
+	AND	R10, #2047
+	SUB	R10, #1023
 	MOV	R5, R8
-	MOV	R11, [R0+#22]
-	MOV	R3, [R0+#20]
+	MOV	R14, [R0+#22]
+	MOV	R12, [R0+#20]
 	MOV	R4, [R0+#16]
-	MOV	R12, [R0+#24]
+	MOV	R15, [R0+#24]
 	JMP	cc_UC, ?LBB0_9
 ?LBB0_5:
 	MOV	R4, #0
 	MOV	R5, [R0+#24]
-	MOV	R15, [R0+#20]
-	MOV	R10, R15
-	MOV	R13, [R0+#22]
-	MOV	R2, R13
-	MOV	R1, R8
+	MOV	R3, [R0+#20]
+	MOV	R13, R3
+	MOV	R1, [R0+#22]
+	MOV	R11, R1
+	MOV	R10, R8
 ?LBB0_6:
-	MOV	R3, R4
+	MOV	R12, R4
 	ADD	R4, #1
-	JB	R1.3, ?LBB0_8
+	JB	R10.3, ?LBB0_8
 ; %bb.7:                                ; %for.inc.i.i.i.i.i
-	MOV	R11, R5
+	MOV	R14, R5
+	SHR	R14, #15
+	MOV	R15, R13
+	SHL	R15, #1
+	OR	R15, R14
+	SHR	R13, #15
+	MOV	R14, R11
+	SHL	R14, #1
+	OR	R14, R13
 	SHR	R11, #15
-	MOV	R12, R10
-	SHL	R12, #1
-	OR	R12, R11
-	SHR	R10, #15
-	MOV	R11, R2
-	SHL	R11, #1
-	OR	R11, R10
-	SHR	R2, #15
-	SHL	R1, #1
-	OR	R1, R2
+	SHL	R10, #1
+	OR	R10, R11
 	SHL	R5, #1
-	MOV	R10, R12
-	MOV	R2, R11
-	CMP	R3, #51
+	MOV	R13, R15
+	MOV	R11, R14
+	CMP	R12, #51
 	JMP	cc_ULT, ?LBB0_6
 ?LBB0_8:
 	MOV	R5, [R0+#24]
@@ -109,53 +109,53 @@ _frexp:
 	MOV	[R0+#30], R5
 	MOV	[R0+#28], R5
 	MOV	[R0+#26], R5
-	MOV	[R0+#36], R15
-	MOV	[R0+#38], R13
+	MOV	[R0+#36], R3
+	MOV	[R0+#38], R1
 	MOV	[R0+#40], R8
-	MOV	R1, R0
-	ADD	R1, #26
-	ADD	R1, #8
+	MOV	R10, R0
+	ADD	R10, #26
+	ADD	R10, #8
 	MOV	R5, R4
 	SHR	R5, #3
 	AND	R5, #6
-	SUB	R1, R5
-	MOV	R2, [R1+#6]
-	SHL	R2, R4
-	MOV	R3, [R1+#4]
-	MOV	R5, R3
+	SUB	R10, R5
+	MOV	R11, [R10+#6]
+	SHL	R11, R4
+	MOV	R12, [R10+#4]
+	MOV	R5, R12
 	SHR	R5, #1
-	MOV	R10, R4
-	CPL	R10
-	SHR	R5, R10
-	OR	R5, R2
-	SHL	R3, R4
-	MOV	R2, [R1+#2]
-	MOV	R11, R2
-	SHR	R11, #1
-	SHR	R11, R10
-	OR	R11, R3
-	SHL	R2, R4
-	MOV	R12, [R1]
-	MOV	R3, R12
-	SHR	R3, #1
-	SHR	R3, R10
-	OR	R3, R2
+	MOV	R13, R4
+	CPL	R13
+	SHR	R5, R13
+	OR	R5, R11
 	SHL	R12, R4
-	MOV	R1, #64514
-	SUB	R1, R4
+	MOV	R11, [R10+#2]
+	MOV	R14, R11
+	SHR	R14, #1
+	SHR	R14, R13
+	OR	R14, R12
+	SHL	R11, R4
+	MOV	R15, [R10]
+	MOV	R12, R15
+	SHR	R12, #1
+	SHR	R12, R13
+	OR	R12, R11
+	SHL	R15, R4
+	MOV	R10, #64514
+	SUB	R10, R4
 	MOV	R4, [R0+#16]
 ?LBB0_9:
 	AND	R5, #15
-	ADD	R1, #1
-	EXTS	R14, #1
-	MOV	[R4], R1
+	ADD	R10, #1
+	EXTS	R2, #1
+	MOV	[R4], R10
 	AND	R8, #32768
 	OR	R8, R5
 	OR	R8, #16352
 ?LBB0_10:
-	MOV	[R7], R12
-	MOV	[R7+#2], R3
-	MOV	[R7+#4], R11
+	MOV	[R7], R15
+	MOV	[R7+#2], R12
+	MOV	[R7+#4], R14
 	MOV	[R7+#6], R8
 	MOV	R4, R0
 	ADD	R4, #62

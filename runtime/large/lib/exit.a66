@@ -22,10 +22,10 @@ _atexit?F	PROC	FAR
 	MOV	R4, R5
 	SHR	R4, #14
 	SHL	R5, #2
-	MOV	R1, #SEG _handlers
-	MOV	R2, #SOF _handlers
-	ADD	R5, R2
-	ADDC	R4, R1
+	MOV	R10, #SEG _handlers
+	MOV	R11, #SOF _handlers
+	ADD	R5, R11
+	ADDC	R4, R10
 	EXTS	R4, #2
 	MOV	[R5+#2], R13
 	MOV	[R5], R12
@@ -48,14 +48,14 @@ _exit?F	PROC	FAR
 	SUB	R4, #1
 	EXTS	#SEG _count, #1
 	MOV	SOF _count, R4
-	MOV	R1, R4
-	SHR	R1, #14
+	MOV	R10, R4
+	SHR	R10, #14
 	SHL	R4, #2
 	MOV	R5, #SEG _handlers
-	MOV	R2, #SOF _handlers
-	ADD	R4, R2
-	ADDC	R1, R5
-	EXTS	R1, #2
+	MOV	R11, #SOF _handlers
+	ADD	R4, R11
+	ADDC	R10, R5
+	EXTS	R10, #2
 	MOV	R5, [R4+#2]
 	MOV	R4, [R4]
 	CALLS	SEG ___c166_icall, SOF ___c166_icall

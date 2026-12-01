@@ -58,18 +58,18 @@ _roundf:
 	MOV	R7, [R0+]
 	RET
 ?LBB0_9:
-	MOV	R1, #150
-	SUB	R1, R4
-	JNB	R1.4, ?LBB0_11
+	MOV	R10, #150
+	SUB	R10, R4
+	JNB	R10.4, ?LBB0_11
 ; %bb.10:
 	MOV	R4, #65535
-	SHL	R4, R1
+	SHL	R4, R10
 	MOV	R5, #0
 	JMP	cc_UC, ?LBB0_12
 ?LBB0_11:
 	MOV	R4, #65535
 	MOV	R5, R4
-	SHL	R5, R1
+	SHL	R5, R10
 ?LBB0_12:
 	AND	R5, R7
 	AND	R4, R6
@@ -79,23 +79,23 @@ _roundf:
 	CMP	R5, R7
 	JMP	cc_EQ, ?LBB0_8
 ?LBB0_14:
-	MOV	R2, R6
-	AND	R2, #127
-	SUB	R1, #1
-	JNB	R1.4, ?LBB0_16
+	MOV	R11, R6
+	AND	R11, #127
+	SUB	R10, #1
+	JNB	R10.4, ?LBB0_16
 ; %bb.15:
-	MOV	R3, #1
-	SHL	R3, R1
-	MOV	R10, #0
+	MOV	R12, #1
+	SHL	R12, R10
+	MOV	R13, #0
 	JMP	cc_UC, ?LBB0_17
 ?LBB0_16:
-	MOV	R3, #0
-	MOV	R10, #1
-	SHL	R10, R1
+	MOV	R12, #0
+	MOV	R13, #1
+	SHL	R13, R10
 ?LBB0_17:
-	AND	R7, R10
-	AND	R2, R3
-	OR	R2, R7
+	AND	R7, R13
+	AND	R11, R12
+	OR	R11, R7
 	JMP	cc_EQ, ?LBB0_19
 ; %bb.18:                               ; %if.else.i.i
 	AND	R6, #32768

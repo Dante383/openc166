@@ -11,74 +11,73 @@ FIXDFSI_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 ___fixdfsi:
 ; %bb.0:                                ; %entry
 	SUB	R0, #16
-	MOV	R1, [R0+#22]
-	MOV	R2, R1
-	SHR	R2, #4
-	AND	R2, #2047
+	MOV	R10, [R0+#22]
+	MOV	R11, R10
+	SHR	R11, #4
+	AND	R11, #2047
 	MOV	R4, #0
 	MOV	R5, R4
-	CMP	R2, #1023
-	JMP	cc_ULT, ?LBB0_7
+	CMP	R11, #1023
+	JMP	cc_ULT, ?LBB0_6
 ; %bb.1:                                ; %if.end.i
-	MOV	R4, R2
+	MOV	R4, R11
 	SUB	R4, #1055
 	CMP	R4, #65503
 	JMP	cc_UGT, ?LBB0_3
 ; %bb.2:                                ; %if.then7.i
-	ASHR	R1, #15
-	MOV	R5, R1
+	ASHR	R10, #15
+	MOV	R5, R10
 	XOR	R5, #32767
-	CPL	R1
-	MOV	R4, R1
-	JMP	cc_UC, ?LBB0_7
+	CPL	R10
+	MOV	R4, R10
+	JMP	cc_UC, ?LBB0_6
 ?LBB0_3:
-	MOV	R4, [R0+#20]
-	MOV	R5, [R0+#18]
-	MOV	R10, [R0+#16]
-	MOV	R11, R1
-	AND	R11, #15
-	OR	R11, #16
-	MOV	R3, #1075
-	SUB	R3, R2
-	MOV	R2, #0
-	MOV	[R0+#14], R2
-	MOV	[R0+#12], R2
-	MOV	[R0+#10], R2
-	MOV	[R0+#8], R2
-	MOV	[R0], R10
-	MOV	[R0+#2], R5
-	MOV	[R0+#4], R4
-	MOV	[R0+#6], R11
-	MOV	R4, R3
-	SHR	R4, #3
-	AND	R4, #6
-	MOV	R10, R0
-	ADD	R10, R4
-	MOV	R4, [R10+#2]
-	MOV	R11, R4
-	SHR	R11, R3
-	MOV	R12, R3
-	CPL	R12
-	MOV	R5, [R10+#4]
-	SHL	R5, #1
-	SHL	R5, R12
-	OR	R5, R11
-	MOV	R10, [R10]
-	SHR	R10, R3
-	SHL	R4, #1
-	SHL	R4, R12
-	OR	R4, R10
-	MOV	R3, R2
-	SUB	R2, R4
-	SUBC	R3, R5
-	JNB	R1.15, ?LBB0_5
+	MOV	R12, [R0+#20]
+	MOV	R13, [R0+#18]
+	MOV	R14, [R0+#16]
+	MOV	R15, R10
+	AND	R15, #15
+	OR	R15, #16
+	MOV	R5, #1075
+	SUB	R5, R11
+	MOV	R4, #0
+	MOV	[R0+#14], R4
+	MOV	[R0+#12], R4
+	MOV	[R0+#10], R4
+	MOV	[R0+#8], R4
+	MOV	[R0], R14
+	MOV	[R0+#2], R13
+	MOV	[R0+#4], R12
+	MOV	[R0+#6], R15
+	MOV	R11, R5
+	SHR	R11, #3
+	AND	R11, #6
+	MOV	R13, R0
+	ADD	R13, R11
+	MOV	R11, [R13+#2]
+	MOV	R14, R11
+	SHR	R14, R5
+	MOV	R15, R5
+	CPL	R15
+	MOV	R12, [R13+#4]
+	SHL	R12, #1
+	SHL	R12, R15
+	OR	R12, R14
+	MOV	R13, [R13]
+	SHR	R13, R5
+	SHL	R11, #1
+	SHL	R11, R15
+	OR	R11, R13
+	JNB	R10.15, ?LBB0_5
 ; %bb.4:                                ; %if.then14.i
-	MOV	R5, R3
+	MOV	R5, R4
+	SUB	R4, R11
+	SUBC	R5, R12
+	JMP	cc_UC, ?LBB0_6
 ?LBB0_5:
-	JNB	R1.15, ?LBB0_7
-; %bb.6:                                ; %if.then14.i
-	MOV	R4, R2
-?LBB0_7:
+	MOV	R5, R12
+	MOV	R4, R11
+?LBB0_6:
 	ADD	R0, #16
 	RET
 FIXDFSI_PR	ENDS

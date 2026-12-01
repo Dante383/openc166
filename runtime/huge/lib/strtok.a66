@@ -21,19 +21,15 @@ _strtok?F	PROC	FAR
 	OR	R4, R7
 	JMP	cc_NE, ?LBB0_2
 ; %bb.1:
+	EXTS	#SEG _strtok?next, #1
+	MOV	R6, SOF _strtok?next
 	EXTS	#SEG (_strtok?next+2), #1
 	MOV	R7, SOF (_strtok?next+2)
 ?LBB0_2:
-	CMP	R4, #0
-	JMP	cc_NE, ?LBB0_4
-; %bb.3:
-	EXTS	#SEG _strtok?next, #1
-	MOV	R6, SOF _strtok?next
-?LBB0_4:
 	MOV	R4, R6
 	OR	R4, R7
-	JMP	cc_EQ, ?LBB0_8
-; %bb.5:                                ; %if.end3
+	JMP	cc_EQ, ?LBB0_6
+; %bb.3:                                ; %if.end3
 	MOV	R12, R6
 	MOV	R13, R7
 	MOV	R14, R9
@@ -45,50 +41,50 @@ _strtok?F	PROC	FAR
 	MOVB	RL4, [R6]
 	MOVBZ	R4, RL4
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB0_9
-; %bb.6:                                ; %if.end6
+	JMP	cc_EQ, ?LBB0_7
+; %bb.4:                                ; %if.end6
 	MOV	R12, R6
 	MOV	R13, R7
 	MOV	R14, R9
 	MOV	R15, R8
 	CALLS	SEG _strcspn, SOF _strcspn
-	MOV	R1, R6
-	MOV	R2, R7
-	ADD	R1, R4
-	ADDC	R2, R5
-	EXTS	R2, #1
-	MOVB	RL4, [R1]
+	MOV	R10, R6
+	MOV	R11, R7
+	ADD	R10, R4
+	ADDC	R11, R5
+	EXTS	R11, #1
+	MOVB	RL4, [R10]
 	MOVBZ	R4, RL4
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB0_10
-; %bb.7:                                ; %if.then10
-	MOV	R4, R1
-	MOV	R5, R2
+	JMP	cc_EQ, ?LBB0_8
+; %bb.5:                                ; %if.then10
+	MOV	R4, R10
+	MOV	R5, R11
 	ADD	R4, #1
 	ADDC	R5, #0
-	MOV	R3, #0
-	EXTS	R2, #1
-	MOVB	[R1], RL3
-	JMP	cc_UC, ?LBB0_11
-?LBB0_8:
+	MOV	R1, #0
+	EXTS	R11, #1
+	MOVB	[R10], RL1
+	JMP	cc_UC, ?LBB0_9
+?LBB0_6:
 	MOV	R6, #0
 	MOV	R7, R6
-	JMP	cc_UC, ?LBB0_12
-?LBB0_9:
+	JMP	cc_UC, ?LBB0_10
+?LBB0_7:
 	MOV	R4, #0
 	MOV	R5, R4
 	MOV	R6, R4
 	MOV	R7, R4
-	JMP	cc_UC, ?LBB0_11
-?LBB0_10:
+	JMP	cc_UC, ?LBB0_9
+?LBB0_8:
 	MOV	R4, #0
 	MOV	R5, R4
-?LBB0_11:
+?LBB0_9:
 	EXTS	#SEG _strtok?next, #1
 	MOV	SOF _strtok?next, R4
 	EXTS	#SEG (_strtok?next+2), #1
 	MOV	SOF (_strtok?next+2), R5
-?LBB0_12:
+?LBB0_10:
 	MOV	R4, R6
 	MOV	R5, R7
 	MOV	R6, [R0+]

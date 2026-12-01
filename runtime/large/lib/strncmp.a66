@@ -17,12 +17,12 @@ _strncmp?F	PROC	FAR
 ; %bb.1:                                ; %for.body.preheader
 	SUB	R4, #1
 ?LBB0_2:
-	MOV	R2, R4
+	MOV	R10, R4
 	EXTS	R13, #1
-	MOVB	RL3, [R12]
-	MOVBZ	R4, RL3
+	MOVB	RL2, [R12]
+	MOVBZ	R4, RL2
 	EXTS	R15, #1
-	CMPB	RL3, [R1]
+	CMPB	RL2, [R1]
 	JMP	cc_NE, ?LBB0_6
 ; %bb.3:                                ; %if.end
 	CMP	R4, #0
@@ -32,9 +32,9 @@ _strncmp?F	PROC	FAR
 	ADDC	R13, #0
 	ADD	R1, #1
 	ADDC	R15, #0
-	MOV	R4, R2
+	MOV	R4, R10
 	SUB	R4, #1
-	CMP	R2, #0
+	CMP	R10, #0
 	JMP	cc_NE, ?LBB0_2
 ?LBB0_5:
 	MOV	R4, R5

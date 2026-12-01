@@ -22,13 +22,13 @@ ___ashlsi3:
 ; %bb.3:                                ; %if.then3
 	SHL	R13, R14
 	CPL	R14
-	MOV	R1, R5
-	SHR	R1, #1
-	SHR	R1, R14
-	OR	R1, R13
+	MOV	R10, R5
+	SHR	R10, #1
+	SHR	R10, R14
+	OR	R10, R13
 	SHL	R5, R4
 	MOV	R4, R5
-	MOV	R5, R1
+	MOV	R5, R10
 	RET
 ?LBB0_4:
 	MOV	R4, R5
@@ -38,28 +38,28 @@ ___ashlsi3:
 ___lshrsi3:
 ; %bb.0:                                ; %entry
 	MOV	R4, R13
-	MOV	R1, R14
-	AND	R1, #31
-	CMP	R1, #16
+	MOV	R10, R14
+	AND	R10, #31
+	CMP	R10, #16
 	JMP	cc_ULT, ?LBB1_2
 ; %bb.1:                                ; %if.then
-	SUB	R1, #16
-	SHR	R4, R1
+	SUB	R10, #16
+	SHR	R4, R10
 	MOV	R5, #0
 	RET
 ?LBB1_2:
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_EQ, ?LBB1_4
 ; %bb.3:                                ; %if.then4
 	SHR	R12, R14
 	CPL	R14
-	MOV	R2, R4
-	SHL	R2, #1
-	SHL	R2, R14
-	OR	R2, R12
+	MOV	R11, R4
+	SHL	R11, #1
+	SHL	R11, R14
+	OR	R11, R12
 	MOV	R5, R4
-	SHR	R5, R1
-	MOV	R4, R2
+	SHR	R5, R10
+	MOV	R4, R11
 	RET
 ?LBB1_4:
 	MOV	R5, R4
@@ -70,28 +70,28 @@ ___ashrsi3:
 ; %bb.0:                                ; %entry
 	MOV	R5, R13
 	MOV	R4, R12
-	MOV	R1, R14
-	AND	R1, #31
-	CMP	R1, #16
+	MOV	R10, R14
+	AND	R10, #31
+	CMP	R10, #16
 	JMP	cc_ULT, ?LBB2_2
 ; %bb.1:                                ; %if.then
-	SUB	R1, #16
+	SUB	R10, #16
 	MOV	R4, R5
-	ASHR	R4, R1
+	ASHR	R4, R10
 	ASHR	R5, #15
 	RET
 ?LBB2_2:
-	CMP	R1, #0
+	CMP	R10, #0
 	JMP	cc_EQ, ?LBB2_4
 ; %bb.3:                                ; %if.then6
-	MOV	R2, R4
-	SHR	R2, R14
+	MOV	R11, R4
+	SHR	R11, R14
 	CPL	R14
 	MOV	R4, R5
 	SHL	R4, #1
 	SHL	R4, R14
-	OR	R4, R2
-	ASHR	R5, R1
+	OR	R4, R11
+	ASHR	R5, R10
 ?LBB2_4:
 	RET
 SHIFTS_PR	ENDS

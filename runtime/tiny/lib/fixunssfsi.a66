@@ -10,69 +10,69 @@ FIXUNSSFSI_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 	PUBLIC	___fixunssfsi
 ___fixunssfsi:
 ; %bb.0:                                ; %entry
-	MOV	R1, [R0+#2]
+	MOV	R10, [R0+#2]
 	MOV	R5, #0
 	MOV	R4, R5
-	JB	R1.15, ?LBB0_3
+	JB	R10.15, ?LBB0_3
 ; %bb.1:                                ; %entry
-	MOV	R2, R1
-	SHR	R2, #7
-	MOVBZ	R2, RL2
-	CMP	R2, #127
+	MOV	R1, R10
+	SHR	R1, #7
+	MOVBZ	R11, RL1
+	CMP	R11, #127
 	JMP	cc_ULT, ?LBB0_3
 ; %bb.2:                                ; %if.end.i
-	MOV	R3, R2
-	SUB	R3, #159
+	MOV	R12, R11
+	SUB	R12, #159
 	MOV	R4, #65535
 	MOV	R5, R4
-	CMP	R3, #65504
+	CMP	R12, #65504
 	JMP	cc_UGE, ?LBB0_4
 ?LBB0_3:
 	RET
 ?LBB0_4:
 	MOV	R5, [R0]
-	AND	R1, #127
-	OR	R1, #128
-	CMP	R2, #149
+	AND	R10, #127
+	OR	R10, #128
+	CMP	R11, #149
 	JMP	cc_UGT, ?LBB0_7
 ; %bb.5:                                ; %if.then12.i
-	MOV	R3, #150
-	SUB	R3, R2
-	JNB	R3.4, ?LBB0_9
+	MOV	R12, #150
+	SUB	R12, R11
+	JNB	R12.4, ?LBB0_9
 ; %bb.6:
-	SHR	R1, R3
+	SHR	R10, R12
 	MOV	R5, #0
-	MOV	R4, R1
+	MOV	R4, R10
 	RET
 ?LBB0_7:
-	SUB	R2, #150
-	JNB	R2.4, ?LBB0_10
+	SUB	R11, #150
+	JNB	R11.4, ?LBB0_10
 ; %bb.8:
-	SHL	R5, R2
+	SHL	R5, R11
 	MOV	R4, #0
 	RET
 ?LBB0_9:
-	SHR	R5, R3
-	MOV	R2, R3
-	CPL	R2
-	MOV	R4, R1
+	SHR	R5, R12
+	MOV	R11, R12
+	CPL	R11
+	MOV	R4, R10
 	SHL	R4, #1
-	SHL	R4, R2
+	SHL	R4, R11
 	OR	R4, R5
-	SHR	R1, R3
-	MOV	R5, R1
+	SHR	R10, R12
+	MOV	R5, R10
 	RET
 ?LBB0_10:
-	SHL	R1, R2
-	MOV	R4, R2
+	SHL	R10, R11
+	MOV	R4, R11
 	CPL	R4
-	MOV	R3, R5
-	SHR	R3, #1
-	SHR	R3, R4
-	OR	R3, R1
-	SHL	R5, R2
+	MOV	R12, R5
+	SHR	R12, #1
+	SHR	R12, R4
+	OR	R12, R10
+	SHL	R5, R11
 	MOV	R4, R5
-	MOV	R5, R3
+	MOV	R5, R12
 	RET
 FIXUNSSFSI_PR	ENDS
 	END
