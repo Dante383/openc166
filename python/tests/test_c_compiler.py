@@ -1991,11 +1991,15 @@ _Bool bit6(unsigned x) { return (x >> 6) & 1; }
 _Bool nbit6(unsigned x) { return !(x & 0x40); }
 _Bool fbit(void) { return (fw >> 10) & 1; }
 _Bool fbyte(void) { return *(volatile unsigned char *)0xFD51U & 4; }
+_Bool blt(unsigned a, unsigned b) { return a < b; }
+_Bool bge(unsigned a, unsigned b) { return a >= b; }
+_Bool bgtk(unsigned a) { return a > 100; }
 #undef _Bool
 unsigned t_bit6(unsigned x) { return bit6(x) ? 11 : 22; }
 unsigned t_nbit6(unsigned x) { if (!nbit6(x)) return 33; return 44; }
 unsigned t_fbit(unsigned v) { fw = v; return fbit() ? 1 : 2; }
 unsigned t_fbyte(unsigned v) { fw = v; return fbyte() ? 1 : 2; }
+unsigned t_cmp(unsigned a, unsigned b) { return blt(a, b) * 4 + bge(a, b) * 2 + bgtk(a); }
 """
 
     def test_values(self):
@@ -2012,6 +2016,12 @@ unsigned t_fbyte(unsigned v) { fw = v; return fbyte() ? 1 : 2; }
         self.assertIn("BMOVN\tUSR0, R12.6", body("nbit6"))
         self.assertIn("BMOV\tUSR0, 0FD50H.10", body("fbit"))
         self.assertIn("BMOV\tUSR0, 0FD50H.10", body("fbyte"))
+        for a in (0, 99, 100, 101, 0xFFFF):
+            for b_ in (0, 100, 0xFFFF):
+                want = (a < b_) * 4 + (a >= b_) * 2 + (a > 100)
+                self.assertEqual(p.call("t_cmp", a, b_)[0], want, f"t_cmp({a}, {b_})")
+        self.assertIn("BMOV\tUSR0, C", body("blt"))
+        self.assertIn("BMOVN\tUSR0, C", body("bge"))
         self.assertRegex(body("t_bit6"), r"J(N?)B\tUSR0")
 
 
