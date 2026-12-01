@@ -2065,6 +2065,60 @@ int divl(long x, int c)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class MinMaxSignTest(unittest.TestCase):
+    """min/max with 0, 7FFFH and 8000H as sign tests (no CMP after the
+    move), and an argmax whose max and index share one compare."""
+
+    SRC = r"""
+int max0(int a) { return a < 0 ? 0 : a; }
+int satneg(int a) { return a < 0 ? 0x7FFF : a; }
+unsigned umx(unsigned a) { return a < 0x8000 ? 0x8000 : a; }
+int smax(int a, int b) { return a > b ? a : b; }
+unsigned umin(unsigned a, unsigned b) { return a < b ? a : b; }
+unsigned w[6];
+unsigned argmax(const unsigned *p, unsigned n)
+{
+    const unsigned *q = p, *best = p;
+    unsigned max = 0;
+    do {
+        if (*q >= max) { max = *q; best = q; }
+        q++;
+    } while (--n);
+    return (unsigned)(best - p);
+}
+unsigned t_argmax(unsigned a, unsigned b, unsigned c, unsigned d)
+{ w[0] = a; w[1] = b; w[2] = c; w[3] = d; w[4] = b; return argmax(w, 5); }
+"""
+
+    def test_values(self):
+        import random
+        rnd = random.Random(36)
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        vals = [0, 1, 0x7FFE, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0x1234, 0xC000]
+        for a in vals:
+            self.assertEqual(p.call("max0", a)[0], 0 if a & 0x8000 else a)
+            self.assertEqual(p.call("satneg", a)[0], 0x7FFF if a & 0x8000 else a)
+            self.assertEqual(p.call("umx", a)[0], max(a, 0x8000))
+            for b in vals:
+                self.assertEqual(p.call("smax", a, b)[0], max(s16(a), s16(b)) & M)
+                self.assertEqual(p.call("umin", a, b)[0], min(a, b))
+        for _ in range(60):
+            xs = [rnd.choice([0, 5, 5, 9, 0xFFFF, rnd.randrange(0x10000)]) for _ in range(4)]
+            arr = xs + [xs[1]]
+            best = max(i for i in range(5) if arr[i] == max(arr))
+            self.assertEqual(p.call("t_argmax", *xs)[0], best, f"argmax({arr})")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        for f in ("max0", "satneg"):
+            self.assertNotIn("CMP", body(f))
+        self.assertEqual(len(re.findall(r"\tCMP\tR\d+, R", body("argmax"))), 1)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up

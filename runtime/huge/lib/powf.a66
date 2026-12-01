@@ -1221,7 +1221,7 @@ __ZN16__llvm_libc_c1664math4powfEff?F	PROC	FAR
 	MOVBZ	R4, RL5
 ?LBB1_182:
 	CMP	R4, #8
-	JMP	cc_UGT, ?LBB1_184
+	JMP	cc_UGE, ?LBB1_184
 ; %bb.183:                              ; %cond.false75
 	MOV	R4, #8
 ?LBB1_184:
@@ -1277,7 +1277,7 @@ __ZN16__llvm_libc_c1664math4powfEff?F	PROC	FAR
 	MOVBZ	R5, RL1
 ?LBB1_187:
 	CMP	R5, #23
-	JMP	cc_ULT, ?LBB1_189
+	JMP	cc_ULE, ?LBB1_189
 ; %bb.188:                              ; %cond.false75
 	MOV	R5, #23
 ?LBB1_189:
@@ -2167,7 +2167,8 @@ __ZN16__llvm_libc_c1664math13powf_internal17powf_small_tablesEfiyf?F	PROC	FAR
 	CALLS	SEG ___ltdf2, SOF ___ltdf2
 	MOV	R10, [R0+#102]
 	MOV	R4, R10
-	JNB	R5.15, ?LBB2_11
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB2_11
 ; %bb.10:                               ; %entry
 	MOV	R4, R9
 ?LBB2_11:

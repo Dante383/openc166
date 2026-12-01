@@ -139,7 +139,8 @@ __ZN16__llvm_libc_c1664math4expfEf?F	PROC	FAR
 	CALLS	SEG ___ltsf2, SOF ___ltsf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB1_22
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB1_22
 ; %bb.21:                               ; %if.end45
 	MOV	R10, R8
 ?LBB1_22:

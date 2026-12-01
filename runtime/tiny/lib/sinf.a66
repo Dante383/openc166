@@ -420,7 +420,8 @@ __ZN16__llvm_libc_c1664math22sincosf_utils_internal12sincosf_evalEdmRdS2_S2_S2_:
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB2_3
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB2_3
 ; %bb.2:                                ; %if.then
 	MOV	R10, [R0+#308]
 	MOV	R10, R8
@@ -1109,7 +1110,8 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB3_4
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB3_4
 ; %bb.3:                                ; %while.end
 	MOV	R10, R9
 ?LBB3_4:
@@ -1419,7 +1421,8 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB3_23
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB3_23
 ; %bb.22:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit
 	MOV	R10, R8
 ?LBB3_23:

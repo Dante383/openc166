@@ -1569,7 +1569,8 @@ __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_sm
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB2_2
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB2_2
 ; %bb.1:                                ; %entry
 	MOV	R10, R9
 ?LBB2_2:
@@ -2409,7 +2410,8 @@ __ZN16__llvm_libc_c1664math31range_reduction_double_internal19LargeRangeReductio
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R11, R4
-	JNB	R5.15, ?LBB3_2
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB3_2
 ; %bb.1:                                ; %entry
 	MOV	R11, R9
 ?LBB3_2:

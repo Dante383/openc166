@@ -70,7 +70,8 @@ ___fixdfsi:
 	SHL	R11, #1
 	SHL	R11, R15
 	OR	R11, R13
-	JNB	R10.15, ?LBB0_5
+	CMP	R10, #0
+	JMP	cc_SGE, ?LBB0_5
 ; %bb.4:                                ; %if.then14.i
 	MOV	R5, R4
 	SUB	R4, R11

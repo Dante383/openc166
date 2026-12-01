@@ -244,7 +244,8 @@ __ZN16__llvm_libc_c1664math6atan2fEff:
 	CALL	___ltdf2
 	MOV	R10, R6
 	MOV	R4, R10
-	JNB	R5.15, ?LBB1_38
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB1_38
 ; %bb.37:                               ; %if.end54
 	MOV	R4, R8
 ?LBB1_38:

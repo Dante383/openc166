@@ -157,10 +157,9 @@ __ZN16__llvm_libc_c1664math5atanfEf?F	PROC	FAR
 	CALLS	SEG ___ltdf2, SOF ___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB1_16
-	JMP	cc_UC, ?LBB1_34
-?LBB1_16:
 	CMP	R5, #0
+	JMP	cc_SLT, ?LBB1_34
+; %bb.16:                               ; %if.then45
 	JMP	cc_NE, ?LBB1_35
 ?LBB1_17:
 	JNB	R4.0, ?LBB1_18
@@ -631,7 +630,7 @@ __ZN16__llvm_libc_c1664math5atanfEf?F	PROC	FAR
 	CALLS	SEG ___fixdfsi, SOF ___fixdfsi
 	MOV	R13, #49136
 	MOV	R5, [R0+#82]
-	JNB	R5.15, ?LBB1_39
+	JMP	cc_NN, ?LBB1_39
 ; %bb.38:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit
 	MOV	R13, #16368
 ?LBB1_39:
@@ -645,7 +644,7 @@ __ZN16__llvm_libc_c1664math5atanfEf?F	PROC	FAR
 	MOV	R11, [R11+#NOF (__ZN16__llvm_libc_c16624inv_trigf_utils_internal11ATAN_COEFFSE+6)]
 	MOV	R9, #16377
 	MOV	R12, [R0+#82]
-	JNB	R12.15, ?LBB1_41
+	JMP	cc_NN, ?LBB1_41
 ; %bb.40:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit
 	MOV	R9, #49145
 ?LBB1_41:
@@ -694,9 +693,9 @@ __ZN16__llvm_libc_c1664math5atanfEf?F	PROC	FAR
 	CALLS	SEG ___gesf2, SOF ___gesf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JB	R5.15, ?LBB1_53
-; %bb.43:                               ; %if.end69
 	CMP	R5, #0
+	JMP	cc_SLT, ?LBB1_53
+; %bb.43:                               ; %if.end69
 	JMP	cc_NE, ?LBB1_54
 ?LBB1_44:
 	JNB	R4.0, ?LBB1_55

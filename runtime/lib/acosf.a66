@@ -887,9 +887,9 @@ __ZN16__llvm_libc_c1664math5acosfEf?F	PROC	FAR
 	MOV	R5, [R0+#682]
 	MOV	R10, [R0+#684]
 	MOV	R4, R6
-	JB	R8.15, ?LBB1_32
-	JMP	cc_UC, ?LBB1_114
-?LBB1_32:
+	CMP	R8, #0
+	JMP	cc_SGE, ?LBB1_114
+; %bb.32:                               ; %if.then26
 	MOV	R6, R10
 	MOV	R4, R5
 	JMP	cc_UC, ?LBB1_114

@@ -824,7 +824,8 @@ __ZN16__llvm_libc_c1664math6log1pfEf:
 	MOV	R10, R7
 	MOV	R11, [R0+#84]
 	MOV	R4, R11
-	JNB	R5.15, ?LBB1_19
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB1_19
 ; %bb.18:                               ; %if.end25
 	MOV	R4, R10
 ?LBB1_19:

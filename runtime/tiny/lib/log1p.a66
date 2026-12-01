@@ -1353,7 +1353,8 @@ __ZN16__llvm_libc_c1664math5log1pEd:
 	RET
 ?LBB1_34:
 	MOV	R5, #1
-	JNB	R7.15, ?LBB1_36
+	CMP	R7, #0
+	JMP	cc_SGE, ?LBB1_36
 ; %bb.35:                               ; %if.end
 	MOV	R5, #0
 ?LBB1_36:
@@ -1479,7 +1480,8 @@ __ZN16__llvm_libc_c1664math5log1pEd:
 	CALL	___ltdf2
 	MOV	R4, #1
 	MOV	R10, R4
-	JNB	R5.15, ?LBB1_61
+	CMP	R5, #0
+	JMP	cc_SGE, ?LBB1_61
 ; %bb.60:                               ; %if.end58
 	MOV	R10, R8
 ?LBB1_61:
