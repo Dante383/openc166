@@ -868,11 +868,10 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
-	JMP	cc_NE, ?LBB1_39
-; %bb.38:                               ; %if.end4.i.i
 	MOV	R4, R9
-	JMP	cc_UC, ?LBB1_27
-?LBB1_39:
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB1_27
+; %bb.38:                               ; %if.end4.i.i
 	MOV	R4, #2048
 	JMP	cc_UC, ?LBB1_27
 __ZN16__llvm_libc_c1664math5sinhfEf?F	ENDP

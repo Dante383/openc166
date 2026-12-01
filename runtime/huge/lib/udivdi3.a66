@@ -212,12 +212,10 @@ _divmod64:
 	SUBC	R11, #0
 	SUB	R7, R10
 	SUBC	R6, R1
-	SUB	R5, #1
-	JMP	cc_EQ, ?LBB1_25
-; %bb.24:                               ; %for.body
 	MOV	R1, R8
-	JMP	cc_UC, ?LBB1_1
-?LBB1_25:
+	CMPD1	R5, #1
+	JMP	cc_NE, ?LBB1_1
+; %bb.24:                               ; %for.cond.cleanup
 	MOV	R10, [R0+#4]
 	MOV	R13, [R0+#2]
 	EXTS	R10, #1

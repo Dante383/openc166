@@ -75,7 +75,7 @@ _put?F	PROC	FAR
 	MOV	R1, [R0+#14]
 	MOV	R10, R1
 	OR	R10, R4
-	JMP	cc_EQ, ?LBB1_5
+	JMP	cc_EQ, ?LBB1_4
 ; %bb.1:                                ; %land.rhs.preheader
 	MOV	R5, R12
 	MOV	R2, R13
@@ -92,7 +92,7 @@ _put?F	PROC	FAR
 	MOV	R10, [R5]
 ?LBB1_2:
 	OR	R3, R10
-	JMP	cc_EQ, ?LBB1_5
+	JMP	cc_EQ, ?LBB1_4
 ; %bb.3:                                ; %for.body
 	MOV	R11, R14
 	MOV	R8, R15
@@ -136,12 +136,11 @@ _put?F	PROC	FAR
 	MOV	[R5], R3
 	MOV	R5, R1
 	OR	R5, R4
-	JMP	cc_EQ, ?LBB1_5
-; %bb.4:                                ; %for.body
 	MOV	R14, R11
 	MOV	R15, R8
-	JMP	cc_UC, ?LBB1_2
-?LBB1_5:
+	CMP	R5, #0
+	JMP	cc_NE, ?LBB1_2
+?LBB1_4:
 	ADD	R0, #6
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

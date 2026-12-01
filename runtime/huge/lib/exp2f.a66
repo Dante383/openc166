@@ -371,7 +371,7 @@ __ZN16__llvm_libc_c1664math5exp2fEf?F	PROC	FAR
 	JMP	cc_NE, ?LBB1_21
 ; %bb.20:
 	CMP	R6, #0
-	JMP	cc_EQ, ?LBB1_35
+	JMP	cc_EQ, ?LBB1_34
 ?LBB1_21:
 	CMP	R4, #32640
 	JMP	cc_ULE, ?LBB1_29
@@ -745,11 +745,10 @@ __ZN16__llvm_libc_c1664math5exp2fEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___nesf2, SOF ___nesf2
 	OR	R5, R4
-	JMP	cc_EQ, ?LBB1_33
-; %bb.32:                               ; %if.end46
 	MOV	R6, #1
-	JMP	cc_UC, ?LBB1_28
-?LBB1_33:
+	CMP	R5, #0
+	JMP	cc_NE, ?LBB1_28
+; %bb.32:                               ; %if.end53
 	MOV	R6, #0
 	MOV	[R0+#6], R6
 	MOV	[R0+#4], R6
@@ -758,14 +757,14 @@ __ZN16__llvm_libc_c1664math5exp2fEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
-	JMP	cc_EQ, ?LBB1_36
-; %bb.34:                               ; %if.then55
+	JMP	cc_EQ, ?LBB1_35
+; %bb.33:                               ; %if.then55
 	MOV	R4, #34
 	EXTS	#SEG _errno, #1
 	MOV	SOF _errno, R4
-?LBB1_35:
+?LBB1_34:
 	MOV	R6, #0
-?LBB1_36:
+?LBB1_35:
 	MOV	R7, R6
 	JMP	cc_UC, ?LBB1_28
 __ZN16__llvm_libc_c1664math5exp2fEf?F	ENDP

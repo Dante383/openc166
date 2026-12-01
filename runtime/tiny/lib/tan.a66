@@ -1835,13 +1835,12 @@ __ZN16__llvm_libc_c1664math3tanEd:
 	ADDC	R9, #0
 	MOV	R5, R7
 	OR	R5, R9
-	JMP	cc_NE, ?LBB1_46
-; %bb.45:                               ; %cleanup
 	MOV	R4, #1
-	JMP	cc_UC, ?LBB1_47
-?LBB1_46:
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB1_46
+; %bb.45:                               ; %cleanup
 	MOV	R4, #0
-?LBB1_47:
+?LBB1_46:
 	MOV	R5, [R0+#128]
 	ADD	R5, R4
 	ADDC	R6, #0
