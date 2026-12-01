@@ -1794,6 +1794,158 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class MidBytesTest(unittest.TestCase):
+    """Bits 8-23 of a 32-bit value as byte moves: from MDL and MDH after a
+    multiply (MOVB RL4, 0FE0FH / MOVB RH4, 0FE0CH), between byte registers
+    otherwise, and the high byte of a product as MOVBZ/MOVBS."""
+
+    SRC = r"""
+typedef unsigned long ul;
+unsigned mid(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 8); }
+int smid(int a, int b) { return (int)((long)a * b >> 8); }
+unsigned hib(unsigned a, unsigned b) { return a * b >> 8; }
+int shib(int a, int b) { return a * b >> 8; }
+unsigned mdhb(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 24); }
+ul sq(unsigned a) { return (ul)a * a + 3; }
+unsigned midsq(unsigned a) { return (unsigned)(sq(a) >> 8); }
+unsigned sat(unsigned a, unsigned b)
+{ ul p = (ul)a * b; return p >> 24 ? 0xFFFF : (unsigned)(p >> 8); }
+int sgn(int a, unsigned b)
+{ if (a < 0) return (int)(0U - (unsigned)((ul)(0U - (unsigned)a) * b >> 8));
+  return (int)((ul)(unsigned)a * b >> 8); }
+"""
+
+    def test_values(self):
+        import random
+        rnd = random.Random(32)
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        vals = [0, 1, 0xFF, 0x100, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0x1234]
+        vals += [rnd.randrange(0x10000) for _ in range(12)]
+        for a in vals:
+            self.assertEqual(p.call("midsq", a)[0], ((a * a + 3) >> 8) & M)
+            for b in vals:
+                pr, sp = a * b, s16(a) * s16(b)
+                self.assertEqual(p.call("mid", a, b)[0], (pr >> 8) & M)
+                self.assertEqual(p.call("smid", a, b)[0], (sp >> 8) & M)
+                self.assertEqual(p.call("hib", a, b)[0], (pr & M) >> 8)
+                self.assertEqual(p.call("shib", a, b)[0], (s16(pr & M) >> 8) & M)
+                self.assertEqual(p.call("mdhb", a, b)[0], pr >> 24)
+                self.assertEqual(p.call("sat", a, b)[0], M if pr >> 24 else (pr >> 8) & M)
+                m = (abs(s16(a)) & M) * b >> 8
+                self.assertEqual(p.call("sgn", a, b)[0], (-m if s16(a) < 0 else m) & M, f"sgn({a:#x}, {b:#x})")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        for f in ("mid", "smid"):
+            self.assertRegex(body(f), r"MOVB\tRL4, 0FE0FH\n\tMOVB\tRH4, 0FE0CH")
+            self.assertNotIn("SHL", body(f))
+        self.assertIn("MOVBZ\tR4, 0FE0FH", body("hib"))
+        self.assertIn("MOVBS\tR4, 0FE0FH", body("shib"))
+        self.assertRegex(body("midsq"), r"MOVB\tRL4, RH4\n\tMOVB\tRH4, RL5")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class SearchExitTest(unittest.TestCase):
+    """After a search loop, a compare of the same operands reuses the
+    loop's flags: a select's constant goes onto the edge that needs it,
+    and selects on the same condition share one branch."""
+
+    SRC = r"""
+#include <c166.h>
+#define RD8(pag, o) (*(const unsigned char _far *)_mkfp((o), (pag)))
+unsigned eq8(unsigned pag, unsigned p, unsigned x)
+{
+    unsigned a;
+    x &= 0xFF;
+    do { p -= 1; a = RD8(pag, p); } while (x < a);
+    return x == a ? 0 : p;
+}
+int g;
+unsigned eqn(const unsigned char *p, unsigned char x)
+{
+    unsigned char a;
+    do { a = *--p; } while (x < a);
+    if (x == a) { g = 5; return 3; }
+    g = 1;
+    return 7;
+}
+unsigned char tab[8] = { 2, 5, 9, 9, 20, 40, 41, 200 };
+unsigned eqnt(unsigned char x) { unsigned r = eqn(tab + 8, x); return r * 16 + g; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        tab = [2, 5, 9, 9, 20, 40, 41, 200]
+        for x in range(0, 256, 3):
+            if x < 2:
+                continue    # the loop would run past the table
+            i = max(i for i in range(8) if tab[i] <= x)
+            eq = tab[i] == x
+            self.assertEqual(p.call("eqnt", x)[0], 3 * 16 + 5 if eq else 7 * 16 + 1, f"eqn({x})")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        # One compare: the loop's.
+        self.assertEqual(body("eq8").count("CMPB"), 1)
+        self.assertRegex(body("eq8"), r"JMP\tcc_ULT, [^\n]+\n(;[^\n]*\n)?\tJMP\tcc_NE")
+        self.assertEqual(body("eqn").count("CMP"), 1)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class VolatileBitsTest(unittest.TestCase):
+    """A bit of a flag word set or cleared by a condition, which the
+    optimiser merges into one read-modify-write, is one BSET/BCLR on each
+    path (an interrupt may change the other bits in between)."""
+
+    SRC = r"""
+#define flags (*(volatile unsigned int *)0xFD3AU)
+#define a (*(volatile unsigned int *)0xFD46U)
+#define b (*(volatile unsigned int *)0xFD48U)
+void setbit(unsigned char f) { if (f) flags |= 1U << 2; else flags &= ~(1U << 2); }
+void f(int x, int y) { if (x) { a |= 32; return; } if (y) b |= 32; }
+void g(int x) { if (x) a |= 32; else b |= 32; }
+void k(int x, int y) { if (x) flags |= 4; else if (y) flags &= ~4; else flags |= 8; }
+unsigned t_setbit(unsigned char c, unsigned v) { flags = v; setbit(c); return flags; }
+unsigned t_f(int x, int y, unsigned v) { a = v; b = ~v; f(x, y); return a ^ b; }
+unsigned t_g(int x, unsigned v) { a = v; b = ~v; g(x); return a ^ b; }
+unsigned t_k(int x, int y, unsigned v) { flags = v; k(x, y); return flags; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        for v in (0, 0xFFFF, 0x1234, 0x0004, 0xFFFB, 0x0028):
+            for c in (0, 1):
+                self.assertEqual(p.call("t_setbit", c, v)[0], v | 4 if c else v & ~4 & M)
+                for y in (0, 1):
+                    a, b = v, ~v & M
+                    if c:
+                        a |= 32
+                    elif y:
+                        b |= 32
+                    self.assertEqual(p.call("t_f", c, y, v)[0], a ^ b)
+                    w = v | 4 if c else (v & ~4 & M if y else v | 8)
+                    self.assertEqual(p.call("t_k", c, y, v)[0], w)
+                a, b = (v | 32, ~v & M) if c else (v, ~v & M | 32)
+                self.assertEqual(p.call("t_g", c, v)[0], a ^ b)
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        for name, ops in (("setbit", ["BSET\t0FD3AH.2", "BCLR\t0FD3AH.2"]),
+                          ("f", ["BSET\t0FD46H.5", "BSET\t0FD48H.5"]),
+                          ("g", ["BSET\t0FD46H.5", "BSET\t0FD48H.5"]),
+                          ("k", ["BSET\t0FD3AH.2", "BCLR\t0FD3AH.2", "BSET\t0FD3AH.3"])):
+            for op in ops:
+                self.assertIn(op, body(name))
+            # No read of a flag word into a register.
+            self.assertNotRegex(body(name), r"MOV\tR\d+, (0FD|\[)")
+            self.assertNotRegex(body(name), r"(OR|AND)\tR\d+, 0FD")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
