@@ -1837,6 +1837,7 @@ unsigned clzl(unsigned lo, unsigned hi)
                 self.assertEqual(p.call("clzl", x, h)[0], 32 - v.bit_length())
 
 
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class MidBytesTest(unittest.TestCase):
     """Bits 8-23 of a 32-bit value as byte moves: from MDL and MDH after a
     multiply (MOVB RL4, 0FE0FH / MOVB RH4, 0FE0CH), between byte registers
