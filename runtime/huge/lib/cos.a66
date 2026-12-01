@@ -126,10 +126,10 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 ; %bb.1:                                ; %if.then
 	MOV	[R0+#80], R1
 	CMP	R12, #1018
-	JMP	cc_UGT, ?LBB1_20
+	JMP	cc_UGT, ?LBB1_18
 ; %bb.2:                                ; %if.then5
 	CMP	R12, #995
-	JMP	cc_UGT, ?LBB1_36
+	JMP	cc_UGT, ?LBB1_34
 ; %bb.3:                                ; %if.then9
 	MOV	R6, R3
 	MOV	R9, #0
@@ -143,15 +143,15 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	[R0+#6], R4
 	CALLS	SEG ___eqdf2, SOF ___eqdf2
 	OR	R5, R4
-	JMP	cc_NE, ?LBB1_37
+	JMP	cc_NE, ?LBB1_35
 ; %bb.4:
 	MOV	R4, #16368
 	MOV	R5, R9
 	MOV	R10, R9
-	JMP	cc_UC, ?LBB1_34
+	JMP	cc_UC, ?LBB1_32
 ?LBB1_5:
 	CMP	R12, #2047
-	JMP	cc_NE, ?LBB1_21
+	JMP	cc_NE, ?LBB1_19
 ; %bb.6:                                ; %if.then29
 	MOV	R9, #0
 	MOV	R12, #1
@@ -168,45 +168,42 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 ; %bb.9:                                ; %if.then29
 	MOV	R13, R9
 ?LBB1_10:
-	MOV	R15, R12
-	CMP	R14, #32752
-	JMP	cc_ULT, ?LBB1_12
+	MOV	R15, R14
+	XOR	R15, #32752
+	OR	R15, R5
+	JMP	cc_EQ, ?LBB1_12
 ; %bb.11:                               ; %if.then29
-	MOV	R15, R9
+	MOV	R13, R9
+	CMP	R14, #32752
+	ADDC	R13, #0
 ?LBB1_12:
-	XOR	R14, #32752
-	OR	R14, R5
-	JMP	cc_EQ, ?LBB1_14
-; %bb.13:                               ; %if.then29
-	MOV	R13, R15
-?LBB1_14:
 	MOV	R14, R4
 	CPL	R14
 	AND	R14, #32760
-	JMP	cc_EQ, ?LBB1_16
-; %bb.15:                               ; %if.then29
+	JMP	cc_EQ, ?LBB1_14
+; %bb.13:                               ; %if.then29
 	MOV	R12, R9
-?LBB1_16:
+?LBB1_14:
 	AND	R4, #15
 	OR	R11, R5
 	OR	R10, R4
 	OR	R10, R11
 	MOV	R4, #32760
 	CMP	R10, #0
-	JMP	cc_NE, ?LBB1_19
-; %bb.17:                               ; %if.then29
+	JMP	cc_NE, ?LBB1_17
+; %bb.15:                               ; %if.then29
 	OR	R13, R12
-	JNB	R13.0, ?LBB1_19
-; %bb.18:                               ; %if.then37
+	JNB	R13.0, ?LBB1_17
+; %bb.16:                               ; %if.then37
 	MOV	R5, #33
 	EXTS	#SEG _errno, #1
 	MOV	SOF _errno, R5
 	MOV	R9, #0
-?LBB1_19:
+?LBB1_17:
 	MOV	R5, R9
 	MOV	R10, R9
-	JMP	cc_UC, ?LBB1_35
-?LBB1_20:
+	JMP	cc_UC, ?LBB1_33
+?LBB1_18:
 	MOV	[R0+#108], R3
 	MOV	R8, R2
 	MOV	[R0+#10], R6
@@ -216,8 +213,8 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	[R0+#4], R5
 	MOV	[R0+#6], R4
 	CALLS	SEG __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_smallEdRNS_10NumberPairIdEE, SOF __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_smallEdRNS_10NumberPairIdEE
-	JMP	cc_UC, ?LBB1_22
-?LBB1_21:
+	JMP	cc_UC, ?LBB1_20
+?LBB1_19:
 	MOV	[R0+#108], R3
 	MOV	R8, R2
 	MOV	[R0+#80], R1
@@ -233,7 +230,7 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	[R0+#4], R5
 	MOV	[R0+#6], R4
 	CALLS	SEG __ZN16__llvm_libc_c1664math31range_reduction_double_internal19LargeRangeReduction4fastEdRNS_10NumberPairIdEE, SOF __ZN16__llvm_libc_c1664math31range_reduction_double_internal19LargeRangeReduction4fastEdRNS_10NumberPairIdEE
-?LBB1_22:
+?LBB1_20:
 	MOV	[R0+#104], R4
 	MOV	R15, R8
 	MOV	R14, R15
@@ -283,10 +280,10 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	R4, #64
 	SUB	R4, R11
 	MOV	[R0+#102], R11
-	JNB	R12.6, ?LBB1_24
-; %bb.23:                               ; %if.end47
+	JNB	R12.6, ?LBB1_22
+; %bb.21:                               ; %if.end47
 	MOV	R11, R4
-?LBB1_24:
+?LBB1_22:
 	SHL	R11, #4
 	MOV	R5, #SEG __ZN16__llvm_libc_c1664math31range_reduction_double_internal17SIN_K_PI_OVER_128E
 	MOV	R10, #SOF __ZN16__llvm_libc_c1664math31range_reduction_double_internal17SIN_K_PI_OVER_128E
@@ -324,17 +321,17 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	EXTS	R1, #1
 	MOV	R15, [R15]
 	MOV	[R0+#106], R8
-	JNB	R12.7, ?LBB1_26
-; %bb.25:                               ; %if.end47
+	JNB	R12.7, ?LBB1_24
+; %bb.23:                               ; %if.end47
 	MOV	[R0+#54], R9
 	MOV	[R0+#110], R15
-	JMP	cc_UC, ?LBB1_27
-?LBB1_26:
+	JMP	cc_UC, ?LBB1_25
+?LBB1_24:
 	XOR	R15, #32768
 	MOV	[R0+#110], R15
 	XOR	R9, #32768
 	MOV	[R0+#54], R9
-?LBB1_27:
+?LBB1_25:
 	MOV	R1, R2
 	MOV	R15, R3
 	ADD	R1, #2
@@ -346,10 +343,10 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	R9, R12
 	ADD	R12, #64
 	MOV	[R0+#88], R12
-	JNB	R9.6, ?LBB1_29
-; %bb.28:                               ; %if.end47
+	JNB	R9.6, ?LBB1_27
+; %bb.26:                               ; %if.end47
 	MOV	R4, [R0+#102]
-?LBB1_29:
+?LBB1_27:
 	EXTS	R15, #1
 	MOV	R12, [R1]
 	MOV	[R0+#52], R12
@@ -424,15 +421,15 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	EXTS	R10, #1
 	MOV	R4, [R11]
 	MOV	R5, [R0+#88]
-	JNB	R5.7, ?LBB1_31
-; %bb.30:                               ; %if.end47
+	JNB	R5.7, ?LBB1_29
+; %bb.28:                               ; %if.end47
 	XOR	R4, #32768
 	MOV	[R0+#108], R4
 	XOR	R13, #32768
-	JMP	cc_UC, ?LBB1_32
-?LBB1_31:
+	JMP	cc_UC, ?LBB1_30
+?LBB1_29:
 	MOV	[R0+#108], R4
-?LBB1_32:
+?LBB1_30:
 	MOV	[R0+#32], R13
 	MOV	R6, [R0+#600]
 	MOV	R7, [R0+#602]
@@ -1330,15 +1327,15 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	[R0+#12], R10
 	MOV	[R0+#10], R5
 	MOV	[R0+#8], R4
-?LBB1_33:
+?LBB1_31:
 	CALLS	SEG ___adddf3, SOF ___adddf3
 	MOV	R4, [R0+#22]
 	MOV	R10, [R0+#20]
 	MOV	R5, [R0+#18]
 	MOV	R9, [R0+#16]
-?LBB1_34:
+?LBB1_32:
 	MOV	R1, [R0+#80]
-?LBB1_35:
+?LBB1_33:
 	MOV	[R1+#4], R10
 	MOV	[R1+#2], R5
 	MOV	[R1], R9
@@ -1351,7 +1348,7 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	R8, [R0+]
 	MOV	R9, [R0+]
 	RETS
-?LBB1_36:
+?LBB1_34:
 	MOV	[R0+#10], R10
 	MOV	[R0+#8], R11
 	MOV	[R0+#2], R10
@@ -1517,8 +1514,8 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	[R0+#4], R10
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
-	JMP	cc_UC, ?LBB1_33
-?LBB1_37:
+	JMP	cc_UC, ?LBB1_31
+?LBB1_35:
 	MOV	R8, [R8+#65024]
 	MOV	R9, R8
 	SHL	R9, #14
@@ -1593,7 +1590,7 @@ __ZN16__llvm_libc_c1664math3cosEd?F	PROC	FAR
 	MOV	R10, [R10]
 	EXTS	R5, #1
 	MOV	R5, [R11]
-	JMP	cc_UC, ?LBB1_34
+	JMP	cc_UC, ?LBB1_32
 __ZN16__llvm_libc_c1664math3cosEd?F	ENDP
 __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_smallEdRNS_10NumberPairIdEE:
 __ZN16__llvm_libc_c1664math31range_reduction_double_internal21range_reduction_smallEdRNS_10NumberPairIdEE?F	PROC	FAR

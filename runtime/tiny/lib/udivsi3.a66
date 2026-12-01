@@ -28,33 +28,28 @@ _divmod:
 ?LBB1_1:
 	SHL	R3, #1
 	BMOV	R3.0, R2.15
-	MOV	R10, #1
-	MOV	R11, R10
-	CMP	R3, R15
-	JMP	cc_UGE, ?LBB1_3
-; %bb.2:                                ; %for.body
-	MOV	R11, R7
-?LBB1_3:
 	SHL	R2, #1
 	BMOV	R2.0, R13.15
-	CMP	R2, R14
-	JMP	cc_UGE, ?LBB1_5
-; %bb.4:                                ; %for.body
-	MOV	R10, R7
-?LBB1_5:
 	CMP	R3, R15
-	JMP	cc_EQ, ?LBB1_7
-; %bb.6:                                ; %for.body
-	MOV	R10, R11
-?LBB1_7:
+	JMP	cc_EQ, ?LBB1_3
+; %bb.2:                                ; %for.body
+	MOV	R10, R7
+	CMP	R3, R15
+	SUBC	R10, #65535
+	JMP	cc_UC, ?LBB1_4
+?LBB1_3:
+	MOV	R10, R7
+	CMP	R2, R14
+	SUBC	R10, #65535
+?LBB1_4:
 	MOV	R11, R15
 	MOV	R8, R14
 	CMP	R10, #0
-	JMP	cc_NE, ?LBB1_9
-; %bb.8:                                ; %for.body
+	JMP	cc_NE, ?LBB1_6
+; %bb.5:                                ; %for.body
 	MOV	R11, R7
 	MOV	R8, R7
-?LBB1_9:
+?LBB1_6:
 	SHL	R13, #1
 	BMOV	R13.0, R12.15
 	SHL	R12, #1
@@ -66,7 +61,7 @@ _divmod:
 	SUBC	R3, R11
 	SUB	R1, #1
 	JMP	cc_NE, ?LBB1_1
-; %bb.10:                               ; %for.cond.cleanup
+; %bb.7:                                ; %for.cond.cleanup
 	MOV	[R6], R2
 	MOV	[R6+#2], R3
 	MOV	R6, [R0+]

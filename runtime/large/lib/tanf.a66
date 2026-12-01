@@ -2054,41 +2054,34 @@ __ZN16__llvm_libc_c1664math33trigonometric_func_utils_internal21large_range_redu
 	MOV	R4, [R0+#30]
 	MOV	[R0+#6], R4
 	CALLS	SEG ___fixdfdi, SOF ___fixdfdi
-	MOV	R11, [R0+#10]
-	MOV	R13, [R0+#8]
-	MOV	R4, R11
+	MOV	R4, [R0+#14]
+	MOV	R10, [R0+#12]
+	MOV	R13, [R0+#10]
+	MOV	R14, [R0+#8]
 	MOV	R5, R13
-	ADD	R5, R8
-	ADDC	R4, R9
-	MOV	R14, #0
-	MOV	R10, #1
-	MOV	R12, R10
-	CMP	R4, R11
-	JMP	cc_ULT, ?LBB3_42
-; %bb.41:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit51
-	MOV	R12, R14
-?LBB3_42:
+	MOV	R11, R14
+	ADD	R11, R8
+	ADDC	R5, R9
+	MOV	R12, #0
 	CMP	R5, R13
-	JMP	cc_ULT, ?LBB3_44
-; %bb.43:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit51
-	MOV	R10, R14
-?LBB3_44:
-	MOV	R13, [R0+#14]
-	MOV	R14, [R0+#12]
-	CMP	R4, R11
-	JMP	cc_EQ, ?LBB3_46
-; %bb.45:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit51
-	MOV	R10, R12
-?LBB3_46:
-	ADD	R14, R7
-	ADDC	R13, R6
-	ADD	R14, R10
-	ADDC	R13, #0
-	MOV	R10, [R0+#40]
-	MOV	[R10+#4], R14
-	MOV	[R10+#6], R13
-	MOV	[R10], R5
-	MOV	[R10+#2], R4
+	JMP	cc_EQ, ?LBB3_42
+; %bb.41:                               ; %_ZN16__llvm_libc_c1666fputilL15nearest_integerEd.exit51
+	CMP	R5, R13
+	ADDC	R12, #0
+	JMP	cc_UC, ?LBB3_43
+?LBB3_42:
+	CMP	R11, R14
+	ADDC	R12, #0
+?LBB3_43:
+	ADD	R10, R7
+	ADDC	R4, R6
+	ADD	R10, R12
+	ADDC	R4, #0
+	MOV	R12, [R0+#40]
+	MOV	[R12+#4], R10
+	MOV	[R12+#6], R4
+	MOV	[R12], R11
+	MOV	[R12+#2], R5
 	MOV	R4, R0
 	ADD	R4, #290
 	ADD	R0, #268

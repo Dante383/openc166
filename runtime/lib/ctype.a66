@@ -9,12 +9,9 @@ CTYPE_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _isascii:
 _isascii?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R4, #1
-	CMP	R12, #128
-	JMP	cc_ULT, ?LBB0_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB0_2:
+	CMP	R12, #128
+	ADDC	R4, #0
 	RETS
 _isascii?F	ENDP
 	PUBLIC	_isblank
@@ -41,20 +38,17 @@ _isblank?F	ENDP
 _iscntrl:
 _iscntrl?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R10, #0
-	MOV	R5, #1
+	MOV	R5, #0
 	MOV	R4, R5
 	CMP	R12, #32
-	JMP	cc_ULT, ?LBB2_2
-; %bb.1:                                ; %entry
-	MOV	R4, R10
-?LBB2_2:
+	ADDC	R4, #0
+	MOV	R10, #1
 	CMP	R12, #127
-	JMP	cc_EQ, ?LBB2_4
-; %bb.3:                                ; %entry
-	MOV	R5, R10
-?LBB2_4:
-	OR	R4, R5
+	JMP	cc_EQ, ?LBB2_2
+; %bb.1:                                ; %entry
+	MOV	R10, R5
+?LBB2_2:
+	OR	R4, R10
 	RETS
 _iscntrl?F	ENDP
 	PUBLIC	_isdigit
@@ -62,12 +56,9 @@ _isdigit:
 _isdigit?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	SUB	R12, #48
-	MOV	R4, #1
-	CMP	R12, #10
-	JMP	cc_ULT, ?LBB3_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB3_2:
+	CMP	R12, #10
+	ADDC	R4, #0
 	RETS
 _isdigit?F	ENDP
 	PUBLIC	_islower
@@ -75,12 +66,9 @@ _islower:
 _islower?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	SUB	R12, #97
-	MOV	R4, #1
-	CMP	R12, #26
-	JMP	cc_ULT, ?LBB4_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB4_2:
+	CMP	R12, #26
+	ADDC	R4, #0
 	RETS
 _islower?F	ENDP
 	PUBLIC	_isupper
@@ -88,12 +76,9 @@ _isupper:
 _isupper?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	SUB	R12, #65
-	MOV	R4, #1
-	CMP	R12, #26
-	JMP	cc_ULT, ?LBB5_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB5_2:
+	CMP	R12, #26
+	ADDC	R4, #0
 	RETS
 _isupper?F	ENDP
 	PUBLIC	_isalpha
@@ -102,36 +87,26 @@ _isalpha?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	AND	R12, #65503
 	SUB	R12, #65
-	MOV	R4, #1
-	CMP	R12, #26
-	JMP	cc_ULT, ?LBB6_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB6_2:
+	CMP	R12, #26
+	ADDC	R4, #0
 	RETS
 _isalpha?F	ENDP
 	PUBLIC	_isalnum
 _isalnum:
 _isalnum?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R11, R12
-	AND	R11, #65503
-	SUB	R11, #65
-	MOV	R10, #0
-	MOV	R5, #1
-	MOV	R4, R5
-	CMP	R11, #26
-	JMP	cc_ULT, ?LBB7_2
-; %bb.1:                                ; %entry
-	MOV	R4, R10
-?LBB7_2:
+	MOV	R5, R12
+	AND	R5, #65503
+	SUB	R5, #65
+	MOV	R4, #0
+	MOV	R10, R4
+	CMP	R5, #26
+	ADDC	R10, #0
 	SUB	R12, #48
 	CMP	R12, #10
-	JMP	cc_ULT, ?LBB7_4
-; %bb.3:                                ; %entry
-	MOV	R5, R10
-?LBB7_4:
-	OR	R4, R5
+	ADDC	R4, #0
+	OR	R4, R10
 	RETS
 _isalnum?F	ENDP
 	PUBLIC	_isgraph
@@ -139,12 +114,9 @@ _isgraph:
 _isgraph?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	SUB	R12, #33
-	MOV	R4, #1
-	CMP	R12, #94
-	JMP	cc_ULT, ?LBB8_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB8_2:
+	CMP	R12, #94
+	ADDC	R4, #0
 	RETS
 _isgraph?F	ENDP
 	PUBLIC	_isprint
@@ -152,12 +124,9 @@ _isprint:
 _isprint?F	PROC	FAR
 ; %bb.0:                                ; %entry
 	SUB	R12, #32
-	MOV	R4, #1
-	CMP	R12, #95
-	JMP	cc_ULT, ?LBB9_2
-; %bb.1:                                ; %entry
 	MOV	R4, #0
-?LBB9_2:
+	CMP	R12, #95
+	ADDC	R4, #0
 	RETS
 _isprint?F	ENDP
 	PUBLIC	_ispunct
@@ -168,47 +137,36 @@ _ispunct?F	PROC	FAR
 	SUB	R5, #127
 	MOV	R4, #0
 	CMP	R5, #65442
-	JMP	cc_ULT, ?LBB10_6
+	JMP	cc_ULT, ?LBB10_2
 ; %bb.1:                                ; %land.rhs
-	MOV	R11, R12
-	AND	R11, #95
-	SUB	R11, #91
-	MOV	R10, #0
-	MOV	R5, #1
-	MOV	R4, R5
-	CMP	R11, #65510
-	JMP	cc_ULT, ?LBB10_3
-; %bb.2:                                ; %land.rhs
-	MOV	R4, R10
-?LBB10_3:
+	MOV	R5, R12
+	AND	R5, #95
+	SUB	R5, #91
+	MOV	R4, #0
+	MOV	R10, R4
+	CMP	R5, #65510
+	ADDC	R10, #0
 	SUB	R12, #58
 	CMP	R12, #65526
-	JMP	cc_ULT, ?LBB10_5
-; %bb.4:                                ; %land.rhs
-	MOV	R5, R10
-?LBB10_5:
-	AND	R4, R5
-?LBB10_6:
+	ADDC	R4, #0
+	AND	R4, R10
+?LBB10_2:
 	RETS
 _ispunct?F	ENDP
 	PUBLIC	_isspace
 _isspace:
 _isspace?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R10, #0
+	MOV	R4, #0
 	MOV	R5, #1
-	MOV	R4, R5
 	CMP	R12, #32
 	JMP	cc_EQ, ?LBB11_2
 ; %bb.1:                                ; %entry
-	MOV	R4, R10
+	MOV	R5, R4
 ?LBB11_2:
 	SUB	R12, #9
 	CMP	R12, #5
-	JMP	cc_ULT, ?LBB11_4
-; %bb.3:                                ; %entry
-	MOV	R5, R10
-?LBB11_4:
+	ADDC	R4, #0
 	OR	R4, R5
 	RETS
 _isspace?F	ENDP
@@ -216,24 +174,17 @@ _isspace?F	ENDP
 _isxdigit:
 _isxdigit?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	R11, R12
-	SUB	R11, #48
-	MOV	R10, #0
-	MOV	R5, #1
-	MOV	R4, R5
-	CMP	R11, #10
-	JMP	cc_ULT, ?LBB12_2
-; %bb.1:                                ; %entry
-	MOV	R4, R10
-?LBB12_2:
+	MOV	R5, R12
+	SUB	R5, #48
+	MOV	R4, #0
+	MOV	R10, R4
+	CMP	R5, #10
+	ADDC	R10, #0
 	OR	R12, #32
 	SUB	R12, #97
 	CMP	R12, #6
-	JMP	cc_ULT, ?LBB12_4
-; %bb.3:                                ; %entry
-	MOV	R5, R10
-?LBB12_4:
-	OR	R4, R5
+	ADDC	R4, #0
+	OR	R4, R10
 	RETS
 _isxdigit?F	ENDP
 	PUBLIC	_toascii

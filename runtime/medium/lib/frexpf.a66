@@ -22,7 +22,7 @@ _frexpf:
 	MOV	R6, R8
 	AND	R6, #32640
 	CMP	R6, #32639
-	JMP	cc_UGT, ?LBB0_16
+	JMP	cc_UGT, ?LBB0_15
 ; %bb.1:                                ; %if.end.i.i
 	MOV	R9, [R0+#24]
 	MOV	R7, [R0+#22]
@@ -40,7 +40,7 @@ _frexpf:
 	EXTS	R9, #1
 	MOV	[R7], R4
 	MOV	R4, [R0+#8]
-	JMP	cc_UC, ?LBB0_16
+	JMP	cc_UC, ?LBB0_15
 ?LBB0_3:
 	CMP	R6, #0
 	JMP	cc_EQ, ?LBB0_5
@@ -51,7 +51,7 @@ _frexpf:
 	SUB	R10, #127
 	MOV	R5, R8
 	MOV	R4, [R0+#8]
-	JMP	cc_UC, ?LBB0_15
+	JMP	cc_UC, ?LBB0_14
 ?LBB0_5:
 	MOV	R5, #0
 	MOV	R15, R5
@@ -59,29 +59,28 @@ _frexpf:
 	MOV	R10, R4
 	MOV	R11, R8
 ?LBB0_6:
-	MOV	R12, #1
-	CMP	R15, #22
-	JMP	cc_ULT, ?LBB0_8
-; %bb.7:                                ; %for.inc.i.i.i.i.i
+	JB	R11.6, ?LBB0_8
+; %bb.7:                                ;   in Loop: Header=BB0_6 Depth=1
 	MOV	R12, R5
+	CMP	R15, #22
+	ADDC	R12, #0
+	JMP	cc_UC, ?LBB0_9
 ?LBB0_8:
-	JNB	R11.6, ?LBB0_10
-; %bb.9:                                ;   in Loop: Header=BB0_6 Depth=1
 	MOV	R12, #0
-?LBB0_10:
+?LBB0_9:
 	SHL	R11, #1
 	BMOV	R11.0, R10.15
 	SHL	R10, #1
 	ADD	R15, #1
 	JB	R12.0, ?LBB0_6
-; %bb.11:                               ; %_ZN16__llvm_libc_c1666fputil11NormalFloatIfE28evaluate_normalization_shiftEm.exit.i.i.i.i
-	JNB	R15.4, ?LBB0_13
-; %bb.12:
+; %bb.10:                               ; %_ZN16__llvm_libc_c1666fputil11NormalFloatIfE28evaluate_normalization_shiftEm.exit.i.i.i.i
+	JNB	R15.4, ?LBB0_12
+; %bb.11:
 	MOV	R5, R4
 	SHL	R5, R15
 	MOV	R4, #0
-	JMP	cc_UC, ?LBB0_14
-?LBB0_13:
+	JMP	cc_UC, ?LBB0_13
+?LBB0_12:
 	MOV	R10, R8
 	SHL	R10, R15
 	MOV	R11, R15
@@ -90,10 +89,10 @@ _frexpf:
 	SHR	R5, R11
 	OR	R5, R10
 	SHL	R4, R15
-?LBB0_14:
+?LBB0_13:
 	MOV	R10, #65410
 	SUB	R10, R15
-?LBB0_15:
+?LBB0_14:
 	AND	R5, #127
 	ADD	R10, #1
 	EXTS	R9, #1
@@ -101,7 +100,7 @@ _frexpf:
 	AND	R8, #32768
 	OR	R8, R5
 	OR	R8, #16128
-?LBB0_16:
+?LBB0_15:
 	MOV	R5, R8
 	ADD	R0, #10
 	MOV	R6, [R0+]

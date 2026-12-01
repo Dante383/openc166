@@ -12,33 +12,30 @@ _memmove?F	PROC	FAR
 	MOV	[-R0], R6
 	MOV	R5, R13
 	MOV	R4, R12
-	MOV	R12, #0
-	MOV	R11, #1
-	MOV	R10, R11
+	MOV	R11, #0
 	CMP	R5, R15
-	JMP	cc_ULT, ?LBB0_8
+	JMP	cc_EQ, ?LBB0_2
 ; %bb.1:                                ; %entry
-	CMP	R4, R14
-	JMP	cc_ULT, ?LBB0_9
-?LBB0_2:
 	CMP	R5, R15
-	JMP	cc_EQ, ?LBB0_4
+	SUBC	R11, #65535
+	JMP	cc_UC, ?LBB0_3
+?LBB0_2:
+	CMP	R4, R14
+	SUBC	R11, #65535
 ?LBB0_3:
-	MOV	R11, R10
-?LBB0_4:
 	MOV	R10, [R0+#2]
-	JB	R11.0, ?LBB0_10
-; %bb.5:                                ; %while.cond.preheader
+	JB	R11.0, ?LBB0_7
+; %bb.4:                                ; %while.cond.preheader
 	CMP	R10, #0
-	JMP	cc_EQ, ?LBB0_13
-; %bb.6:                                ; %while.body.preheader
+	JMP	cc_EQ, ?LBB0_10
+; %bb.5:                                ; %while.body.preheader
 	MOV	R12, R4
 	MOV	R2, R5
 	MOV	R11, R14
 	MOV	R13, R15
 	MOV	R1, R12
 	MOV	R3, R2
-?LBB0_7:
+?LBB0_6:
 	ADD	R11, #1
 	ADDC	R13, #0
 	EXTS	R15, #1
@@ -53,28 +50,19 @@ _memmove?F	PROC	FAR
 	MOV	R12, R1
 	MOV	R2, R3
 	CMPD1	R10, #1
-	JMP	cc_NE, ?LBB0_7
-	JMP	cc_UC, ?LBB0_13
-?LBB0_8:
-	MOV	R10, R12
-	CMP	R4, R14
-	JMP	cc_UGE, ?LBB0_2
-?LBB0_9:
-	MOV	R11, R12
-	CMP	R5, R15
-	JMP	cc_NE, ?LBB0_3
-	JMP	cc_UC, ?LBB0_4
-?LBB0_10:
+	JMP	cc_NE, ?LBB0_6
+	JMP	cc_UC, ?LBB0_10
+?LBB0_7:
 	CMP	R10, #0
-	JMP	cc_EQ, ?LBB0_13
-; %bb.11:                               ; %while.body7.preheader
+	JMP	cc_EQ, ?LBB0_10
+; %bb.8:                                ; %while.body7.preheader
 	ADD	R14, R10
 	ADDC	R15, #0
 	MOV	R11, R4
 	MOV	R12, R5
 	ADD	R11, R10
 	ADDC	R12, #0
-?LBB0_12:
+?LBB0_9:
 	ADD	R14, #65535
 	ADDC	R15, #65535
 	EXTS	R15, #1
@@ -85,8 +73,8 @@ _memmove?F	PROC	FAR
 	EXTS	R12, #1
 	MOVB	[R11], RL1
 	CMPD1	R10, #1
-	JMP	cc_NE, ?LBB0_12
-?LBB0_13:
+	JMP	cc_NE, ?LBB0_9
+?LBB0_10:
 	MOV	R6, [R0+]
 	RETS
 _memmove?F	ENDP
