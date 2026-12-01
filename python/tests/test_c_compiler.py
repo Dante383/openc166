@@ -1982,6 +1982,89 @@ unsigned t_fbyte(unsigned v) { fw = v; return fbyte() ? 1 : 2; }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class CheckedDivisionTest(unittest.TestCase):
+    """A 32 / 16-bit division used only where its quotient fits 16 bits:
+    DIVL/DIVLU and a jump on V, no runtime call. The quotients at the
+    edges of 16 bits on both sides."""
+
+    SRC = r"""
+int q14(int a, int b)
+{
+    long q = (long)a * b / 0x4000L;
+    if ((long)(int)q != q)
+        return (a < 0) != (b < 0) ? (int)0x8000 : 0x7FFF;
+    return (int)q;
+}
+int muldiv(int a, int b, int c)
+{
+    long q = (long)a * b / c;
+    if (q > 32767 || q < -32768)
+        return 12345;
+    return (int)q;
+}
+unsigned muldivu(unsigned a, unsigned b, unsigned c)
+{
+    unsigned long q = (unsigned long)a * b / c;
+    if (q > 0xFFFF) return 0xFFFF;
+    return (unsigned)q;
+}
+int divl(long x, int c)
+{
+    long q = x / c;
+    if (q != (int)q) return -7;
+    return (int)q;
+}
+"""
+
+    def test_values(self):
+        import random
+        rnd = random.Random(35)
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        def tdiv(x, y):
+            q = abs(x) // abs(y)
+            return q if (x < 0) == (y < 0) else -q
+        vals = [1, 2, 3, 0x7FFF, 0x8000, 0x8001, 0xFFFF, 0x4000, 0xC000, 0x100, 0xFF00]
+        vals += [rnd.randrange(0x10000) for _ in range(8)]
+        for a in vals:
+            for b in vals:
+                sa, sb = s16(a), s16(b)
+                q = tdiv(sa * sb, 0x4000)
+                want = q & M if -32768 <= q <= 32767 else (0x8000 if (sa < 0) != (sb < 0) else 0x7FFF)
+                self.assertEqual(p.call("q14", a, b)[0], want, f"q14({sa}, {sb})")
+                for c in (b, 0x4000, 0xFFFF, 1, 3):
+                    if c == 0:
+                        continue
+                    q = tdiv(sa * sb, s16(c))
+                    want = q & M if -32768 <= q <= 32767 else 12345
+                    self.assertEqual(p.call("muldiv", a, b, c)[0], want, f"muldiv({sa}, {sb}, {s16(c)})")
+                    q = a * b // c
+                    self.assertEqual(p.call("muldivu", a, b, c)[0], min(q, M))
+        # Quotients exactly at the edges.
+        for c in (1, 2, 3, 7, 0x7FFF, 0xFFFF, 0xFFFE, 0x8000):
+            sc = s16(c)
+            for q in (32767, 32768, -32768, -32769, 0, -1, 65535, 65536):
+                for r in (0, 1, -1):
+                    x = q * sc + (r if abs(r) < abs(sc) else 0)
+                    if not -2**31 <= x < 2**31:
+                        continue
+                    qq = tdiv(x, sc)
+                    want = qq & M if -32768 <= qq <= 32767 else (-7 & M)
+                    regs, stack = place([[x & M, (x >> 16) & M], [c]])
+                    self.assertEqual(p.call_placed("divl", regs, stack)[0], want, f"divl({x}, {sc})")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        for f in ("q14", "muldiv", "divl"):
+            self.assertIn("DIVL\t", body(f))
+            self.assertRegex(body(f), r"JMP\tcc_N?V")
+            self.assertNotIn("CALL", body(f))
+        self.assertIn("DIVLU\t", body("muldivu"))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
