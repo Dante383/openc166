@@ -758,7 +758,7 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIfEcvfEv?F	PROC	FAR
 ?LBB3_21:
 	AND	R12, #127
 	CMP	R5, R1
-	JMP	cc_UGT, ?LBB3_31
+	JMP	cc_UGT, ?LBB3_29
 ; %bb.22:
 	CPL	R14
 	AND	R13, R14
@@ -766,41 +766,37 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIfEcvfEv?F	PROC	FAR
 	JMP	cc_NE, ?LBB3_24
 ; %bb.23:
 	CMP	R13, R11
-	JMP	cc_UGT, ?LBB3_31
+	JMP	cc_UGT, ?LBB3_29
 ?LBB3_24:
 	MOV	R14, #1
-	MOV	R15, R14
-	JNB	R4.0, ?LBB3_26
-; %bb.25:                               ; %if.else
-	MOV	R15, #0
-?LBB3_26:
 	CMP	R5, R1
-	JMP	cc_NE, ?LBB3_29
-; %bb.27:
+	JMP	cc_NE, ?LBB3_27
+; %bb.25:
 	CMP	R13, R11
-	JMP	cc_NE, ?LBB3_29
-; %bb.28:
-	MOV	R14, R15
-?LBB3_29:
-	JNB	R14.0, ?LBB3_31
-; %bb.30:                               ; %if.end29.thread
+	JMP	cc_NE, ?LBB3_27
+; %bb.26:
+	MOV	R14, #0
+	BMOVN	R14.0, R4.0
+?LBB3_27:
+	JNB	R14.0, ?LBB3_29
+; %bb.28:                               ; %if.end29.thread
 	OR	R12, R10
 	MOV	R5, R12
 	RETS
-?LBB3_31:
+?LBB3_29:
 	ADD	R4, #1
 	ADDC	R12, #0
 	MOV	R5, R12
 	AND	R5, #127
 	OR	R5, R10
 	CMP	R12, #128
-	JMP	cc_NE, ?LBB3_33
-; %bb.32:
+	JMP	cc_NE, ?LBB3_31
+; %bb.30:
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB3_34
-?LBB3_33:
+	JMP	cc_EQ, ?LBB3_32
+?LBB3_31:
 	RETS
-?LBB3_34:
+?LBB3_32:
 	OR	R5, #128
 	RETS
 __ZNK16__llvm_libc_c1666fputil11NormalFloatIfEcvfEv?F	ENDP

@@ -1807,6 +1807,9 @@ unsigned hib(unsigned a, unsigned b) { return a * b >> 8; }
 int shib(int a, int b) { return a * b >> 8; }
 unsigned mdhb(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 24); }
 unsigned q15(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 15); }
+unsigned b3(unsigned x, unsigned y) { return y + ((x >> 3) & 1); }
+unsigned sel6(unsigned x, unsigned y) { return ((x & 0x40) ? 1 : 0) - y; }
+unsigned nsel6(unsigned x, unsigned y) { return ((x & 0x40) ? 0 : 1) + y; }
 int s15(int a, int b) { return (int)((long)a * b >> 15); }
 unsigned h1(unsigned a, unsigned b) { return (unsigned)(((ul)b << 16 | a) >> 1); }
 ul sq(unsigned a) { return (ul)a * a + 3; }
@@ -1838,6 +1841,9 @@ int sgn(int a, unsigned b)
                 self.assertEqual(p.call("shib", a, b)[0], (s16(pr & M) >> 8) & M)
                 self.assertEqual(p.call("mdhb", a, b)[0], pr >> 24)
                 self.assertEqual(p.call("q15", a, b)[0], (pr >> 15) & M)
+                self.assertEqual(p.call("b3", a, b)[0], (b + ((a >> 3) & 1)) & M)
+                self.assertEqual(p.call("sel6", a, b)[0], ((1 if a & 0x40 else 0) - b) & M)
+                self.assertEqual(p.call("nsel6", a, b)[0], ((0 if a & 0x40 else 1) + b) & M)
                 self.assertEqual(p.call("s15", a, b)[0], (sp >> 15) & M)
                 self.assertEqual(p.call("h1", a, b)[0], ((b << 16 | a) >> 1) & M)
                 self.assertEqual(p.call("sat", a, b)[0], M if pr >> 24 else (pr >> 8) & M)
