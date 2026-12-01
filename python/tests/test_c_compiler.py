@@ -1290,6 +1290,13 @@ unsigned far_rd(unsigned off, unsigned pag) { return *(const unsigned _far *)_mk
 unsigned far_rd2(unsigned off, unsigned pag) {
   return *(const unsigned char _far *)_mkfp(off + 1, pag) + *(const unsigned _far *)_mkfp(off + 4, pag);
 }
+/* Two reads with register-only instructions between: one EXTP. */
+unsigned far_d8(unsigned off, unsigned pag, unsigned x)
+{ unsigned a = *(const unsigned char _far *)_mkfp(off, pag); x -= a;
+  return x * (*(const unsigned char _far *)_mkfp(off + 1, pag) - a); }
+unsigned far_d16(unsigned off, unsigned pag, unsigned x)
+{ unsigned a = *(const unsigned _far *)_mkfp(off, pag); x -= a;
+  return x * (*(const unsigned _far *)_mkfp(off + 2, pag) - a); }
 unsigned bytes(const unsigned char _huge *p, unsigned x)
 { unsigned char a = p[0], b = p[1]; x &= 0xFF; return x < a ? a : b - a; }
 unsigned bytes_at(unsigned seg, unsigned sof, unsigned x) { return bytes(_mkhp(sof, seg), x); }
@@ -1353,6 +1360,14 @@ int stores(int v) {
                 lo, _, _ = p.call("far_rd2", off, pag)
                 want = b(base + ((off + 1) & 0x3FFF)) + w(base + ((off + 4) & 0x3FFF))
                 self.assertEqual(lo, want & 0xFFFF, f"{opt} far_rd2({off:#x}, {pag:#x})")
+                for x in (0, 0x1234, 0xFFFF):
+                    a0, a1 = b(base + (off & 0x3FFF)), b(base + ((off + 1) & 0x3FFF))
+                    lo, _, _ = p.call("far_d8", off, pag, x)
+                    self.assertEqual(lo, ((x - a0) * (a1 - a0)) & 0xFFFF, f"{opt} far_d8")
+                    if off & 1 == 0:
+                        w0, w1 = w(base + (off & 0x3FFF)), w(base + ((off + 2) & 0x3FFF))
+                        lo, _, _ = p.call("far_d16", off, pag, x)
+                        self.assertEqual(lo, ((x - w0) * (w1 - w0)) & 0xFFFF, f"{opt} far_d16")
             for sof in range(0x2000, 0x2040, 3):
                 for x in (0, 0x40, 0x80, 0xFF, 0x1C0):
                     lo, _, _ = p.call("bytes_at", 7, sof, x)

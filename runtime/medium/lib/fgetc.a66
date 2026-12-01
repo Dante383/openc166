@@ -51,11 +51,10 @@ _fgetc:
 ?LBB0_4:
 	ADD	R7, #4
 	ADDC	R6, #0
-	EXTS	R6, #1
+	EXTS	R6, #4
 	MOVB	RL4, [R7]
 	MOVBZ	R4, RL4
 	OR	R4, #1
-	EXTS	R6, #1
 	MOVB	[R7], RL4
 	MOV	R4, #65535
 ?LBB0_5:
@@ -99,11 +98,10 @@ _ungetc:
 	MOV	[R11], R4
 	ADD	R13, #4
 	ADDC	R14, #0
-	EXTS	R14, #1
+	EXTS	R14, #4
 	MOVB	RL5, [R13]
 	MOVBZ	R5, RL5
 	AND	R5, #254
-	EXTS	R14, #1
 	MOVB	[R13], RL5
 	RET
 	EXTRN	__read : NEAR
