@@ -284,7 +284,7 @@ __ZN16__llvm_libc_c1666fputil6remquoIfTnNS_3cpp9enable_ifIXsr3cppE19is_floating_
 	JMP	cc_NE, ?LBB1_20
 ; %bb.33:                               ; %if.then39
 	MOV	R4, [R0+#8]
-	JMP	cc_NN, ?LBB1_35
+	JNB	R4.15, ?LBB1_35
 ; %bb.34:                               ; %if.then39
 	NEG	R13
 ?LBB1_35:
@@ -431,8 +431,7 @@ __ZN16__llvm_libc_c1666fputil6remquoIfTnNS_3cpp9enable_ifIXsr3cppE19is_floating_
 	CALLS	SEG ___ltsf2, SOF ___ltsf2
 	MOV	R4, #1
 	MOV	R10, R4
-	CMP	R5, #0
-	JMP	cc_SGE, ?LBB1_56
+	JNB	R5.15, ?LBB1_56
 ; %bb.55:                               ; %if.else80
 	MOV	R10, R8
 ?LBB1_56:
@@ -466,8 +465,7 @@ __ZN16__llvm_libc_c1666fputil6remquoIfTnNS_3cpp9enable_ifIXsr3cppE19is_floating_
 ?LBB1_62:
 	EXTS	R8, #1
 	MOV	R4, [R10]
-	CMP	R11, #0
-	JMP	cc_SGE, ?LBB1_64
+	JNB	R11.15, ?LBB1_64
 ; %bb.63:                               ; %if.end86
 	NEG	R4
 ?LBB1_64:

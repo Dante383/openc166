@@ -2119,6 +2119,44 @@ unsigned t_argmax(unsigned a, unsigned b, unsigned c, unsigned d)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class LogicBranchTest(unittest.TestCase):
+    """Selects and branches on a && b / a || b as a jump per condition."""
+
+    SRC = r"""
+#define flags (*(volatile unsigned *)0xFD2CU)
+#define out (*(volatile unsigned *)0xFD10U)
+unsigned req, sub;
+void lim(unsigned t)
+{
+    int l = (flags & (1U << 12)) && t < sub;
+    req = l ? t : sub;
+    if (l) out |= 8; else out &= ~8;
+}
+unsigned t_lim(unsigned f, unsigned t, unsigned s)
+{ flags = f; sub = s; out = 0x5555; lim(t); return req ^ (out << 1); }
+unsigned orsel(unsigned a, unsigned b, unsigned x, unsigned y)
+{ return (a > 10 || b == 3) ? x : y; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        M = 0xFFFF
+        for f in (0, 0x1000, 0xFFFF, 0xEFFF):
+            for t in (0, 5, 9, 0xFFFF):
+                for s_ in (0, 5, 9, 0x8000):
+                    l = bool(f & 0x1000) and t < s_
+                    req = t if l else s_
+                    out = (0x5555 | 8) if l else (0x5555 & ~8)
+                    self.assertEqual(p.call("t_lim", f, t, s_)[0], (req ^ (out << 1)) & M)
+        for a in (0, 10, 11, 0xFFFF):
+            for b in (0, 3, 4):
+                self.assertEqual(p.call("orsel", a, b, 111, 222)[0], 111 if (a > 10 or b == 3) else 222)
+        body = asm.split("_lim?F")[1].split("ENDP")[0]
+        self.assertNotIn("AND", body)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeVariablesTest(unittest.TestCase):
     """_huge and _far variables in the 5WY19's external RAM (chip select 2
     mapped at 90000H), their initial values and constants in flash, set up
