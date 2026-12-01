@@ -69,22 +69,22 @@ _convert:
 	MOV	[-R0], R7
 	MOV	[-R0], R6
 	SUB	R0, #28
-	MOV	[R0+#4], R15
-	MOV	[R0+#6], R14
+	MOV	[R0+#6], R15
+	MOV	[R0+#8], R14
 	MOV	R9, R13
 	MOV	R8, R12
 	MOV	R4, [R0+#44]
-	MOV	[R0+#16], R4
+	MOV	[R0+#18], R4
 	MOV	R4, [R0+#42]
-	MOV	[R0+#14], R4
+	MOV	[R0+#16], R4
 	MOV	R4, [R0+#40]
 	MOV	[R0+#24], R4
 	MOV	R4, [R0+#38]
 	MOV	[R0+#22], R4
 	MOV	R4, [R0+#36]
 	MOV	[R0+#26], R4
-	MOV	[R0], R8
-	MOV	[R0+#2], R9
+	MOV	[R0+#2], R8
+	MOV	[R0+#4], R9
 ?LBB1_1:
 	MOV	R7, R9
 	MOV	R6, R8
@@ -166,6 +166,7 @@ _convert:
 	MOV	R10, R9
 	MOV	R11, R8
 ?LBB1_12:
+	MOV	R8, R11
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB1_19
 ; %bb.13:                               ; %land.lhs.true23.if.then31_crit_edge
@@ -187,46 +188,43 @@ _convert:
 	MOV	R4, #10
 	MOV	[R0+#26], R4
 ?LBB1_18:
-	MOV	R11, R6
+	MOV	R8, R6
 	MOV	R10, R7
 ?LBB1_19:
 	MOV	[R0+#22], R10
-	MOV	R7, [R0+#26]
-	MOV	R8, R7
-	ASHR	R8, #15
-	MOV	R9, #65535
-	MOV	R12, R9
-	MOV	R13, R9
-	MOV	R14, R7
-	MOV	R15, R8
-	MOV	R6, R11
+	MOV	R6, [R0+#26]
+	MOV	R9, R6
+	ASHR	R9, #15
+	MOV	R12, #65535
+	MOV	R13, R12
+	MOV	R14, R6
+	MOV	R15, R9
 	CALLS	SEG ___udivsi3, SOF ___udivsi3
-	MOV	[R0+#12], R4
+	MOV	R13, #65535
+	MOV	R12, #65535
+	MOV	[R0+#14], R4
 	MOV	[R0+#24], R5
-	MOV	R12, R9
-	MOV	R13, R9
-	MOV	R14, R7
-	MOV	[R0+#18], R8
-	MOV	R15, R8
+	MOV	R14, R6
+	MOV	[R0+#20], R9
+	MOV	R15, R9
 	CALLS	SEG ___umodsi3, SOF ___umodsi3
-	MOV	[R0+#8], R4
-	MOV	[R0+#10], R5
+	MOV	[R0+#10], R4
+	MOV	[R0+#12], R5
 	MOV	R7, #0
-	MOV	R4, [R0+#16]
-	MOV	R5, [R0+#14]
+	MOV	R4, [R0+#18]
+	MOV	R5, [R0+#16]
 	EXTS	R4, #1
 	MOV	[R5], R7
-	MOV	R9, R7
-	MOV	[R0+#20], R6
-	MOV	R8, R6
-	MOV	R6, [R0+#22]
+	MOV	R6, R7
+	MOV	[R0], R8
+	MOV	R9, [R0+#22]
 ?LBB1_20:
-	EXTS	R6, #1
+	EXTS	R9, #1
 	MOVB	RL4, [R8]
 	MOVBZ	R4, RL4
 	MOV	R12, R4
 	CALLS	SEG _isdigit, SOF _isdigit
-	EXTS	R6, #1
+	EXTS	R9, #1
 	MOVB	RL5, [R8]
 	MOVBZ	R5, RL5
 	CMP	R4, #0
@@ -234,17 +232,15 @@ _convert:
 ; %bb.21:                               ; %if.then41
 	SUB	R5, #48
 	MOV	R10, [R0+#22]
-	MOV	R11, [R0+#20]
 	JMP	cc_UC, ?LBB1_24
 ?LBB1_22:
 	MOV	R12, R5
 	CALLS	SEG _isalpha, SOF _isalpha
 	MOV	R10, [R0+#22]
-	MOV	R11, [R0+#20]
 	CMP	R4, #0
 	JMP	cc_EQ, ?LBB1_34
 ; %bb.23:                               ; %if.then47
-	EXTS	R6, #1
+	EXTS	R9, #1
 	MOVB	RL5, [R8]
 	MOVBZ	R5, RL5
 	OR	R5, #32
@@ -255,39 +251,39 @@ _convert:
 	JMP	cc_SGE, ?LBB1_34
 ; %bb.25:                               ; %if.end57
 	MOV	R4, [R0+#24]
-	CMP	R9, R4
+	CMP	R6, R4
 	JMP	cc_UGT, ?LBB1_32
 ; %bb.26:                               ;   in Loop: Header=BB1_20 Depth=1
 	MOV	R4, [R0+#24]
-	CMP	R9, R4
+	CMP	R6, R4
 	JMP	cc_NE, ?LBB1_28
 ; %bb.27:                               ;   in Loop: Header=BB1_20 Depth=1
-	MOV	R4, [R0+#12]
+	MOV	R4, [R0+#14]
 	CMP	R7, R4
 	JMP	cc_UGT, ?LBB1_32
 ?LBB1_28:
 	MOV	R4, R7
-	MOV	R10, [R0+#12]
+	MOV	R10, [R0+#14]
 	XOR	R4, R10
-	MOV	R10, R9
+	MOV	R10, R6
 	MOV	R11, [R0+#24]
 	XOR	R10, R11
 	OR	R10, R4
 	JMP	cc_NE, ?LBB1_33
 ; %bb.29:                               ; %lor.lhs.false60
 	MOV	R4, #0
-	MOV	R10, [R0+#10]
+	MOV	R10, [R0+#12]
 	JMP	cc_NE, ?LBB1_31
 ; %bb.30:                               ;   in Loop: Header=BB1_20 Depth=1
-	MOV	R10, [R0+#8]
+	MOV	R10, [R0+#10]
 	CMP	R10, R5
 	ADDC	R4, #0
 ?LBB1_31:
 	JNB	R4.0, ?LBB1_33
 ?LBB1_32:
 	MOV	R4, #1
-	MOV	R10, [R0+#16]
-	MOV	R11, [R0+#14]
+	MOV	R10, [R0+#18]
+	MOV	R11, [R0+#16]
 	EXTS	R10, #1
 	MOV	[R11], R4
 ?LBB1_33:
@@ -295,47 +291,48 @@ _convert:
 	MULU	R7, R12
 	MOV	R4, MDL
 	MOV	R10, MDH
-	MOV	R11, [R0+#18]
+	MOV	R11, [R0+#20]
 	MUL	R7, R11
 	MOV	R11, MDL
 	ADD	R11, R10
-	MUL	R9, R12
-	MOV	R9, MDL
-	ADD	R9, R11
+	MUL	R6, R12
+	MOV	R6, MDL
+	ADD	R6, R11
 	MOV	R10, R5
 	ASHR	R10, #15
 	ADD	R4, R5
-	ADDC	R9, R10
+	ADDC	R6, R10
 	ADD	R8, #1
-	ADDC	R6, #0
+	ADDC	R9, #0
 	MOV	R7, R4
 	JMP	cc_UC, ?LBB1_20
 ?LBB1_34:
-	MOV	R4, [R0+#6]
-	MOV	R5, [R0+#4]
+	MOV	R4, [R0+#8]
+	MOV	R5, [R0+#6]
 	OR	R4, R5
 	JMP	cc_EQ, ?LBB1_38
 ; %bb.35:                               ; %if.then75
-	XOR	R11, R8
-	XOR	R10, R6
-	OR	R10, R11
+	MOV	R4, [R0]
+	XOR	R4, R8
+	XOR	R10, R9
+	OR	R10, R4
 	JMP	cc_EQ, ?LBB1_37
 ; %bb.36:                               ; %if.then75
-	MOV	[R0+#2], R6
-	MOV	[R0], R8
+	MOV	[R0+#4], R9
+	MOV	[R0+#2], R8
 ?LBB1_37:
-	MOV	R4, [R0+#6]
-	MOV	R10, [R0]
+	MOV	R4, [R0+#8]
+	MOV	R10, [R0+#2]
 	EXTS	R5, #1
 	MOV	[R4], R10
 	ADD	R4, #2
 	ADDC	R5, #0
-	MOV	R10, [R0+#2]
+	MOV	R10, [R0+#4]
 	EXTS	R5, #1
 	MOV	[R4], R10
 ?LBB1_38:
 	MOV	R4, R7
-	MOV	R5, R9
+	MOV	R5, R6
 	ADD	R0, #28
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]

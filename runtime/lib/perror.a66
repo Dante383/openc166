@@ -9,7 +9,6 @@ PERROR_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 _perror:
 _perror?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R6
 	CMP	R12, #0
 	JMP	cc_EQ, ?LBB0_3
 ; %bb.1:                                ; %land.lhs.true
@@ -17,23 +16,20 @@ _perror?F	PROC	FAR
 	MOVBZ	R4, RL4
 	JMP	cc_EQ, ?LBB0_3
 ; %bb.2:                                ; %if.then
-	MOV	R6, #NOF (___c166_iob+12)
-	MOV	R13, R6
+	MOV	R13, #NOF (___c166_iob+12)
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, #NOF L_?str
-	MOV	R13, R6
 	CALLS	SEG _fputs, SOF _fputs
 ?LBB0_3:
 	MOV	R12, NOF _errno
 	CALLS	SEG _strerror, SOF _strerror
-	MOV	R6, #NOF (___c166_iob+12)
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, R4
-	MOV	R13, R6
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, #10
-	MOV	R13, R6
 	CALLS	SEG _fputc, SOF _fputc
-	MOV	R6, [R0+]
 	RETS
 _perror?F	ENDP
 PERROR_PR	ENDS

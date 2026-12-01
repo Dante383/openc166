@@ -6,7 +6,6 @@ ASSERT_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 	PUBLIC	___assert
 ___assert:
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R9
 	MOV	[-R0], R8
 	MOV	[-R0], R7
 	MOV	[-R0], R6
@@ -36,26 +35,25 @@ ___assert:
 	JMP	cc_UGT, ?LBB0_1
 ; %bb.2:                                ; %do.end
 	MOV	R12, #L_?str
-	MOV	R9, #___c166_iob+12
-	MOV	R13, R9
+	MOV	R13, #___c166_iob+12
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, R8
-	MOV	R13, R9
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, #L_?str?1
-	MOV	R13, R9
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, R7
-	MOV	R13, R9
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, #L_?str?2
-	MOV	R13, R9
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, R6
-	MOV	R13, R9
 	CALL	_fputs
+	MOV	R13, #___c166_iob+12
 	MOV	R12, #10
-	MOV	R13, R9
 	CALL	_fputc
 	CALL	_abort
 ASSERT_PR	ENDS

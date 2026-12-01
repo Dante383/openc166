@@ -59,9 +59,9 @@ _tanh:
 ?LBB0_3:
 	JNB	R10.0, ?LBB0_8
 ?LBB0_4:
+	MOV	R9, #0
 	MOV	R8, #16368
-	MOV	R9, R6
-	MOV	[R0+#24], R6
+	MOV	[R0+#24], R9
 	JMP	cc_UC, ?LBB0_9
 ?LBB0_5:
 	MOV	R11, R6
@@ -127,10 +127,10 @@ _tanh:
 	MOV	[R0+#8], R4
 	CALL	___divdf3
 	MOV	R8, [R0+#22]
-	MOV	R4, [R0+#20]
+	MOV	R6, [R0+#20]
+	MOV	R4, [R0+#18]
 	MOV	[R0+#24], R4
-	MOV	R9, [R0+#18]
-	MOV	R6, [R0+#16]
+	MOV	R9, [R0+#16]
 ?LBB0_9:
 	MOV	R7, R0
 	ADD	R7, #90
@@ -152,10 +152,10 @@ _tanh:
 ; %bb.10:
 	XOR	R8, #32768
 ?LBB0_11:
-	MOV	[R7], R6
-	MOV	[R7+#2], R9
+	MOV	[R7], R9
 	MOV	R4, [R0+#24]
-	MOV	[R7+#4], R4
+	MOV	[R7+#2], R4
+	MOV	[R7+#4], R6
 	MOV	[R7+#6], R8
 	MOV	R4, R0
 	ADD	R4, #90

@@ -10,7 +10,6 @@ FLOATDIDF_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 	PUBLIC	___floatdidf
 ___floatdidf:
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R9
 	MOV	[-R0], R8
 	MOV	[-R0], R7
 	MOV	[-R0], R6
@@ -18,7 +17,7 @@ ___floatdidf:
 	MOV	R8, R13
 	MOV	R7, R12
 	MOV	R6, R0
-	ADD	R6, #64
+	ADD	R6, #62
 	MOV	R12, R14
 	MOV	R13, R15
 	CALL	___floatsidf
@@ -28,42 +27,46 @@ ___floatdidf:
 	MOV	R11, [R0+#6]
 	MOV	R12, #16880
 	MOV	[R0+#14], R12
-	MOV	R9, #0
-	MOV	[R0+#12], R9
-	MOV	[R0+#10], R9
-	MOV	[R0+#8], R9
+	MOV	R12, #0
+	MOV	[R0+#12], R12
+	MOV	[R0+#10], R12
+	MOV	[R0+#8], R12
 	MOV	[R0+#6], R11
 	MOV	[R0+#4], R10
 	MOV	[R0+#2], R5
 	MOV	[R0], R4
 	CALL	___muldf3
-	MOV	R4, [R0+#16]
-	MOV	R5, [R0+#18]
-	MOV	R10, [R0+#20]
-	MOV	R11, [R0+#22]
-	MOV	R12, #49968
-	MOV	[R0+#14], R12
-	MOV	[R0+#12], R9
-	MOV	[R0+#10], R9
-	MOV	[R0+#8], R9
-	MOV	[R0+#6], R11
-	MOV	[R0+#4], R10
-	MOV	[R0+#2], R5
-	MOV	[R0], R4
+	MOV	R4, #0
+	MOV	R5, #0
+	MOV	R10, #0
+	MOV	R11, [R0+#16]
+	MOV	R12, [R0+#18]
+	MOV	R13, [R0+#20]
+	MOV	R14, [R0+#22]
+	MOV	R15, #49968
+	MOV	[R0+#14], R15
+	MOV	[R0+#12], R10
+	MOV	[R0+#10], R5
+	MOV	[R0+#8], R4
+	MOV	[R0+#6], R14
+	MOV	[R0+#4], R13
+	MOV	[R0+#2], R12
+	MOV	[R0], R11
 	CALL	___adddf3
-	MOV	R4, [R0+#16]
-	MOV	R5, [R0+#18]
-	MOV	R10, [R0+#20]
-	MOV	R11, [R0+#22]
-	MOV	R12, #17200
-	MOV	[R0+#14], R12
-	MOV	[R0+#12], R9
+	MOV	R4, #0
+	MOV	R5, [R0+#16]
+	MOV	R10, [R0+#18]
+	MOV	R11, [R0+#20]
+	MOV	R12, [R0+#22]
+	MOV	R13, #17200
+	MOV	[R0+#14], R13
+	MOV	[R0+#12], R4
 	MOV	[R0+#10], R8
 	MOV	[R0+#8], R7
-	MOV	[R0+#6], R11
-	MOV	[R0+#4], R10
-	MOV	[R0+#2], R5
-	MOV	[R0], R4
+	MOV	[R0+#6], R12
+	MOV	[R0+#4], R11
+	MOV	[R0+#2], R10
+	MOV	[R0], R5
 	CALL	___adddf3
 	MOV	R4, [R0+#16]
 	MOV	R5, [R0+#18]
@@ -78,7 +81,6 @@ ___floatdidf:
 	MOV	R6, [R0+]
 	MOV	R7, [R0+]
 	MOV	R8, [R0+]
-	MOV	R9, [R0+]
 	RET
 	EXTRN	___floatsidf : NEAR
 	EXTRN	___muldf3 : NEAR

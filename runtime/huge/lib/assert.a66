@@ -13,16 +13,16 @@ ___assert?F	PROC	FAR
 	MOV	[-R0], R8
 	MOV	[-R0], R7
 	MOV	[-R0], R6
-	SUB	R0, #16
-	MOV	[R0+#6], R15
-	MOV	[R0+#4], R14
-	MOV	[R0+#2], R13
-	MOV	[R0], R12
-	MOV	R5, [R0+#24]
+	SUB	R0, #12
+	MOV	[R0+#2], R15
+	MOV	[R0], R14
+	MOV	R9, R13
+	MOV	R6, R12
+	MOV	R5, [R0+#20]
 	MOV	R4, #0
-	MOVB	[R0+#15], RL4
+	MOVB	[R0+#11], RL4
 	MOV	R4, R0
-	ADD	R4, #9
+	ADD	R4, #5
 	ADD	R4, #5
 ?LBB0_1:
 	MOV	R11, R5
@@ -53,39 +53,37 @@ ___assert?F	PROC	FAR
 	SHR	R8, #2
 	MOV	R12, #SOF L_?str
 	MOV	R13, #SEG L_?str
-	MOV	R9, #SOF (___c166_iob+12)
-	MOV	R6, #SEG (___c166_iob+12)
-	MOV	R14, R9
-	MOV	R15, R6
+	MOV	R14, #SOF (___c166_iob+12)
+	MOV	R15, #SEG (___c166_iob+12)
 	CALLS	SEG _fputs, SOF _fputs
-	MOV	R12, [R0]
-	MOV	R13, [R0+#2]
-	MOV	R14, R9
-	MOV	R15, R6
+	MOV	R15, #SEG (___c166_iob+12)
+	MOV	R14, #SOF (___c166_iob+12)
+	MOV	R12, R6
+	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R15, #SEG (___c166_iob+12)
+	MOV	R14, #SOF (___c166_iob+12)
 	MOV	R12, #SOF L_?str?1
 	MOV	R13, #SEG L_?str?1
-	MOV	R14, R9
-	MOV	R15, R6
 	CALLS	SEG _fputs, SOF _fputs
-	MOV	R12, [R0+#4]
-	MOV	R13, [R0+#6]
-	MOV	R14, R9
-	MOV	R15, R6
+	MOV	R15, #SEG (___c166_iob+12)
+	MOV	R14, #SOF (___c166_iob+12)
+	MOV	R12, [R0]
+	MOV	R13, [R0+#2]
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R15, #SEG (___c166_iob+12)
+	MOV	R14, #SOF (___c166_iob+12)
 	MOV	R12, #SOF L_?str?2
 	MOV	R13, #SEG L_?str?2
-	MOV	R14, R9
-	MOV	R15, R6
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R15, #SEG (___c166_iob+12)
+	MOV	R14, #SOF (___c166_iob+12)
 	MOV	R12, R7
 	MOV	R13, R8
-	MOV	R14, R9
-	MOV	R15, R6
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R14, #SEG (___c166_iob+12)
+	MOV	R13, #SOF (___c166_iob+12)
 	MOV	R12, #10
-	MOV	R13, R9
-	MOV	R14, R6
 	CALLS	SEG _fputc, SOF _fputc
 	CALLS	SEG _abort, SOF _abort
 ___assert?F	ENDP

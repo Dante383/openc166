@@ -9,7 +9,6 @@ ASSERT_PR	SECTION	CODE WORD PUBLIC 'CPROGRAM'
 ___assert:
 ___assert?F	PROC	FAR
 ; %bb.0:                                ; %entry
-	MOV	[-R0], R9
 	MOV	[-R0], R8
 	MOV	[-R0], R7
 	MOV	[-R0], R6
@@ -39,26 +38,25 @@ ___assert?F	PROC	FAR
 	JMP	cc_UGT, ?LBB0_1
 ; %bb.2:                                ; %do.end
 	MOV	R12, #NOF L_?str
-	MOV	R9, #NOF (___c166_iob+12)
-	MOV	R13, R9
+	MOV	R13, #NOF (___c166_iob+12)
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, R8
-	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, #NOF L_?str?1
-	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, R7
-	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, #NOF L_?str?2
-	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, R6
-	MOV	R13, R9
 	CALLS	SEG _fputs, SOF _fputs
+	MOV	R13, #NOF (___c166_iob+12)
 	MOV	R12, #10
-	MOV	R13, R9
 	CALLS	SEG _fputc, SOF _fputc
 	CALLS	SEG _abort, SOF _abort
 ___assert?F	ENDP
