@@ -1809,6 +1809,34 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class BitCountTest(unittest.TestCase):
+    """__builtin_clz is PRIOR (16 for 0 tested apart), __builtin_ctz the
+    PRIOR of the lowest set bit, __builtin_clzl the high word's or 16 plus
+    the low word's (compiler issue 37)."""
+
+    SRC = r"""
+unsigned clz(unsigned x) { return x ? __builtin_clz(x) : 16; }
+unsigned bits(unsigned x) { return x ? 16 - __builtin_clz(x) : 0; }
+unsigned ctz(unsigned x) { return x ? __builtin_ctz(x) : 16; }
+unsigned clzl(unsigned lo, unsigned hi)
+{ unsigned long x = (unsigned long)hi << 16 | lo; return x ? __builtin_clzl(x) : 32; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        self.assertIn("PRIOR", p.asm[-1][1])
+        vals = [0, 1, 2, 3, 0x80, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0x1234, 0x0F00]
+        vals += [1 << i for i in range(16)]
+        for x in vals:
+            self.assertEqual(p.call("clz", x)[0], 16 - x.bit_length())
+            self.assertEqual(p.call("bits", x)[0], x.bit_length())
+            ctz = (x & -x).bit_length() - 1 if x else 16
+            self.assertEqual(p.call("ctz", x)[0], ctz)
+            for h in (0, 1, 0x8000, x):
+                v = h << 16 | x
+                self.assertEqual(p.call("clzl", x, h)[0], 32 - v.bit_length())
+
+
 class MidBytesTest(unittest.TestCase):
     """Bits 8-23 of a 32-bit value as byte moves: from MDL and MDH after a
     multiply (MOVB RL4, 0FE0FH / MOVB RH4, 0FE0CH), between byte registers
