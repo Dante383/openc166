@@ -1824,6 +1824,8 @@ unsigned mdhb(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 24); }
 unsigned q15(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 15); }
 unsigned b3(unsigned x, unsigned y) { return y + ((x >> 3) & 1); }
 unsigned cl(unsigned a, unsigned b) { return a < b; }
+unsigned ssub(unsigned a, unsigned b)
+{ unsigned r = a - b; if (r & 0x8000U) return a < b ? r : 0x7FFF; return a < b ? 0x8000 : r; }
 unsigned cg(unsigned a, unsigned b) { return a >= b; }
 unsigned ck(unsigned a) { return (a > 100) * 7 + (a <= 0xFFFE); }
 unsigned sel6(unsigned x, unsigned y) { return ((x & 0x40) ? 1 : 0) - y; }
@@ -1861,6 +1863,9 @@ int sgn(int a, unsigned b)
                 self.assertEqual(p.call("q15", a, b)[0], (pr >> 15) & M)
                 self.assertEqual(p.call("b3", a, b)[0], (b + ((a >> 3) & 1)) & M)
                 self.assertEqual(p.call("cl", a, b)[0], int(a < b))
+                r = (a - b) & M
+                want = (r if a < b else 0x7FFF) if r & 0x8000 else (0x8000 if a < b else r)
+                self.assertEqual(p.call("ssub", a, b)[0], want, f"ssub({a:#x}, {b:#x})")
                 self.assertEqual(p.call("cg", a, b)[0], int(a >= b))
                 self.assertEqual(p.call("ck", a)[0], (a > 100) * 7 + (a <= 0xFFFE))
                 self.assertEqual(p.call("sel6", a, b)[0], ((1 if a & 0x40 else 0) - b) & M)
