@@ -28,13 +28,13 @@ _strncat?F	PROC	FAR
 ; %bb.2:                                ; %for.cond.preheader
 	MOV	R1, R11
 	OR	R1, R10
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ?LBB0_3:
 	EXTS	R15, #1
 	MOVB	RL3, [R14]
 	MOVBZ	R3, RL3
 	CMP	R3, #0
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.4:                                ; %for.body
 	ADD	R14, #1
 	ADDC	R15, #0
@@ -48,15 +48,15 @@ _strncat?F	PROC	FAR
 	ADDC	R10, #65535
 	MOV	R3, R11
 	OR	R3, R10
+	JMP	cc_EQ, ?LBB0_7
+; %bb.5:                                ; %for.body
 	MOV	R13, R1
 	MOV	R12, R2
-	CMP	R3, #0
-	JMP	cc_NE, ?LBB0_3
-	JMP	cc_UC, ?LBB0_6
-?LBB0_5:
+	JMP	cc_UC, ?LBB0_3
+?LBB0_6:
 	MOV	R1, R13
 	MOV	R2, R12
-?LBB0_6:
+?LBB0_7:
 	MOV	R3, #0
 	EXTS	R2, #1
 	MOVB	[R1], RL3

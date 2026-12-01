@@ -49,7 +49,7 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	JMP	cc_UGE, ?LBB1_15
 ?LBB1_3:
 	OR	R4, R5
-	JMP	cc_EQ, ?LBB1_29
+	JMP	cc_EQ, ?LBB1_30
 ; %bb.4:                                ; %cond.false
 	MOV	[R0+#2], R8
 	MOV	[R0], R6
@@ -762,7 +762,7 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	JMP	cc_NE, ?LBB1_25
 ; %bb.24:
 	CMP	R4, #0
-	JMP	cc_EQ, ?LBB1_29
+	JMP	cc_EQ, ?LBB1_30
 ?LBB1_25:
 	EXTS	#SEG (__ZZN16__llvm_libc_c1666fputil7generic15quick_get_roundEvE1x+2), #1
 	MOV	R9, SOF (__ZZN16__llvm_libc_c1666fputil7generic15quick_get_roundEvE1x+2)
@@ -802,20 +802,20 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
+	JMP	cc_NE, ?LBB1_31
+; %bb.26:                               ; %if.end32
 	MOV	R4, #1024
-	CMP	R5, #0
-	JMP	cc_NE, ?LBB1_30
-?LBB1_26:
-	JB	R7.15, ?LBB1_32
-; %bb.27:                               ; %if.else
-	JNB	R4.10, ?LBB1_33
-; %bb.28:
+?LBB1_27:
+	JB	R7.15, ?LBB1_33
+; %bb.28:                               ; %if.else
+	JNB	R4.10, ?LBB1_34
+; %bb.29:
 	MOV	R7, #32639
-	JMP	cc_UC, ?LBB1_35
-?LBB1_29:
+	JMP	cc_UC, ?LBB1_36
+?LBB1_30:
 	MOV	R7, R8
 	JMP	cc_UC, ?LBB1_20
-?LBB1_30:
+?LBB1_31:
 	MOV	R4, #13312
 	MOV	[R0+#6], R4
 	MOV	[R0+#4], R9
@@ -825,15 +825,15 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
-	JMP	cc_NE, ?LBB1_36
-; %bb.31:                               ; %_ZN16__llvm_libc_c1666fputil15quick_get_roundEv.exit.thread
+	JMP	cc_NE, ?LBB1_37
+; %bb.32:                               ; %_ZN16__llvm_libc_c1666fputil15quick_get_roundEv.exit.thread
 	AND	R7, #32768
 	OR	R7, #32639
-	JMP	cc_UC, ?LBB1_35
-?LBB1_32:
-	CMP	R4, #2048
-	JMP	cc_UGE, ?LBB1_34
+	JMP	cc_UC, ?LBB1_36
 ?LBB1_33:
+	CMP	R4, #2048
+	JMP	cc_UGE, ?LBB1_35
+?LBB1_34:
 	MOV	R4, #34
 	EXTS	#SEG _errno, #1
 	MOV	SOF _errno, R4
@@ -845,12 +845,12 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	MOV	[R0], R6
 	MOV	[R0+#6], R7
 	JMP	cc_UC, ?LBB1_14
-?LBB1_34:
-	MOV	R7, #65407
 ?LBB1_35:
+	MOV	R7, #65407
+?LBB1_36:
 	MOV	R6, #65535
 	JMP	cc_UC, ?LBB1_20
-?LBB1_36:
+?LBB1_37:
 	MOV	R4, #16384
 	MOV	[R0+#60], R4
 	MOV	[R0+#6], R4
@@ -868,12 +868,13 @@ __ZN16__llvm_libc_c1664math5sinhfEf?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___eqsf2, SOF ___eqsf2
 	OR	R5, R4
+	JMP	cc_NE, ?LBB1_39
+; %bb.38:                               ; %if.end4.i.i
 	MOV	R4, R9
-	CMP	R5, #0
-	JMP	cc_EQ, ?LBB1_26
-; %bb.37:                               ; %if.end4.i.i
+	JMP	cc_UC, ?LBB1_27
+?LBB1_39:
 	MOV	R4, #2048
-	JMP	cc_UC, ?LBB1_26
+	JMP	cc_UC, ?LBB1_27
 __ZN16__llvm_libc_c1664math5sinhfEf?F	ENDP
 SINHF_PR	ENDS
 C166_HDATA	SECTION	HDATA WORD PUBLIC 'CHUGE'

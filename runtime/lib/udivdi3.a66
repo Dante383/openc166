@@ -228,15 +228,17 @@ _divmod64:
 	MOV	R5, [R0+#6]
 	SUB	R15, R5
 	SUBC	R8, R1
+	SUB	R14, #1
+	JMP	cc_EQ, ?LBB1_25
+; %bb.24:                               ; %for.body
 	MOV	R1, R15
 	MOV	R12, R7
 	MOV	R10, R2
 	MOV	R5, R6
 	MOV	R3, R13
 	MOV	R11, R4
-	CMPD1	R14, #1
-	JMP	cc_NE, ?LBB1_1
-; %bb.24:                               ; %for.cond.cleanup
+	JMP	cc_UC, ?LBB1_1
+?LBB1_25:
 	MOV	R5, [R0]
 	MOV	[R5], R15
 	MOV	[R5+#2], R8

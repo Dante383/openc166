@@ -91,10 +91,12 @@ _divmod:
 	OR	R4, R1
 	SUB	R10, R9
 	SUBC	R2, R8
+	SUB	R3, #1
+	JMP	cc_EQ, ?LBB1_11
+; %bb.10:                               ; %for.body
 	MOV	R8, R10
-	CMPD1	R3, #1
-	JMP	cc_NE, ?LBB1_1
-; %bb.10:                               ; %for.cond.cleanup
+	JMP	cc_UC, ?LBB1_1
+?LBB1_11:
 	MOV	R11, [R0]
 	EXTS	R11, #1
 	MOV	[R7], R10

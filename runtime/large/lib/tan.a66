@@ -1934,12 +1934,13 @@ __ZN16__llvm_libc_c1664math3tanEd?F	PROC	FAR
 	ADDC	R11, #0
 	MOV	R5, R10
 	OR	R5, R11
-	MOV	R4, #1
-	CMP	R5, #0
-	JMP	cc_EQ, ?LBB1_47
+	JMP	cc_NE, ?LBB1_47
 ; %bb.46:                               ; %cleanup
-	MOV	R4, #0
+	MOV	R4, #1
+	JMP	cc_UC, ?LBB1_48
 ?LBB1_47:
+	MOV	R4, #0
+?LBB1_48:
 	ADD	R9, R4
 	ADDC	R7, #0
 	JMP	cc_UC, ?LBB1_34

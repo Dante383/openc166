@@ -187,7 +187,7 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	JMP	cc_UGT, ?LBB1_13
 ; %bb.11:                               ; %if.end5.i53
 	CMP	R4, #1022
-	JMP	cc_UGT, ?LBB1_37
+	JMP	cc_UGT, ?LBB1_38
 ; %bb.12:                               ; %if.then7.i72
 	AND	R6, #32768
 	MOV	R15, #0
@@ -272,10 +272,10 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 ?LBB1_23:
 	OR	R8, R4
 	JB	R8.0, ?LBB1_24
-	JMP	cc_UC, ?LBB1_32
+	JMP	cc_UC, ?LBB1_33
 ?LBB1_24:
 	MOV	R15, [R0+#42]
-	JMP	cc_UC, ?LBB1_33
+	JMP	cc_UC, ?LBB1_34
 ?LBB1_25:
 	MOV	R5, #1075
 	SUB	R5, R4
@@ -336,7 +336,7 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	XOR	R11, R14
 	OR	R11, R5
 	OR	R11, R10
-	JMP	cc_NE, ?LBB1_34
+	JMP	cc_NE, ?LBB1_35
 ; %bb.26:
 	MOV	R3, R6
 	MOV	R15, R12
@@ -363,33 +363,34 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	[R0+#6], R8
 	CALLS	SEG ___eqdf2, SOF ___eqdf2
 	OR	R5, R4
-	MOV	R4, #1
-	CMP	R5, #0
-	JMP	cc_EQ, ?LBB1_30
+	JMP	cc_NE, ?LBB1_30
 ; %bb.29:                               ; %sw.bb2
-	MOV	R4, R9
+	MOV	R4, #1
+	JMP	cc_UC, ?LBB1_31
 ?LBB1_30:
+	MOV	R4, R9
+?LBB1_31:
 	MOV	R5, [R0+#38]
 	OR	R4, R5
 	MOV	R1, [R0+#46]
 	MOV	R2, [R0+#48]
-	JB	R4.0, ?LBB1_31
-	JMP	cc_UC, ?LBB1_39
-?LBB1_31:
+	JB	R4.0, ?LBB1_32
+	JMP	cc_UC, ?LBB1_41
+?LBB1_32:
 	MOV	R3, R8
 	MOV	R15, [R0+#42]
 	JMP	cc_UC, ?LBB1_15
-?LBB1_32:
+?LBB1_33:
 	MOV	R4, R3
 	SHR	R4, #4
 	AND	R4, #2047
 	MOV	R15, [R0+#42]
 	CMP	R4, #1074
-	JMP	cc_ULE, ?LBB1_41
-?LBB1_33:
+	JMP	cc_ULE, ?LBB1_43
+?LBB1_34:
 	MOV	R1, [R0+#46]
 	JMP	cc_UC, ?LBB1_15
-?LBB1_34:
+?LBB1_35:
 	MOV	R5, #49136
 	MOV	[R0+#14], R5
 	MOV	[R0+#12], R4
@@ -401,16 +402,16 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	[R0+#38], R3
 	MOV	[R0+#6], R3
 	CALLS	SEG ___adddf3, SOF ___adddf3
-	JNB	R6.15, ?LBB1_35
-	JMP	cc_UC, ?LBB1_48
-?LBB1_35:
+	JNB	R6.15, ?LBB1_36
+	JMP	cc_UC, ?LBB1_50
+?LBB1_36:
 	MOV	R2, R8
 	MOV	R1, R9
 	MOV	R15, R7
-?LBB1_36:
+?LBB1_37:
 	MOV	R3, [R0+#38]
 	JMP	cc_UC, ?LBB1_15
-?LBB1_37:
+?LBB1_38:
 	MOV	R10, #1075
 	SUB	R10, R4
 	MOV	R4, #65535
@@ -468,72 +469,73 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	XOR	R14, R15
 	OR	R14, R10
 	OR	R14, R13
+	JMP	cc_NE, ?LBB1_40
+; %bb.39:                               ; %if.end32.i55
 	MOV	R3, R6
-	CMP	R14, #0
-	JMP	cc_EQ, ?LBB1_15
-; %bb.38:                               ; %if.end37.i60
+	JMP	cc_UC, ?LBB1_15
+?LBB1_40:
 	MOV	R15, R11
 	MOV	R1, R12
 	MOV	R2, R5
-	JMP	cc_UC, ?LBB1_47
-?LBB1_39:
+	JMP	cc_UC, ?LBB1_49
+?LBB1_41:
 	MOV	R4, R8
 	SHR	R4, #4
 	AND	R4, #2047
 	MOV	R15, [R0+#42]
 	CMP	R4, #1074
-	JMP	cc_ULE, ?LBB1_49
-; %bb.40:
+	JMP	cc_ULE, ?LBB1_51
+; %bb.42:
 	MOV	R3, R8
 	JMP	cc_UC, ?LBB1_15
-?LBB1_41:
+?LBB1_43:
 	MOV	R10, R4
 	SUB	R10, #1023
 	CMP	R4, #1022
-	JMP	cc_UGT, ?LBB1_53
-; %bb.42:                               ; %if.then7.i103
+	JMP	cc_UGT, ?LBB1_55
+; %bb.44:                               ; %if.then7.i103
 	MOV	R4, R3
 	AND	R4, #15
 	OR	R15, R2
 	MOV	R5, [R0+#46]
 	OR	R5, R4
 	OR	R5, R15
-	JMP	cc_EQ, ?LBB1_59
-; %bb.43:                               ; %if.then7.i103
+	JMP	cc_EQ, ?LBB1_62
+; %bb.45:                               ; %if.then7.i103
 	CMP	R10, #65535
-	JMP	cc_NE, ?LBB1_59
-; %bb.44:                               ; %if.else.i
+	JMP	cc_NE, ?LBB1_62
+; %bb.46:                               ; %if.else.i
 	MOV	R4, #49136
-	JB	R3.15, ?LBB1_46
-; %bb.45:                               ; %if.else.i
+	JB	R3.15, ?LBB1_48
+; %bb.47:                               ; %if.else.i
 	MOV	R4, #16368
-?LBB1_46:
+?LBB1_48:
 	MOV	R15, #0
 	MOV	R1, R15
 	MOV	R2, R15
-?LBB1_47:
+?LBB1_49:
 	MOV	R3, R4
 	JMP	cc_UC, ?LBB1_15
-?LBB1_48:
+?LBB1_50:
 	MOV	R15, [R0+#16]
 	MOV	R1, [R0+#18]
 	MOV	R2, [R0+#20]
 	MOV	R3, [R0+#22]
 	JMP	cc_UC, ?LBB1_15
-?LBB1_49:
+?LBB1_51:
 	CMP	R4, #1022
-	JMP	cc_UGT, ?LBB1_55
-; %bb.50:                               ; %if.then7.i41
+	JMP	cc_UGT, ?LBB1_57
+; %bb.52:                               ; %if.then7.i41
 	MOV	R3, #32768
-	JB	R8.15, ?LBB1_52
-; %bb.51:                               ; %if.then7.i41
+	JB	R8.15, ?LBB1_54
+; %bb.53:                               ; %if.then7.i41
 	MOV	R3, #16368
-?LBB1_52:
+?LBB1_54:
 	MOV	R15, #0
 	MOV	R1, R15
 	MOV	R2, R15
 	JMP	cc_UC, ?LBB1_15
-?LBB1_53:
+?LBB1_55:
 	MOV	R13, #1075
 	SUB	R13, R4
 	MOV	R4, #65535
@@ -595,13 +597,13 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	XOR	R2, R9
 	OR	R2, R5
 	OR	R2, R1
-	JMP	cc_NE, ?LBB1_60
-; %bb.54:
+	JMP	cc_NE, ?LBB1_63
+; %bb.56:
 	MOV	R1, [R0+#46]
 	MOV	R2, [R0+#48]
 	MOV	R15, R8
 	JMP	cc_UC, ?LBB1_15
-?LBB1_55:
+?LBB1_57:
 	MOV	R5, #1075
 	SUB	R5, R4
 	MOV	R4, #65535
@@ -659,10 +661,11 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	XOR	R11, R15
 	OR	R11, R5
 	OR	R11, R10
+	JMP	cc_NE, ?LBB1_59
+; %bb.58:                               ; %if.end32.i24
 	MOV	R3, R6
-	CMP	R11, #0
-	JMP	cc_EQ, ?LBB1_15
-; %bb.56:                               ; %if.end37.i29
+	JMP	cc_UC, ?LBB1_15
+?LBB1_59:
 	MOV	R5, #16368
 	MOV	[R0+#14], R5
 	MOV	[R0+#12], R4
@@ -676,25 +679,25 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	CALLS	SEG ___adddf3, SOF ___adddf3
 	MOV	R15, R6
 	MOV	R4, [R0+#44]
-	JB	R4.15, ?LBB1_58
-; %bb.57:                               ; %if.end37.i29
+	JB	R4.15, ?LBB1_61
+; %bb.60:                               ; %if.end37.i29
 	MOV	R15, [R0+#16]
 	MOV	R8, [R0+#18]
 	MOV	R7, [R0+#20]
 	MOV	R9, [R0+#22]
-?LBB1_58:
+?LBB1_61:
 	MOV	R1, R8
 	MOV	R2, R7
 	MOV	R3, R9
 	JMP	cc_UC, ?LBB1_15
-?LBB1_59:
+?LBB1_62:
 	AND	R3, #32768
 	MOV	R15, #0
 	MOV	R4, R15
 	MOV	R2, R15
 	MOV	R1, R4
 	JMP	cc_UC, ?LBB1_15
-?LBB1_60:
+?LBB1_63:
 	MOV	[R0+#32], R11
 	MOV	[R0+#28], R10
 	MOV	[R0+#136], R6
@@ -734,12 +737,13 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	R14, R5
 	MOV	[R0+#34], R10
 	OR	R14, R10
+	JMP	cc_NE, ?LBB1_65
+; %bb.64:                               ; %if.end37.i91
 	MOV	R5, R8
-	CMP	R14, #0
-	JMP	cc_EQ, ?LBB1_62
-; %bb.61:                               ; %if.end37.i91
+	JMP	cc_UC, ?LBB1_66
+?LBB1_65:
 	MOV	R5, R6
-?LBB1_62:
+?LBB1_66:
 	MOV	[R0+#26], R11
 	MOV	R14, R11
 	MOV	[R0+#24], R2
@@ -790,20 +794,20 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	R10, R3
 	MOV	R12, R3
 	CMP	R2, R15
-	JMP	cc_ULE, ?LBB1_64
-; %bb.63:                               ; %if.end37.i91
+	JMP	cc_ULE, ?LBB1_68
+; %bb.67:                               ; %if.end37.i91
 	MOV	R12, R6
-?LBB1_64:
+?LBB1_68:
 	MOV	[R0+#48], R2
 	SHL	R11, R13
 	SHR	R8, R5
 	MOV	R5, R10
 	MOV	R3, [R0+#46]
 	CMP	R1, R9
-	JMP	cc_ULE, ?LBB1_66
-; %bb.65:                               ; %if.end37.i91
+	JMP	cc_ULE, ?LBB1_70
+; %bb.69:                               ; %if.end37.i91
 	MOV	R5, R6
-?LBB1_66:
+?LBB1_70:
 	MOV	R2, [R0+#34]
 	MOV	R14, [R0+#36]
 	ADD	R14, #65535
@@ -811,10 +815,10 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	AND	R3, R2
 	OR	R11, R8
 	CMP	R1, R9
-	JMP	cc_EQ, ?LBB1_68
-; %bb.67:                               ; %if.end37.i91
+	JMP	cc_EQ, ?LBB1_72
+; %bb.71:                               ; %if.end37.i91
 	MOV	R12, R5
-?LBB1_68:
+?LBB1_72:
 	MOV	R5, [R0+#42]
 	AND	R5, R14
 	MOV	[R0+#42], R5
@@ -823,36 +827,36 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	R5, R10
 	MOV	R14, [R0+#48]
 	CMP	R3, R11
-	JMP	cc_ULE, ?LBB1_70
-; %bb.69:                               ; %if.end37.i91
+	JMP	cc_ULE, ?LBB1_74
+; %bb.73:                               ; %if.end37.i91
 	MOV	R5, R6
-?LBB1_70:
+?LBB1_74:
 	MOV	R2, R12
 	XOR	R14, R15
 	XOR	R1, R9
 	MOV	R13, [R0+#42]
 	CMP	R13, R8
-	JMP	cc_ULE, ?LBB1_72
-; %bb.71:                               ; %if.end37.i91
+	JMP	cc_ULE, ?LBB1_76
+; %bb.75:                               ; %if.end37.i91
 	MOV	R10, R6
-?LBB1_72:
+?LBB1_76:
 	MOV	R12, R14
 	OR	R12, R1
 	CMP	R3, R11
-	JMP	cc_EQ, ?LBB1_79
-; %bb.73:                               ; %if.end37.i91
+	JMP	cc_EQ, ?LBB1_83
+; %bb.77:                               ; %if.end37.i91
 	MOV	R10, R5
 	CMP	R12, #0
-	JMP	cc_NE, ?LBB1_80
-?LBB1_74:
-	JB	R10.0, ?LBB1_81
-?LBB1_75:
+	JMP	cc_NE, ?LBB1_84
+?LBB1_78:
+	JB	R10.0, ?LBB1_85
+?LBB1_79:
 	MOV	R5, #49136
 	MOV	R12, [R0+#44]
-	JB	R12.15, ?LBB1_77
-; %bb.76:                               ; %if.then75.i
+	JB	R12.15, ?LBB1_81
+; %bb.80:                               ; %if.then75.i
 	MOV	R5, #16368
-?LBB1_77:
+?LBB1_81:
 	MOV	[R0+#10], R7
 	MOV	R10, [R0+#32]
 	MOV	[R0+#8], R10
@@ -863,7 +867,7 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	[R0+#12], R4
 	MOV	R4, [R0+#38]
 	MOV	[R0+#14], R4
-?LBB1_78:
+?LBB1_82:
 	MOV	[R0+#6], R5
 	CALLS	SEG ___adddf3, SOF ___adddf3
 	MOV	R3, [R0+#22]
@@ -871,24 +875,24 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	R1, [R0+#18]
 	MOV	R15, [R0+#16]
 	JMP	cc_UC, ?LBB1_15
-?LBB1_79:
+?LBB1_83:
 	CMP	R12, #0
-	JMP	cc_EQ, ?LBB1_74
-?LBB1_80:
+	JMP	cc_EQ, ?LBB1_78
+?LBB1_84:
 	MOV	R10, R2
-	JNB	R10.0, ?LBB1_75
-?LBB1_81:
+	JNB	R10.0, ?LBB1_79
+?LBB1_85:
 	XOR	R13, R8
 	OR	R13, R14
 	XOR	R3, R11
 	OR	R3, R1
 	OR	R3, R13
-	JMP	cc_NE, ?LBB1_87
-; %bb.82:                               ; %if.then85.i
+	JMP	cc_NE, ?LBB1_91
+; %bb.86:                               ; %if.then85.i
 	MOV	R15, [R0+#32]
 	MOV	R5, [R0+#28]
-	JMP	cc_EQ, ?LBB1_88
-; %bb.83:                               ; %if.end90.i
+	JMP	cc_EQ, ?LBB1_92
+; %bb.87:                               ; %if.end90.i
 	MOV	R10, [R0+#26]
 	MOV	R3, [R0+#38]
 	AND	R10, R3
@@ -904,13 +908,13 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	OR	R10, R5
 	MOV	R12, [R0+#44]
 	CMP	R10, #0
-	JMP	cc_EQ, ?LBB1_90
-; %bb.84:                               ; %if.then91.i
+	JMP	cc_EQ, ?LBB1_94
+; %bb.88:                               ; %if.then91.i
 	MOV	R5, #49136
-	JB	R12.15, ?LBB1_86
-; %bb.85:                               ; %if.then91.i
+	JB	R12.15, ?LBB1_90
+; %bb.89:                               ; %if.then91.i
 	MOV	R5, #16368
-?LBB1_86:
+?LBB1_90:
 	MOV	[R0+#10], R7
 	MOV	[R0+#8], R15
 	MOV	R10, #0
@@ -919,21 +923,21 @@ __ZN16__llvm_libc_c1666fputil33round_using_current_rounding_modeIdEENS_3cpp9enab
 	MOV	[R0], R10
 	MOV	[R0+#12], R4
 	MOV	[R0+#14], R3
-	JMP	cc_UC, ?LBB1_78
-?LBB1_87:
+	JMP	cc_UC, ?LBB1_82
+?LBB1_91:
 	MOV	R15, [R0+#32]
 	MOV	R1, R7
 	MOV	R2, R4
-	JMP	cc_UC, ?LBB1_36
-?LBB1_88:
+	JMP	cc_UC, ?LBB1_37
+?LBB1_92:
 	MOV	R3, #49152
 	MOV	R4, [R0+#44]
-	JNB	R4.15, ?LBB1_89
-	JMP	cc_UC, ?LBB1_52
-?LBB1_89:
+	JNB	R4.15, ?LBB1_93
+	JMP	cc_UC, ?LBB1_54
+?LBB1_93:
 	MOV	R3, #16384
-	JMP	cc_UC, ?LBB1_52
-?LBB1_90:
+	JMP	cc_UC, ?LBB1_54
+?LBB1_94:
 	MOV	R1, R7
 	MOV	R2, R4
 	JMP	cc_UC, ?LBB1_15

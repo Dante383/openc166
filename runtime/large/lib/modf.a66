@@ -68,7 +68,7 @@ _modf?F	PROC	FAR
 	EXTS	R4, #2
 	MOV	[R5], R7
 	MOV	[R5+#2], R6
-	JMP	cc_UC, ?LBB0_19
+	JMP	cc_UC, ?LBB0_20
 ?LBB0_8:
 	MOV	R11, R8
 	OR	R11, R7
@@ -89,19 +89,20 @@ _modf?F	PROC	FAR
 	MOV	R8, #0
 	MOV	R9, R8
 	MOV	R7, R8
-	JMP	cc_UC, ?LBB0_19
+	JMP	cc_UC, ?LBB0_20
 ?LBB0_10:
 	MOV	[R0+#32], R12
 	MOV	R10, R6
 	CPL	R10
 	AND	R10, #32752
+	JMP	cc_NE, ?LBB0_12
+; %bb.11:                               ; %if.else6.i.i
 	MOV	R12, R8
 	MOV	R15, R9
 	MOV	R2, R7
 	MOV	R13, R6
-	CMP	R10, #0
-	JMP	cc_EQ, ?LBB0_15
-; %bb.11:                               ; %if.end.i.i.i
+	JMP	cc_UC, ?LBB0_16
+?LBB0_12:
 	MOV	R11, R6
 	SHR	R11, #4
 	AND	R11, #2047
@@ -110,18 +111,18 @@ _modf?F	PROC	FAR
 	MOV	R2, R7
 	MOV	R13, R6
 	CMP	R11, #1074
-	JMP	cc_UGT, ?LBB0_15
-; %bb.12:                               ; %if.end3.i.i.i
+	JMP	cc_UGT, ?LBB0_16
+; %bb.13:                               ; %if.end3.i.i.i
 	CMP	R11, #1022
-	JMP	cc_UGT, ?LBB0_14
-; %bb.13:                               ; %if.then5.i.i.i
+	JMP	cc_UGT, ?LBB0_15
+; %bb.14:                               ; %if.then5.i.i.i
 	MOV	R13, R6
 	AND	R13, #32768
 	MOV	R12, #0
 	MOV	R15, R12
 	MOV	R2, R12
-	JMP	cc_UC, ?LBB0_15
-?LBB0_14:
+	JMP	cc_UC, ?LBB0_16
+?LBB0_15:
 	MOV	R10, #1075
 	SUB	R10, R11
 	MOV	R11, #65535
@@ -174,7 +175,7 @@ _modf?F	PROC	FAR
 	MOV	R13, R6
 	AND	R13, #65520
 	OR	R13, R11
-?LBB0_15:
+?LBB0_16:
 	EXTS	R4, #2
 	MOV	[R5+#2], R15
 	MOV	[R5], R12
@@ -197,14 +198,14 @@ _modf?F	PROC	FAR
 	MOV	[R0+#6], R6
 	CALLS	SEG ___nedf2, SOF ___nedf2
 	OR	R5, R4
-	JMP	cc_NE, ?LBB0_17
-; %bb.16:                               ; %if.then8.i.i
+	JMP	cc_NE, ?LBB0_18
+; %bb.17:                               ; %if.then8.i.i
 	AND	R6, #32768
 	MOV	R8, #0
 	MOV	R9, R8
 	MOV	R7, R8
-	JMP	cc_UC, ?LBB0_18
-?LBB0_17:
+	JMP	cc_UC, ?LBB0_19
+?LBB0_18:
 	MOV	R4, [R0+#28]
 	MOV	[R0+#10], R4
 	MOV	R4, [R0+#26]
@@ -222,9 +223,9 @@ _modf?F	PROC	FAR
 	MOV	R7, [R0+#20]
 	MOV	R9, [R0+#18]
 	MOV	R8, [R0+#16]
-?LBB0_18:
-	MOV	R12, [R0+#32]
 ?LBB0_19:
+	MOV	R12, [R0+#32]
+?LBB0_20:
 	MOV	[R12], R8
 	MOV	[R12+#2], R9
 	MOV	[R12+#4], R7

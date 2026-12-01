@@ -73,10 +73,12 @@ _divmod:
 	OR	R4, R10
 	SUB	R3, R8
 	SUBC	R2, R11
+	SUB	R1, #1
+	JMP	cc_EQ, ?LBB1_11
+; %bb.10:                               ; %for.body
 	MOV	R11, R3
-	CMPD1	R1, #1
-	JMP	cc_NE, ?LBB1_1
-; %bb.10:                               ; %for.cond.cleanup
+	JMP	cc_UC, ?LBB1_1
+?LBB1_11:
 	MOV	[R6], R3
 	MOV	[R6+#2], R2
 	MOV	R6, [R0+]

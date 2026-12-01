@@ -25,13 +25,13 @@ _strncat:
 	JMP	cc_NE, ?LBB0_1
 ; %bb.2:                                ; %for.cond.preheader
 	CMP	R10, #0
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ?LBB0_3:
 	EXTS	R15, #1
 	MOVB	RL2, [R14]
 	MOVBZ	R2, RL2
 	CMP	R2, #0
-	JMP	cc_EQ, ?LBB0_5
+	JMP	cc_EQ, ?LBB0_6
 ; %bb.4:                                ; %for.body
 	ADD	R14, #1
 	ADDC	R15, #0
@@ -41,15 +41,16 @@ _strncat:
 	ADDC	R1, #0
 	EXTS	R11, #1
 	MOVB	[R12], RL2
+	SUB	R10, #1
+	JMP	cc_EQ, ?LBB0_7
+; %bb.5:                                ; %for.body
 	MOV	R12, R13
 	MOV	R11, R1
-	CMPD1	R10, #1
-	JMP	cc_NE, ?LBB0_3
-	JMP	cc_UC, ?LBB0_6
-?LBB0_5:
+	JMP	cc_UC, ?LBB0_3
+?LBB0_6:
 	MOV	R13, R12
 	MOV	R1, R11
-?LBB0_6:
+?LBB0_7:
 	MOV	R2, #0
 	EXTS	R1, #1
 	MOVB	[R13], RL2

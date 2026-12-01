@@ -15,7 +15,7 @@ _strncpy?F	PROC	FAR
 	MOV	R11, [R0]
 	MOV	R12, R11
 	OR	R12, R10
-	JMP	cc_EQ, ?LBB0_6
+	JMP	cc_EQ, ?LBB0_7
 ; %bb.1:                                ; %land.rhs.preheader
 	MOV	R12, R4
 	MOV	R13, R5
@@ -24,7 +24,7 @@ _strncpy?F	PROC	FAR
 	MOVB	RL1, [R14]
 	MOVBZ	R1, RL1
 	CMP	R1, #0
-	JMP	cc_EQ, ?LBB0_4
+	JMP	cc_EQ, ?LBB0_5
 ; %bb.3:                                ; %for.body
 	ADD	R14, #1
 	ADDC	R15, #0
@@ -38,15 +38,15 @@ _strncpy?F	PROC	FAR
 	ADDC	R10, #65535
 	MOV	R1, R11
 	OR	R1, R10
+	JMP	cc_EQ, ?LBB0_7
+; %bb.4:                                ; %for.body
 	MOV	R12, R2
 	MOV	R13, R3
-	CMP	R1, #0
-	JMP	cc_NE, ?LBB0_2
-	JMP	cc_UC, ?LBB0_6
-?LBB0_4:
+	JMP	cc_UC, ?LBB0_2
+?LBB0_5:
 	MOV	R14, R12
 	MOV	R15, R13
-?LBB0_5:
+?LBB0_6:
 	ADD	R14, #1
 	ADDC	R15, #0
 	MOV	R1, #0
@@ -59,8 +59,8 @@ _strncpy?F	PROC	FAR
 	MOV	R12, R14
 	MOV	R13, R15
 	CMP	R1, #0
-	JMP	cc_NE, ?LBB0_5
-?LBB0_6:
+	JMP	cc_NE, ?LBB0_6
+?LBB0_7:
 	RETS
 _strncpy?F	ENDP
 STRNCPY_PR	ENDS
