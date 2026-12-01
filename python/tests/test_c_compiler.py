@@ -2008,6 +2008,13 @@ unsigned muldivu(unsigned a, unsigned b, unsigned c)
     if (q > 0xFFFF) return 0xFFFF;
     return (unsigned)q;
 }
+unsigned guarded(unsigned a, unsigned b, unsigned c)
+{
+    unsigned long p = (unsigned long)a * b;
+    if (c > (unsigned)(p >> 16))
+        return (unsigned)(p / c) ^ (unsigned)(p % c);
+    return 0xFFFF;
+}
 int divl(long x, int c)
 {
     long q = x / c;
@@ -2043,6 +2050,12 @@ int divl(long x, int c)
                     self.assertEqual(p.call("muldiv", a, b, c)[0], want, f"muldiv({sa}, {sb}, {s16(c)})")
                     q = a * b // c
                     self.assertEqual(p.call("muldivu", a, b, c)[0], min(q, M))
+                for c in (b, 0xFFFF, 0x8000, a | 1):
+                    pr = a * b
+                    want = (pr // c ^ pr % c) & M if c > pr >> 16 else M
+                    self.assertEqual(p.call("guarded", a, b, c)[0], want, f"guarded({a}, {b}, {c})")
+        self.assertIn("DIVLU", asm.split("_guarded?F")[1].split("ENDP")[0])
+        self.assertNotIn("CALL", asm.split("_guarded?F")[1].split("ENDP")[0])
         # Quotients exactly at the edges.
         for c in (1, 2, 3, 7, 0x7FFF, 0xFFFF, 0xFFFE, 0x8000):
             sc = s16(c)
