@@ -2027,12 +2027,17 @@ _Bool fbyte(void) { return *(volatile unsigned char *)0xFD51U & 4; }
 _Bool blt(unsigned a, unsigned b) { return a < b; }
 _Bool bge(unsigned a, unsigned b) { return a >= b; }
 _Bool bgtk(unsigned a) { return a > 100; }
+unsigned t, g;
+_Bool longer(unsigned v)
+{ if (v < t || v == 0) return 0; if (t == 0) g = 7; t = v; return 1; }
 #undef _Bool
 unsigned t_bit6(unsigned x) { return bit6(x) ? 11 : 22; }
 unsigned t_nbit6(unsigned x) { if (!nbit6(x)) return 33; return 44; }
 unsigned t_fbit(unsigned v) { fw = v; return fbit() ? 1 : 2; }
 unsigned t_fbyte(unsigned v) { fw = v; return fbyte() ? 1 : 2; }
 unsigned t_cmp(unsigned a, unsigned b) { return blt(a, b) * 4 + bge(a, b) * 2 + bgtk(a); }
+unsigned t_longer(unsigned t0, unsigned v)
+{ t = t0; g = 0; return longer(v) * 4 + (t == v) * 2 + (g == 7); }
 """
 
     def test_values(self):
@@ -2054,6 +2059,14 @@ unsigned t_cmp(unsigned a, unsigned b) { return blt(a, b) * 4 + bge(a, b) * 2 + 
                 want = (a < b_) * 4 + (a >= b_) * 2 + (a > 100)
                 self.assertEqual(p.call("t_cmp", a, b_)[0], want, f"t_cmp({a}, {b_})")
         self.assertIn("BMOV\tUSR0, C", body("blt"))
+        # A constant on each path (compiler issue 35).
+        for t0 in (0, 5, 100):
+            for v in (0, 4, 5, 6, 100, 0xFFFF):
+                ok = not (v < t0 or v == 0)
+                want = ok * 4 + ((v if ok else t0) == v) * 2 + (ok and t0 == 0)
+                self.assertEqual(p.call("t_longer", t0, v)[0], want, f"t_longer({t0}, {v})")
+        self.assertIn("BSET\tUSR0", body("longer"))
+        self.assertIn("BCLR\tUSR0", body("longer"))
         self.assertIn("BMOVN\tUSR0, C", body("bge"))
         self.assertRegex(body("t_bit6"), r"J(N?)B\tUSR0")
 
