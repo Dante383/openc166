@@ -21,7 +21,7 @@ _frexp?F	PROC	FAR
 	MOV	R8, [R0+#52]
 	MOV	R14, [R0+#50]
 	MOV	R12, [R0+#48]
-	MOV	R15, [R0+#46]
+	MOV	R1, [R0+#46]
 	MOV	R7, R0
 	ADD	R7, #56
 	MOV	R6, R8
@@ -35,11 +35,11 @@ _frexp?F	PROC	FAR
 	MOV	[R0+#12], R4
 	MOV	[R0+#10], R4
 	MOV	[R0+#8], R4
-	MOV	[R0+#16], R12
+	MOV	[R0+#18], R12
 	MOV	[R0+#2], R12
-	MOV	[R0+#20], R15
-	MOV	[R0], R15
-	MOV	[R0+#18], R14
+	MOV	[R0+#16], R1
+	MOV	[R0], R1
+	MOV	[R0+#20], R14
 	MOV	[R0+#4], R14
 	MOV	[R0+#6], R8
 	CALLS	SEG ___nedf2, SOF ___nedf2
@@ -48,9 +48,9 @@ _frexp?F	PROC	FAR
 ; %bb.2:                                ; %if.then2.i.i
 	MOV	R4, #0
 	MOV	[R9], R4
-	MOV	R14, [R0+#18]
-	MOV	R12, [R0+#16]
-	MOV	R15, [R0+#20]
+	MOV	R14, [R0+#20]
+	MOV	R12, [R0+#18]
+	MOV	R1, [R0+#16]
 	JMP	cc_UC, ?LBB0_10
 ?LBB0_3:
 	CMP	R6, #0
@@ -61,50 +61,42 @@ _frexp?F	PROC	FAR
 	AND	R10, #2047
 	SUB	R10, #1023
 	MOV	R5, R8
-	MOV	R14, [R0+#18]
-	MOV	R12, [R0+#16]
-	MOV	R15, [R0+#20]
+	MOV	R14, [R0+#20]
+	MOV	R12, [R0+#18]
+	MOV	R1, [R0+#16]
 	JMP	cc_UC, ?LBB0_9
 ?LBB0_5:
 	MOV	R4, #0
-	MOV	R5, [R0+#20]
-	MOV	R3, [R0+#16]
-	MOV	R13, R3
+	MOV	R2, [R0+#16]
+	MOV	R5, R2
 	MOV	R1, [R0+#18]
-	MOV	R11, R1
-	MOV	R10, R8
-?LBB0_6:
-	MOV	R12, R4
-	ADD	R4, #1
-	JB	R10.3, ?LBB0_8
-; %bb.7:                                ; %for.inc.i.i.i.i.i
-	MOV	R14, R5
-	SHR	R14, #15
-	MOV	R15, R13
-	SHL	R15, #1
-	OR	R15, R14
-	SHR	R13, #15
-	MOV	R14, R11
-	SHL	R14, #1
-	OR	R14, R13
-	SHR	R11, #15
-	SHL	R10, #1
-	OR	R10, R11
-	SHL	R5, #1
-	MOV	R13, R15
+	MOV	R10, R1
+	MOV	R14, [R0+#20]
 	MOV	R11, R14
-	CMP	R12, #51
+	MOV	R12, R8
+?LBB0_6:
+	MOV	R13, R4
+	ADD	R4, #1
+	JB	R12.3, ?LBB0_8
+; %bb.7:                                ; %for.inc.i.i.i.i.i
+	SHL	R12, #1
+	BMOV	R12.0, R11.15
+	SHL	R11, #1
+	BMOV	R11.0, R10.15
+	SHL	R10, #1
+	BMOV	R10.0, R5.15
+	SHL	R5, #1
+	CMP	R13, #51
 	JMP	cc_ULT, ?LBB0_6
 ?LBB0_8:
-	MOV	R5, [R0+#20]
-	MOV	[R0+#30], R5
+	MOV	[R0+#30], R2
 	MOV	R5, #0
 	MOV	[R0+#28], R5
 	MOV	[R0+#26], R5
 	MOV	[R0+#24], R5
 	MOV	[R0+#22], R5
-	MOV	[R0+#32], R3
-	MOV	[R0+#34], R1
+	MOV	[R0+#32], R1
+	MOV	[R0+#34], R14
 	MOV	[R0+#36], R8
 	MOV	R10, R0
 	ADD	R10, #22
@@ -129,12 +121,12 @@ _frexp?F	PROC	FAR
 	SHR	R14, R13
 	OR	R14, R12
 	SHL	R11, R4
-	MOV	R15, [R10]
-	MOV	R12, R15
+	MOV	R1, [R10]
+	MOV	R12, R1
 	SHR	R12, #1
 	SHR	R12, R13
 	OR	R12, R11
-	SHL	R15, R4
+	SHL	R1, R4
 	MOV	R10, #64514
 	SUB	R10, R4
 ?LBB0_9:
@@ -145,7 +137,7 @@ _frexp?F	PROC	FAR
 	OR	R8, R5
 	OR	R8, #16352
 ?LBB0_10:
-	MOV	[R7], R15
+	MOV	[R7], R1
 	MOV	[R7+#2], R12
 	MOV	[R7+#4], R14
 	MOV	[R7+#6], R8

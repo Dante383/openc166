@@ -24,23 +24,19 @@ _fmodf:
 	OR	R12, R11
 	JMP	cc_EQ, ?LBB0_10
 ; %bb.1:                                ; %land.lhs.true.i.i.i
-	MOV	R12, R5
-	SHR	R12, #15
 	MOV	R13, R10
 	SHL	R13, #1
-	OR	R13, R12
+	BMOV	R13.0, R5.15
 	MOV	R12, #1
 	CMP	R13, #65279
 	JMP	cc_UGT, ?LBB0_3
 ; %bb.2:                                ; %land.lhs.true.i.i.i
 	MOV	R12, #0
 ?LBB0_3:
-	MOV	R13, R4
-	SHR	R13, #15
-	MOV	R14, R6
-	SHL	R14, #1
-	OR	R14, R13
-	CMP	R14, #65279
+	MOV	R13, R6
+	SHL	R13, #1
+	BMOV	R13.0, R4.15
+	CMP	R13, #65279
 	JMP	cc_UGT, ?LBB0_12
 ; %bb.4:                                ; %land.lhs.true.i.i.i
 	JB	R12.0, ?LBB0_12

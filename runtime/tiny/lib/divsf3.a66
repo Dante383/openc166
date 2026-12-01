@@ -93,23 +93,20 @@ ___divsf3:
 	MOV	R14, R7
 	MOV	R15, R7
 	CALL	___muldi3
-	MOV	R9, [R0+#14]
-	MOV	R8, [R0+#10]
-	MOV	R4, [R0+#12]
-	MOV	R5, R4
-	SHL	R5, #1
-	SHR	R8, #15
-	OR	R8, R5
-	SHR	R4, #15
+	MOV	R8, [R0+#14]
+	MOV	R4, [R0+#10]
+	MOV	R9, [R0+#12]
+	SHL	R8, #1
+	BMOV	R8.0, R9.15
 	SHL	R9, #1
-	OR	R9, R4
+	BMOV	R9.0, R4.15
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R7
 	MOV	[R0], R6
 	MOV	R4, [R0+#28]
 	MOV	[R0+#2], R4
-	MOV	R12, R8
-	MOV	R13, R9
+	MOV	R12, R9
+	MOV	R13, R8
 	MOV	R14, R7
 	MOV	R15, R7
 	CALL	___muldi3
@@ -121,29 +118,26 @@ ___divsf3:
 	SUBC	R13, R4
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R7
-	MOV	[R0+#2], R9
-	MOV	[R0], R8
+	MOV	[R0+#2], R8
+	MOV	[R0], R9
 	MOV	R14, R7
 	MOV	R15, R7
 	CALL	___muldi3
-	MOV	R9, [R0+#14]
-	MOV	R8, [R0+#10]
-	MOV	R4, [R0+#12]
-	MOV	R5, R4
-	SHL	R5, #1
-	SHR	R8, #15
-	OR	R8, R5
-	SHR	R4, #15
+	MOV	R8, [R0+#14]
+	MOV	R4, [R0+#10]
+	MOV	R9, [R0+#12]
+	SHL	R8, #1
+	BMOV	R8.0, R9.15
 	SHL	R9, #1
-	OR	R9, R4
+	BMOV	R9.0, R4.15
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R7
 	MOV	[R0], R6
 	MOV	R6, [R0+#24]
 	MOV	R4, [R0+#28]
 	MOV	[R0+#2], R4
-	MOV	R12, R8
-	MOV	R13, R9
+	MOV	R12, R9
+	MOV	R13, R8
 	MOV	R14, R7
 	MOV	R15, R7
 	CALL	___muldi3
@@ -155,29 +149,24 @@ ___divsf3:
 	SUBC	R13, R4
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R7
-	MOV	[R0+#2], R9
-	MOV	[R0], R8
+	MOV	[R0+#2], R8
+	MOV	[R0], R9
 	MOV	R14, R7
 	MOV	R15, R7
 	CALL	___muldi3
-	MOV	R12, [R0+#10]
+	MOV	R4, [R0+#10]
+	MOV	R12, [R0+#12]
 	MOV	R13, [R0+#14]
-	MOV	R4, [R0+#12]
-	MOV	R5, R4
-	SHR	R5, #15
 	SHL	R13, #1
-	OR	R13, R5
-	SHL	R4, #1
-	SHR	R12, #15
-	OR	R12, R4
+	BMOV	R13.0, R12.15
+	SHL	R12, #1
+	BMOV	R12.0, R4.15
 	ADD	R12, #65524
 	ADDC	R13, #65535
-	MOV	R8, [R0+#30]
-	MOV	R4, R8
-	SHR	R4, #15
 	MOV	R9, R6
+	MOV	R8, [R0+#30]
 	SHL	R9, #1
-	OR	R9, R4
+	BMOV	R9.0, R8.15
 	SHL	R8, #1
 	MOV	[R0+#6], R7
 	MOV	[R0+#4], R7
@@ -225,11 +214,8 @@ ___divsf3:
 	OR	R5, #64
 	JMP	cc_UC, ?LBB0_47
 ?LBB0_10:
-	MOV	R5, R15
-	SHR	R5, #1
-	MOV	R15, R10
-	SHL	R15, #15
-	OR	R15, R5
+	SHR	R15, #1
+	BMOV	R15.15, R10.0
 	SHR	R10, #1
 	MOV	R8, [R0+#30]
 	MOV	R11, R8
@@ -260,10 +246,8 @@ ___divsf3:
 	AND	R5, #127
 	SHL	R13, #7
 	OR	R13, R5
-	MOV	R5, R7
-	SHR	R5, #15
 	SHL	R4, #1
-	OR	R4, R5
+	BMOV	R4.0, R7.15
 	SHL	R7, #1
 	MOV	R10, R13
 	MOV	R13, [R0+#26]
@@ -436,12 +420,10 @@ ___divsf3:
 	MOV	R5, MDL
 	ADD	R5, R12
 	SHL	R5, #1
-	MOV	R12, R11
-	SHR	R12, #15
-	OR	R12, R5
+	BMOV	R5.0, R11.15
 	SHL	R11, #1
 	SUB	R7, R11
-	SUBC	R4, R12
+	SUBC	R4, R5
 ?LBB0_42:
 	MOV	R11, R15
 	AND	R11, #1

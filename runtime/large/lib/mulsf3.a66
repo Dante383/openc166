@@ -75,19 +75,12 @@ ___mulsf3?F	PROC	FAR
 	SUB	R7, #127
 	JB	R4.7, ?LBB0_10
 ; %bb.5:                                ; %if.else79.i
-	MOV	R12, R5
-	SHR	R12, #15
 	SHL	R4, #1
-	OR	R4, R12
-	MOV	R12, R5
-	SHL	R12, #1
-	MOV	R5, R10
-	SHR	R5, #15
-	OR	R5, R12
-	MOV	R12, R11
-	SHR	R12, #15
+	BMOV	R4.0, R5.15
+	SHL	R5, #1
+	BMOV	R5.0, R10.15
 	SHL	R10, #1
-	OR	R10, R12
+	BMOV	R10.0, R11.15
 	SHL	R11, #1
 	CMP	R7, #255
 	JMP	cc_SGE, ?LBB0_11

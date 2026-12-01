@@ -22,14 +22,14 @@ _fmod:
 	MOV	R12, [R0+#72]
 	MOV	R11, [R0+#70]
 	MOV	R13, [R0+#68]
-	MOV	R15, [R0+#66]
+	MOV	R10, [R0+#66]
 	MOV	R6, [R0+#64]
 	MOV	R4, [R0+#62]
 	MOV	R5, [R0+#60]
-	MOV	R10, [R0+#58]
+	MOV	R15, [R0+#58]
 	MOV	R14, R12
 	AND	R14, #32767
-	MOV	R1, R15
+	MOV	R1, R10
 	OR	R1, R11
 	MOV	R2, R13
 	OR	R2, R14
@@ -37,20 +37,16 @@ _fmod:
 	JMP	cc_EQ, ?LBB0_18
 ; %bb.1:                                ; %land.lhs.true.i.i.i
 	MOV	[R0+#24], R10
-	MOV	R1, R13
-	SHR	R1, #15
-	MOV	R2, R11
-	SHL	R2, #1
-	OR	R2, R1
-	CPL	R2
 	MOV	R1, R11
-	SHR	R1, #15
+	SHL	R1, #1
+	BMOV	R1.0, R13.15
+	CPL	R1
 	MOV	R3, R12
 	SHL	R3, #1
-	OR	R3, R1
+	BMOV	R3.0, R11.15
 	MOV	R8, R3
 	XOR	R8, #65503
-	OR	R8, R2
+	OR	R8, R1
 	MOV	R1, #0
 	MOV	R2, #1
 	MOV	R9, R2
@@ -66,17 +62,13 @@ _fmod:
 ; %bb.4:                                ; %land.lhs.true.i.i.i
 	MOV	R3, R9
 ?LBB0_5:
-	MOV	R8, R5
-	SHR	R8, #15
 	MOV	R9, R4
 	SHL	R9, #1
-	OR	R9, R8
+	BMOV	R9.0, R5.15
 	CPL	R9
-	MOV	R8, R4
-	SHR	R8, #15
 	MOV	R7, R6
 	SHL	R7, #1
-	OR	R7, R8
+	BMOV	R7.0, R4.15
 	MOV	R8, R7
 	XOR	R8, #65503
 	OR	R8, R9
@@ -97,22 +89,22 @@ _fmod:
 	JNB	R3.0, ?LBB0_11
 	JMP	cc_UC, ?LBB0_32
 ?LBB0_11:
-	MOV	R10, [R0+#24]
 	MOV	R14, R6
 	JNB	R6.15, ?LBB0_13
 ; %bb.12:
 	XOR	R14, #32768
 ?LBB0_13:
+	MOV	R10, [R0+#24]
 	SHR	R6, #15
 	JNB	R12.15, ?LBB0_15
 ; %bb.14:
 	XOR	R12, #32768
 ?LBB0_15:
-	MOV	[R0+#34], R10
+	MOV	[R0+#34], R15
 	MOV	[R0+#36], R5
 	MOV	[R0+#38], R4
 	MOV	[R0+#40], R14
-	MOV	[R0+#26], R15
+	MOV	[R0+#26], R10
 	MOV	[R0+#28], R13
 	MOV	[R0+#30], R11
 	MOV	[R0+#32], R12
@@ -157,7 +149,7 @@ _fmod:
 	MOV	R12, #0
 	MOV	R13, #1
 	MOV	R11, R13
-	CMP	R10, #0
+	CMP	R15, #0
 	JMP	cc_NE, ?LBB0_20
 ; %bb.19:                               ; %if.end.thread.i.i.i
 	MOV	R11, R12
@@ -200,7 +192,7 @@ _fmod:
 	MOV	R12, #0
 	MOV	R1, #1
 	MOV	R3, R1
-	MOV	R10, [R0+#24]
+	MOV	R10, R15
 	JMP	cc_NE, ?LBB0_34
 ; %bb.33:                               ; %if.end.i.i.i
 	MOV	R3, R12
@@ -243,7 +235,7 @@ _fmod:
 	MOV	R9, #0
 	MOV	R8, #1
 	MOV	R3, R8
-	CMP	R15, #0
+	MOV	R15, [R0+#24]
 	JMP	cc_NE, ?LBB0_47
 ; %bb.46:                               ; %if.end.i.i.i
 	MOV	R3, R9

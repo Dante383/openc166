@@ -1806,6 +1806,9 @@ int smid(int a, int b) { return (int)((long)a * b >> 8); }
 unsigned hib(unsigned a, unsigned b) { return a * b >> 8; }
 int shib(int a, int b) { return a * b >> 8; }
 unsigned mdhb(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 24); }
+unsigned q15(unsigned a, unsigned b) { return (unsigned)((ul)a * b >> 15); }
+int s15(int a, int b) { return (int)((long)a * b >> 15); }
+unsigned h1(unsigned a, unsigned b) { return (unsigned)(((ul)b << 16 | a) >> 1); }
 ul sq(unsigned a) { return (ul)a * a + 3; }
 unsigned midsq(unsigned a) { return (unsigned)(sq(a) >> 8); }
 unsigned sat(unsigned a, unsigned b)
@@ -1834,6 +1837,9 @@ int sgn(int a, unsigned b)
                 self.assertEqual(p.call("hib", a, b)[0], (pr & M) >> 8)
                 self.assertEqual(p.call("shib", a, b)[0], (s16(pr & M) >> 8) & M)
                 self.assertEqual(p.call("mdhb", a, b)[0], pr >> 24)
+                self.assertEqual(p.call("q15", a, b)[0], (pr >> 15) & M)
+                self.assertEqual(p.call("s15", a, b)[0], (sp >> 15) & M)
+                self.assertEqual(p.call("h1", a, b)[0], ((b << 16 | a) >> 1) & M)
                 self.assertEqual(p.call("sat", a, b)[0], M if pr >> 24 else (pr >> 8) & M)
                 m = (abs(s16(a)) & M) * b >> 8
                 self.assertEqual(p.call("sgn", a, b)[0], (-m if s16(a) < 0 else m) & M, f"sgn({a:#x}, {b:#x})")
@@ -1844,6 +1850,7 @@ int sgn(int a, unsigned b)
             self.assertNotIn("SHL", body(f))
         self.assertIn("MOVBZ\tR4, 0FE0FH", body("hib"))
         self.assertIn("MOVBS\tR4, 0FE0FH", body("shib"))
+        self.assertRegex(body("q15"), r"SHL\tR\d+, #1\n\tBMOV\tR\d+\.0, R\d+\.15")
         self.assertRegex(body("midsq"), r"MOVB\tRL4, RH4\n\tMOVB\tRH4, RL5")
 
 

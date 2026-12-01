@@ -64,10 +64,8 @@ _frexpf?F	PROC	FAR
 ; %bb.9:                                ;   in Loop: Header=BB0_6 Depth=1
 	MOV	R12, #0
 ?LBB0_10:
-	MOV	R13, R10
-	SHR	R13, #15
 	SHL	R11, #1
-	OR	R11, R13
+	BMOV	R11.0, R10.15
 	SHL	R10, #1
 	ADD	R4, #1
 	JB	R12.0, ?LBB0_6
