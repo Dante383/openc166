@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// On-chip peripherals: ASC0, the CAPCOM timers and the A/D converter.
+// On-chip peripherals: ASC0, the CAPCOM timers, the GPT2 timers and the A/D converter.
 #include "doctest.h"
 #include "helpers.hpp"
 
@@ -105,6 +105,69 @@ TEST_CASE("ASC0: host input is replayed by reverse execution") {
     d.goto_instruction(end);
     CHECK(m->gpr(4) == 7);
     CHECK(asc->take_output().empty());
+}
+
+TEST_CASE("GPT2: T6 counts down and reloads from CAPREL") {
+    // T6 at fCPU / 2^(3 + 2) = fCPU / 32, counting down, T6SR: reloads 499
+    // from CAPREL on every underflow, one period = 500 * 32 cycles (the OS
+    // clock of the Bosch boot ROMs). The loop counts T6IR in R4.
+    auto m = load("MOV CAPREL, #499\nMOV T6, #100\nMOV T6CON, #80C3H\n"
+                  "L: JNB T6IR, L\nBCLR T6IR\nADD R4, #1\nJMPR cc_UC, L\n");
+    auto* g = m->find_device<Gpt2>();
+    REQUIRE(g);
+    m->run(4);
+    const std::uint64_t c1 = m->cycles();
+    const std::uint16_t v1 = g->value(*m, 1);
+    CHECK(v1 <= 100);
+    m->run(200);
+    const std::uint64_t c2 = m->cycles();
+    const std::uint16_t v2 = g->value(*m, 1);
+    const auto ticks = static_cast<std::int64_t>((c2 - c1) / 32);
+    CHECK(static_cast<std::int64_t>(v1) - static_cast<std::int64_t>(v2) >= ticks - 1);
+    CHECK(static_cast<std::int64_t>(v1) - static_cast<std::int64_t>(v2) <= ticks + 1);
+    // About 101 ticks to the first underflow, then one every 500 ticks.
+    while (m->cycles() < c1 + 101 * 32 + 10 * 500 * 32 + 1000) m->run(100);
+    CHECK(m->gpr(4) >= 10);
+    CHECK(m->gpr(4) <= 11);
+    CHECK(g->value(*m, 1) <= 499);
+}
+
+TEST_CASE("GPT2: T5 counts up and overflows to 0000H; T6 stops and holds") {
+    // T5 at fCPU / 4 from 0FFF0H: overflow after 16 * 4 cycles, no reload.
+    auto m = load("MOV T5, #0FFF0H\nMOV T5CON, #0040H\nMOV T6, #1234H\nMOV T6CON, #0040H\n"
+                  "W: JNB T5IR, W\nBCLR T6R\nMOV R5, T6\nL: JMPR cc_UC, L\n");
+    auto* g = m->find_device<Gpt2>();
+    m->run(200);
+    CHECK((m->sfr_get(0xFF66) & 0x80) != 0);  // T5IR
+    CHECK(g->value(*m, 0) < 0x1000);           // wrapped, counting on from 0000H
+    const std::uint16_t held = g->value(*m, 1);
+    CHECK(held > 0x1234);
+    CHECK(m->gpr(5) == held);
+    m->run(100);
+    CHECK(g->value(*m, 1) == held);            // stopped
+    CHECK((m->sfr_get(0xFF68) & 0x80) == 0);   // no T6IR
+}
+
+TEST_CASE("GPT2: the debugger sees and sets T6 as the CPU does") {
+    // sfr_peek gives the running count an instruction reads; sfr_poke of
+    // T6CON stops the timer and of T6 sets a count that is held.
+    auto m = load("MOV T6, #1000H\nMOV T6CON, #0040H\nL: JMPR cc_UC, L\n");
+    auto* g = m->find_device<Gpt2>();
+    REQUIRE(g);
+    m->run(100);
+    const std::uint16_t t = m->sfr_peek(0xFE48);
+    CHECK(t > 0x1000);
+    CHECK(t == g->value(*m, 1));
+    m->sfr_poke(0xFF48, 0x0000);  // T6CON: T6R = 0
+    const std::uint16_t held = m->sfr_peek(0xFE48);
+    m->run(100);
+    CHECK(m->sfr_peek(0xFE48) == held);
+    m->sfr_poke(0xFE48, 0x1234);
+    CHECK(m->sfr_peek(0xFE48) == 0x1234);
+    CHECK(g->value(*m, 1) == 0x1234);
+    m->sfr_poke(0xFF48, 0x0040);  // running again, from 1234H
+    m->run(100);
+    CHECK(m->sfr_peek(0xFE48) > 0x1234);
 }
 
 TEST_CASE("CAPCOM timers: T1 counts and overflows with reload") {

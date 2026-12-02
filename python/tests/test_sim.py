@@ -336,6 +336,29 @@ class SimulatorTest(unittest.TestCase):
         s.sfr["T1"] = 0x1234              # a count written is held
         self.assertEqual(s.sfr["T1"], 0x1234)
 
+    def test_gpt2_timer_from_the_debugger(self):
+        # The same for GPT2: sfr["T6"] is the count MOV R0, T6 reads, and
+        # T6CON set from the debugger starts and stops T6.
+        s = self.s
+        s.cont(10)
+        s.sfr["T6CON"] = 0x0040           # T6R: T6 counts up, fCPU / 4
+        s.cont(400)
+        t = s.sfr["T6"]
+        self.assertGreater(t, 0)
+        self.assertEqual(s.read16(0xFE48), t)
+        s.sfr["T6CON"] = 0                # stopped
+        held = s.sfr["T6"]
+        s.cont(400)
+        self.assertEqual(s.sfr["T6"], held)
+        pc = s.pc
+        s.write(0xF600, bytes.fromhex("F2F048FE"))  # MOV R0, T6
+        s.pc = 0xF600
+        s.step()
+        self.assertEqual(s.r[0], held)
+        s.pc = pc
+        s.sfr["T6"] = 0x1234              # a count written is held
+        self.assertEqual(s.sfr["T6"], 0x1234)
+
     def test_python_device(self):
         s = self.s
         writes = []
