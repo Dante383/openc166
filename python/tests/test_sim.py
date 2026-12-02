@@ -296,6 +296,21 @@ class SimulatorTest(unittest.TestCase):
         s.write(0x0000, bytes.fromhex("e6f43412"))  # MOV R4, #1234H
         s.step()
         self.assertEqual(s.r[4], 0x1234)
+        # and after a snapshot is loaded, as the snapshot has it
+        s.pc = 0
+        s.step()
+        s.load(snap)
+        s.pc = 0
+        s.r[4] = 0
+        s.step()
+        self.assertNotEqual(s.r[4], 0x1234)
+        # a small write or a load costs about what it copies: dropping the
+        # decode cache is not a pass over it (it was about 0.4 ms each)
+        t = time.perf_counter()
+        for _ in range(2000):
+            s.write(0xFC60, b"\0\0")
+            s.load(snap)
+        self.assertLess(time.perf_counter() - t, 0.4)
 
     def test_python_device(self):
         s = self.s

@@ -167,7 +167,7 @@ void Machine::set_chip_select(int cs, std::shared_ptr<Device> d) {
     if (cs < 0 || cs > 4) throw std::invalid_argument("chip select must be 0..4");
     add_device(d);
     board_.chip_selects[static_cast<std::size_t>(cs)] = std::move(d);
-    std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+    drop_decode_cache();
 }
 
 void Machine::reset(ResetKind kind) {
@@ -213,7 +213,7 @@ void Machine::reset(ResetKind kind) {
     for (auto& d : devices_) d->reset(kind == ResetKind::PowerOn);
     wdt_enabled_ = true;
     watchdog_reload();
-    std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+    drop_decode_cache();
 }
 
 // ---- SFRs ------------------------------------------------------------------
@@ -437,9 +437,16 @@ void Machine::bus_write16(Addr a, std::uint16_t v) {
     bus_write8(a + 1, static_cast<std::uint8_t>(v >> 8));
 }
 
+void Machine::drop_decode_cache() {
+    if (++code_gen_ == 0) {   // wrapped: entries of generation 0 would be valid
+        std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+        code_gen_ = 1;
+    }
+}
+
 void Machine::invalidate_code() {
     if (poking_) return;
-    std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+    drop_decode_cache();
 }
 
 std::uint8_t Machine::read8(Addr a) {
@@ -769,13 +776,13 @@ void Machine::load(const Snapshot& s, bool replay) {
     if (SfrHook* h = hook(reg::SYSCON)) h->readonly_mask = einit_ ? 0x1FFF : 0;
     irq_dirty_ = true;
     stop_pending_ = Stop::None;
-    std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+    drop_decode_cache();
 }
 
 std::optional<dis::Insn> Machine::decode_at(Addr a) {
     a &= 0xFFFFFF;
     CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCache];
-    if (c.valid && c.addr == a) return c.insn;
+    if (c.valid && c.gen == code_gen_ && c.addr == a) return c.insn;
     std::uint8_t b[4];
     for (int i = 0; i < 4; ++i) b[i] = peek8((a & 0xFF0000) | ((a + static_cast<Addr>(i)) & 0xFFFF));
     auto insn = dis::decode(b, 4, board_.cpu);
@@ -785,6 +792,7 @@ std::optional<dis::Insn> Machine::decode_at(Addr a) {
         c.addr = a;
         c.insn = *insn;
         c.valid = true;
+        c.gen = code_gen_;
     }
     return insn;
 }

@@ -491,8 +491,14 @@ private:
         Addr addr = 0xFFFFFFFF;
         dis::Insn insn;
         bool valid = false;
+        std::uint32_t gen = 0;    // valid only while it is code_gen_
     };
     std::vector<CachedInsn> decode_cache_;
+    // Dropping every cached instruction is a new generation, not a pass over
+    // the cache: poke() and load() did that pass each time (about 0.4 ms),
+    // whatever they wrote.
+    std::uint32_t code_gen_ = 1;
+    void drop_decode_cache();
     bool poking_ = false;         // inside poke(): invalidate_code() once at the end
     void poke8_raw(Addr a, std::uint8_t v);
 
