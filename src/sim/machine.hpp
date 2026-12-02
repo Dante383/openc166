@@ -168,18 +168,27 @@ protected:
 
 // A device whose behaviour comes from callbacks (the Python binding uses it
 // for board devices written in Python). It keeps no snapshot state.
+// on_read/on_write are the bus accesses of the CPU and PEC. on_peek/on_poke
+// are the accesses without side effects: instruction fetch, PEC pointers and
+// the debugger's memory reads and writes. Without on_peek they read 0FFH,
+// without on_poke they are ignored, so a device whose reads have side
+// effects (a FIFO, a status register cleared by reading) stays safe.
 class CallbackDevice final : public Device {
 public:
     std::string device_name;
     std::function<std::uint8_t(Addr)> on_read;
     std::function<void(Addr, std::uint8_t)> on_write;
+    std::function<std::uint8_t(Addr)> on_peek;
+    std::function<void(Addr, std::uint8_t)> on_poke;
     std::string name() const override { return device_name; }
     std::uint8_t read8(Addr a) override { return on_read ? on_read(a) : 0xFF; }
     void write8(Addr a, std::uint8_t v) override {
         if (on_write) on_write(a, v);
     }
-    std::uint8_t peek8(Addr) override { return 0xFF; }
-    void poke8(Addr, std::uint8_t) override {}
+    std::uint8_t peek8(Addr a) override { return on_peek ? on_peek(a) : 0xFF; }
+    void poke8(Addr a, std::uint8_t v) override {
+        if (on_poke) on_poke(a, v);
+    }
 };
 
 // ---- SFR hooks -------------------------------------------------------------

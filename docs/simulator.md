@@ -179,6 +179,11 @@ built-in board or the path of a file:
 
 Devices written in Python go on a chip select with `Simulator.attach()`;
 they are not part of snapshots, so reverse execution does not replay them.
+`read` and `write` serve the CPU and PEC transfers. The accesses that must
+not have side effects (instruction fetch, PEC pointers, and `read()`/`write()`
+from a script or the debugger) go to the optional `peek` and `poke`; without
+them they read 0FFH and are ignored. A RAM in Python passes the same
+functions for both, and code runs from it only with a `peek`.
 
 ### Findings on the 5WY19
 

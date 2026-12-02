@@ -252,6 +252,7 @@ _declare("oc166_sim_capcom_edge", _int, _p, _int, _int)
 _declare("oc166_sim_capcom_output", _int, _p, _int)
 _declare("oc166_sim_set_ssc_handler", _int, _p, SSC_FN, ctypes.c_void_p)
 _declare("oc166_sim_set_chip_select", _int, _p, _int, _str, READ_FN, WRITE_FN, ctypes.c_void_p)
+_declare("oc166_sim_set_chip_select_ex", _int, _p, _int, _str, READ_FN, WRITE_FN, READ_FN, WRITE_FN, ctypes.c_void_p)
 
 if lib.oc166_api_version() != API_VERSION:
     raise ImportError(

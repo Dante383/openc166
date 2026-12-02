@@ -852,15 +852,25 @@ class Simulator:
         read: Optional[Callable[[int], int]] = None,
         write: Optional[Callable[[int, int], None]] = None,
         name: str = "python",
+        peek: Optional[Callable[[int], int]] = None,
+        poke: Optional[Callable[[int, int], None]] = None,
     ) -> None:
         """Puts a device written in Python on chip select 0..4: read(address)
         returns a byte, write(address, value) receives one. Its state is not
-        part of snapshots."""
+        part of snapshots.
+
+        peek(address) and poke(address, value) are the accesses without side
+        effects: instruction fetch, PEC pointers and read()/write() of this
+        class. Without peek they read 0FFH, without poke they are ignored. For
+        plain memory pass the same functions as read and write; code runs from
+        the device only with a peek."""
         r = _native.READ_FN(lambda _u, a: (read(a) & 0xFF) if read else 0xFF)
         w = _native.WRITE_FN(lambda _u, a, v: write(a, v) if write else None)
-        if _lib.oc166_sim_set_chip_select(self._h, chip_select, name.encode(), r, w, None) != 0:
+        p = _native.READ_FN(lambda _u, a: peek(a) & 0xFF) if peek else _native.READ_FN()
+        q = _native.WRITE_FN(lambda _u, a, v: poke(a, v)) if poke else _native.WRITE_FN()
+        if _lib.oc166_sim_set_chip_select_ex(self._h, chip_select, name.encode(), r, w, p, q, None) != 0:
             raise SimulatorError("cannot attach a device to CS{}".format(chip_select))
-        self._devices.append((r, w))
+        self._devices.append((r, w, p, q))
 
     # ---- options and diagnostics
     def _option(self, name: str, value: bool) -> None:

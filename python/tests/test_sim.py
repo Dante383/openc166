@@ -348,6 +348,42 @@ class SimulatorTest(unittest.TestCase):
         s.step()
         self.assertEqual(s.r[5], 0xA55A)
 
+    def test_python_device_without_peek(self):
+        # Debugger accesses must not reach read/write (they may have side
+        # effects): reads give 0FFH, writes are dropped.
+        s = self.s
+        calls = []
+        s.attach(1, read=lambda a: calls.append(("r", a)) or 0x5A,
+                 write=lambda a, v: calls.append(("w", a, v)), name="fifo")
+        s.sfr["ADDRSEL1"] = 0x00A0  # 4 KB at 0A000H
+        s.sfr["BUSCON1"] = 0x0400  # BUSACT1
+        self.assertEqual(s.read(0xA000, 2), b"\xff\xff")
+        s.write(0xA000, b"\x12")
+        self.assertEqual(calls, [])
+
+    def test_python_device_peek_poke(self):
+        # A RAM in Python: debugger reads and writes reach it, and code runs
+        # from it (instruction fetch is a peek).
+        s = self.s
+        mem = bytearray(0x1000)
+        rd = lambda a: mem[a & 0xFFF]
+        wr = lambda a, v: mem.__setitem__(a & 0xFFF, v)
+        s.attach(1, read=rd, write=wr, peek=rd, poke=wr, name="ram")
+        s.sfr["ADDRSEL1"] = 0x00A0  # 4 KB at 0A000H
+        s.sfr["BUSCON1"] = 0x0400  # BUSACT1
+        s.write(0xA000, bytes.fromhex("e6f43412"))  # MOV R4, #1234H
+        self.assertEqual(mem[:4], bytes.fromhex("e6f43412"))
+        self.assertEqual(s.read(0xA000, 4), bytes.fromhex("e6f43412"))
+        s.pc = 0xA000
+        s.step()
+        self.assertEqual(s.r[4], 0x1234)
+        self.assertEqual(s.pc, 0xA004)
+        # A changed instruction is fetched again after a debugger write.
+        s.write(0xA000, bytes.fromhex("e6f47856"))  # MOV R4, #5678H
+        s.pc = 0xA000
+        s.step()
+        self.assertEqual(s.r[4], 0x5678)
+
     def test_unmodelled(self):
         s = self.s
         s.cont(100)
