@@ -71,6 +71,7 @@ bool match(const Form& f, const std::uint8_t* bytes, std::size_t avail, Insn& ou
             shift -= p.width;
             const std::uint32_t mask = (1u << p.width) - 1;
             const std::uint32_t v = (static_cast<std::uint32_t>(bytes[i]) >> shift) & mask;
+            if (p.operand == isa::kIgnore) continue;   // "xx": any value
             if (p.operand == isa::kLiteral) {
                 if (v != p.literal) return false;
                 continue;

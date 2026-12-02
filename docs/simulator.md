@@ -196,6 +196,12 @@ they are not part of snapshots, so reverse execution does not replay them.
 
 ## What the core models, and how closely
 
+- The ignored 4th byte of the `reg,#data8` forms (ADDB, ADDCB, SUBB, SUBCB,
+  CMPB, XORB, ANDB, ORB, MOVB: opcodes 07H..77H, E7H) is ignored as on the
+  chip: the manual writes them `op RR ## xx`, and Bosch compilers put 0FFH
+  there. The assembler writes 00H; the disassembler decodes any value and,
+  as for every instruction whose text would not reassemble to the same
+  bytes, lists a non-zero byte as `DB`.
 - The whole instruction set, decoded from `src/isa/c166.tbl`. Flags follow
   the instruction set manual; an instruction that writes PSW itself
   (`POP PSW`, `BCLR PSW.3`) keeps the value written, not its flag
