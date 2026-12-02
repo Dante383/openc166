@@ -1809,6 +1809,38 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class AddCarryConstTest(unittest.TestCase):
+    """x + k overflowing, tested as the ADD's carry with no compare of the
+    sum with x (compiler issue 26 as written in Div_Ratio_U8_Sat)."""
+
+    SRC = r"""
+unsigned char ratio(unsigned a, unsigned b)
+{
+    unsigned q = (unsigned)(((unsigned long)a << 16) / b);
+    if (__builtin_add_overflow(q, 0x80U, &q)) return 0xFF;
+    return q >> 8;
+}
+unsigned sum_below(unsigned q) { unsigned s = q + 1000; return q > s ? 0xFFFF : s; }
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        asm = p.asm[-1][1]
+        body = asm.split("_ratio?F")[1].split("ENDP")[0]
+        self.assertIn("ADD\tR4, #128", body)
+        self.assertNotIn("CMP", body)
+        for a, b in ((1, 2), (0x7F, 0x80), (0x7FC0, 0x8000), (0xFFFF, 0xFFFF), (5, 0x1000), (0xFF7F, 0xFFFF)):
+            if a >= b:
+                continue
+            q = (a << 16) // b
+            want = 0xFF if q + 0x80 > 0xFFFF else ((q + 0x80) >> 8) & 0xFF
+            self.assertEqual(p.call("ratio", a, b)[0] & 0xFF, want, (a, b))
+        for q in (0, 1, 0xFC17, 0xFC18, 0xFC19, 0xFFFF):
+            want = 0xFFFF if q + 1000 > 0xFFFF else q + 1000
+            self.assertEqual(p.call("sum_below", q)[0], want, q)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class BitCountTest(unittest.TestCase):
     """__builtin_clz is PRIOR (16 for 0 tested apart), __builtin_ctz the
     PRIOR of the lowest set bit, __builtin_clzl the high word's or 16 plus
