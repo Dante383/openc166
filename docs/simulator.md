@@ -242,7 +242,9 @@ they are not part of snapshots, so reverse execution does not replay them.
   `SSCRIR`, the reply from a script (`on_ssc(reply)`, given the word sent
   and port P6 for the chip selects) or 0000H.
 - **A/D converter**: single, continuous and scan conversions of 10-bit
-  values set from scripts (`set_adc`), 250 cycles each.
+  values set from scripts (`set_adc`), 250 cycles each. Setting ADST
+  while a conversion runs aborts it and starts again with the new ADCON,
+  as the C167CR User's Manual describes.
 - **Flash** on a chip select: the AMD command set, see
   [boards.md](boards.md#flash).
 - Not yet: GPT1/GPT2, PWM, CAN (logged storage), ports (logged storage).
