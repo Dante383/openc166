@@ -142,6 +142,15 @@ An AMD-style flash chip with its command set:
   bit while programming, 0 while erasing), DQ6 toggling, DQ3 (the erase has
   started), DQ2 toggling in the sectors being erased.
 
+| Model | Device ID (word mode) | Sectors, from address 0 |
+|---|---|---|
+| `am29f400bb` | 22ABH | 16, 8, 8, 32 KB, then 7 x 64 KB |
+| `am29f400bt` | 2223H | 7 x 64 KB, then 32, 8, 8, 16 KB |
+| `am29f800bb` | 2258H | 16, 8, 8, 32 KB, then 15 x 64 KB |
+| `am29f800bt` | 22D6H | 15 x 64 KB, then 32, 8, 8, 16 KB |
+
+The manufacturer ID is 0001H (AMD).
+
 The operations take virtual time, and their state and the array are part of
 snapshots, so reverse execution steps back over a flash write. A write
 outside a command is reported as unmodelled. Not modelled: erase suspend
@@ -150,7 +159,7 @@ limit exceeded).
 
 | Member | |
 |---|---|
-| `model` | **required**: `am29f400bb` or `am29f400bt` (512 KB, bottom or top boot block) |
+| `model` | **required**: `am29f400bb` or `am29f400bt` (512 KB), `am29f800bb` or `am29f800bt` (1 MB, as in Bosch ME7.x); `bb`/`bt` = bottom or top boot block |
 | `image`, `offset`, `fill`, `mask` | as for `rom`; the size is the chip's |
 | `bus_width` | 16 (default) or 8 |
 | `program_us` | time to program a word; default 12 |

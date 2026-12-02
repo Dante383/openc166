@@ -185,9 +185,9 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
         allow(dev, {"device", "name", "model", "image", "offset", "fill", "mask", "bus_width", "program_us",
                     "sector_erase_ms", "chip_erase_ms"});
         const Value* model = dev.find("model");
-        if (!model) fail(dev, "a flash needs \"model\" (am29f400bb or am29f400bt)");
+        if (!model) fail(dev, "a flash needs \"model\" (am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
         auto geometry = Flash::model(lower(model->as_string()));
-        if (!geometry) fail(*model, "unknown flash model '" + model->as_string() + "' (expected am29f400bb or am29f400bt)");
+        if (!geometry) fail(*model, "unknown flash model '" + model->as_string() + "' (expected am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
         std::uint64_t size = 0;
         for (const auto& [off, len] : geometry->sectors) size = std::max<std::uint64_t>(size, off + len);
         auto data = contents(dev, src, size, false);
