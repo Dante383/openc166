@@ -214,11 +214,13 @@ struct InterruptSource {
 };
 
 struct Region {
-    static constexpr int kAlways = -1, kXpenOnly = -2;
+    static constexpr int kAlways = -1, kXpenOnly = -2, kRomen = -3;
     Addr start = 0;
     Addr size = 0;
     // Enabled by this XPERCON bit (and SYSCON.XPEN); kXpenOnly: by SYSCON.XPEN
-    // alone (C167CR); kAlways: always.
+    // alone (C167CR); kAlways: always; kRomen: the on-chip mask ROM, mapped
+    // while SYSCON.ROMEN (bit 10) is set, in segment 0 or, with SYSCON.ROMS1
+    // (bit 12), in segment 1 ('start' is its segment-0 address).
     int xpercon_bit = kAlways;
     std::shared_ptr<Device> device;
 };

@@ -194,3 +194,30 @@ TEST_CASE("flash: sector and chip erase, snapshots") {
     CHECK(m->peek8(0x7FFFF) == 0xFF);
     CHECK(m->peek8(0x00000) == 0xFF);
 }
+
+TEST_CASE("boards: the on-chip mask ROM (\"irom\") follows SYSCON.ROMEN and ROMS1") {
+    BoardSource src;
+    src.base_dir = "dir";
+    src.read_file = [](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+        if (path == "dir/irom.bin") return std::vector<std::uint8_t>(0x8000, 0xA5);
+        return std::nullopt;
+    };
+    BoardConfig cfg = load_board(R"({
+        "chip": "c167cr",
+        "reset": {"syscon": "0x0400"},
+        "irom": {"image": "irom.bin"},
+        "chip_selects": {"cs0": {"device": "rom", "size": "1M", "fill": "0x3C"}}
+    })", src);
+    auto m = machine(cfg);
+    CHECK(m->read16(0x0000) == 0xA5A5);    // ROMEN set at reset: the IROM
+    CHECK(m->read16(0x7FFE) == 0xA5A5);
+    CHECK(m->read16(0x8000) == 0x3C3C);    // past its 32 KB: the external bus
+    CHECK(m->read16(0x10000) == 0x3C3C);
+    m->sfr_set(reg::SYSCON, 0x1400);  // ROMS1: segment 1
+    CHECK(m->read16(0x0000) == 0x3C3C);
+    CHECK(m->read16(0x10000) == 0xA5A5);
+    m->sfr_set(reg::SYSCON, 0x0000);  // ROMEN clear: gone
+    CHECK(m->read16(0x0000) == 0x3C3C);
+    CHECK(m->read16(0x10000) == 0x3C3C);
+    CHECK(error_of(R"({"chip": "c167cr", "irom": {"size": "128K"}})").find("64 KB") != std::string::npos);
+}

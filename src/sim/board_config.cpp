@@ -226,7 +226,7 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
         const Value root = json::parse(text);
         if (!root.is_object()) fail(root, "a board file is a JSON object");
         allow(root, {"format", "version", "name", "description", "chip", "clock_hz", "reset", "chip_selects",
-                     "inputs", "ssc", "options"});
+                     "irom", "inputs", "ssc", "options"});
         if (const Value* fmt = root.find("format"); fmt && fmt->as_string() != "openc166-board")
             fail(*fmt, "not an openc166 board file");
         if (const Value* ver = root.find("version"); ver && ver->as_int() != 1)
@@ -257,6 +257,19 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
             word("buscon0", b.buscon0_reset);
             word("rp0h", b.rp0h_reset);
             word("xpercon", b.xpercon_reset);
+        }
+        // The on-chip mask ROM (C167CR-4RM and similar): mapped at 0 (or in
+        // segment 1 with SYSCON.ROMS1) while SYSCON.ROMEN is set, which the EA
+        // pin sets at reset ("reset": {"syscon": "0x0400"}). It outranks the
+        // external bus like XRAM does.
+        if (const Value* irom = root.find("irom")) {
+            allow(*irom, {"image", "offset", "size", "fill"});
+            auto data = contents(*irom, src, std::nullopt, true);
+            if (data.size() > 0x10000) fail(*irom, "the internal ROM is at most 64 KB");
+            const Addr size = static_cast<Addr>(data.size());
+            const Addr mask = mask_for(data.size());
+            b.internal.insert(b.internal.begin(),
+                              Region{0, size, Region::kRomen, std::make_shared<Rom>("IROM", std::move(data), mask)});
         }
         if (const Value* css = root.find("chip_selects")) {
             allow(*css, {"cs0", "cs1", "cs2", "cs3", "cs4"});

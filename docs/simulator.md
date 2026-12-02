@@ -217,6 +217,8 @@ they are not part of snapshots, so reverse execution does not replay them.
   SYSCON's configuration bits lock at EINIT.
 - Chip selects from ADDRSELx/BUSCONx (BUSACT), with ADDRSEL2 and 4 taking
   priority over 1 and 3.
+- The on-chip mask ROM, when the board gives one (`irom`, see
+  [boards.md](boards.md#on-chip-rom)), mapped by SYSCON.ROMEN and ROMS1.
 - Time: 2 cycles per instruction word, +2 for a taken branch, MUL 10, DIV
   20. No wait states. Peripherals schedule events on this clock; nothing
   reads host time, so runs are reproducible.

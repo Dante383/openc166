@@ -64,6 +64,7 @@ or `MHz` (`"24MHz"`). Underscores are ignored (`"0x7_FFFF"`).
 | `chip` | **required**: `c166`, `c167`, `c167cr` or `c167cs` |
 | `clock_hz` | fCPU; default 25 MHz. Every peripheral times itself from it |
 | `reset` | register values the chip latches at reset |
+| `irom` | the on-chip mask ROM (see below) |
 | `chip_selects` | the external devices, `cs0` .. `cs4` |
 | `inputs` | default input values |
 | `ssc` | the SSC's default reply |
@@ -95,6 +96,24 @@ configuration pins) and the XPERCON reset value:
 | `buscon0` | 0000H |
 | `rp0h` | 0FFH |
 | `xpercon` | the chip's |
+
+## On-chip ROM
+
+Chips with a mask ROM (C167CR-4RM and similar, as in Bosch ME7.x and
+EDC15 ECUs) run their reset and bootstrap code from it. `irom` gives its
+contents, with the members of `rom` (`image`, `offset`, `size`, `fill`), at
+most 64 KB:
+
+```jsonc
+"irom":  { "image": "irom.bin" },        // 32 KB dumped from the chip
+"reset": { "syscon": "0x0400" }          // ROMEN: EA pin high at reset
+```
+
+The ROM is mapped while SYSCON.ROMEN (bit 10) is set: at 0, or in segment 1
+(10000H) with SYSCON.ROMS1 (bit 12). There it outranks the external bus, as
+XRAM does; with ROMEN clear the external bus (CS0) answers at 0 instead.
+ROMEN comes from the EA pin at reset, so a board that starts in the ROM sets
+it in `reset.syscon`; the code can change ROMEN and ROMS1 until EINIT.
 
 ## Chip selects
 

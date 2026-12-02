@@ -356,7 +356,15 @@ void Machine::install_core_hooks() {
 bool Machine::internal(Addr a, Region** region) {
     const bool xpen = sfr_get(reg::SYSCON) & 0x0004;
     const std::uint16_t xpercon = sfr_get(reg::XPERCON);
+    const std::uint16_t syscon = sfr_get(reg::SYSCON);
     for (auto& r : board_.internal) {
+        if (r.xpercon_bit == Region::kRomen) {
+            if (!(syscon & 0x0400)) continue;                          // ROMEN
+            const Addr base = r.start + ((syscon & 0x1000) ? 0x10000 : 0);  // ROMS1
+            if (a < base || a >= base + r.size) continue;
+            *region = &r;
+            return true;
+        }
         if (a < r.start || a >= r.start + r.size) continue;
         if (r.xpercon_bit >= 0 && !(xpen && (xpercon >> r.xpercon_bit) & 1)) continue;
         if (r.xpercon_bit == Region::kXpenOnly && !xpen) continue;
