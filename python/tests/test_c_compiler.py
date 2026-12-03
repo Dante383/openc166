@@ -13,6 +13,7 @@ the user stack in R0, the return address on the system stack.
 
 import math
 import os
+import random
 import re
 import struct
 import subprocess
@@ -415,6 +416,90 @@ unsigned long sum_table(void) { return sum(table, 3); }
 
     def test_O2(self):
         self.check("-O2")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class RuntimeDivisionTest(unittest.TestCase):
+    """32-bit division and remainder in the runtime (__udivsi3, __umodsi3,
+    __divsi3, __modsi3): a divisor below 10000H takes the hardware divider
+    (DIVU, then DIVLU), any other divisor and 0 the shift and subtract
+    loop. Results as C's: truncated toward zero, the remainder with the
+    dividend's sign; x / 0 gives 0FFFFFFFFH and x % 0 gives x, as before."""
+
+    SOURCE = r"""
+long sdiv(long a, long b) { return a / b; }
+long smod(long a, long b) { return a % b; }
+unsigned long udiv(unsigned long a, unsigned long b) { return a / b; }
+unsigned long umod(unsigned long a, unsigned long b) { return a % b; }
+"""
+
+    UNSIGNED = [
+        (0, 1), (1, 1), (0xFFFFFFFF, 1), (0xFFFFFFFF, 0xFFFF), (0xFFFFFFFF, 0x10000),
+        (0xFFFFFFFF, 0x10001), (0xFFFFFFFF, 0xFFFFFFFF), (5, 7), (0x1234, 0x5678),
+        (0x0000FFFF, 0xFFFF), (0x00012345, 0x2), (0x0001FFFF, 0xFFFF),
+        (0x7FFF0000, 0x8000), (0x8000_0000, 3), (4000000000, 3), (4000000000, 7),
+        (123456789, 1000), (0xFFFE0001, 0xFFFF), (0x00010000, 0x10000),
+        (0xDEADBEEF, 0x00ABCDEF), (0xDEADBEEF, 0x0000BEEF),
+    ]
+    SIGNED = [
+        (-1000000, 7), (1000000, -7), (-1000000, -7), (-7, 2), (7, -2), (-1, 0x10000),
+        (-0x80000000, 1), (-0x80000000, 2), (-0x80000000, -2), (0x7FFFFFFF, -1),
+        (-123456789, 1000), (-123456789, -100000), (0x12345678, -0x1234),
+    ]
+
+    @staticmethod
+    def c_div(a, b):
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+
+    def check(self, opt):
+        p = Program([self.SOURCE], opt)
+
+        def r(name, a, b):
+            words = [[a & 0xFFFF, (a >> 16) & 0xFFFF], [b & 0xFFFF, (b >> 16) & 0xFFFF]]
+            lo, hi, s = p.call_placed(name, *place(words))
+            return (lo | hi << 16), s.instructions
+
+        rng = random.Random(166)
+        unsigned = list(self.UNSIGNED)
+        for _ in range(200):  # the hardware path, then the loop
+            unsigned.append((rng.getrandbits(32), rng.randrange(1, 0x10000)))
+            unsigned.append((rng.getrandbits(32), rng.randrange(0x10000, 1 << 32)))
+        for a, b in unsigned:
+            with self.subTest(a=hex(a), b=hex(b)):
+                self.assertEqual(r("udiv", a, b)[0], a // b)
+                self.assertEqual(r("umod", a, b)[0], a % b)
+        for a, b in self.SIGNED:
+            with self.subTest(a=a, b=b):
+                q = self.c_div(a, b)
+                self.assertEqual(signed32(r("sdiv", a, b)[0]), signed32(q & 0xFFFFFFFF))
+                self.assertEqual(signed32(r("smod", a, b)[0]), signed32((a - q * b) & 0xFFFFFFFF))
+        # Division by zero keeps the loop's results.
+        self.assertEqual(r("udiv", 0x12345678, 0)[0], 0xFFFFFFFF)
+        self.assertEqual(r("umod", 0x12345678, 0)[0], 0x12345678)
+        # The hardware divider takes a few instructions, the loop hundreds.
+        fast = r("udiv", 4000000000, 3)[1]
+        slow = r("udiv", 4000000000, 0x10003)[1]
+        self.assertLess(fast, 60)
+        self.assertGreater(slow, 5 * fast)
+
+    def test_O0(self):
+        self.check("-O0")
+
+    def test_O2(self):
+        self.check("-O2")
+
+    def test_interrupt_saves_md(self):
+        """The fast path uses MDL and MDH: an interrupt function that divides
+        (and so calls the runtime) saves them and MDC around its work."""
+        asm = compile_c(
+            "unsigned long t, d, q;\n"
+            "_interrupt(0x22) void isr(void) { q = t / d; }\n"
+        )
+        self.assertIn("CALLS\tSEG ___udivsi3", asm)
+        self.assertIn("SCXT\tMDC, #0010H", asm)
+        for reg in ("MDH", "MDL"):
+            self.assertRegex(asm, r"PUSH\s+" + reg + r"|SCXT\s+" + reg)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
