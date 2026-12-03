@@ -1841,6 +1841,38 @@ unsigned run(unsigned start, unsigned n)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class DirectStoresTest(unittest.TestCase):
+    """if (f) a = 0; else b = 0; as a direct store on each path, not one
+    through a selected address (compiler issue 39)."""
+
+    SRC = r"""
+unsigned char a, b;
+unsigned w1, w2;
+unsigned run(unsigned f, unsigned x)
+{
+  a = 5; b = 6; w1 = 7; w2 = 8;
+  if (f & 4) a = 0; else b = 0;
+  if (x > 5) w1 = x; else w2 = x;
+  return a | b << 4 | (w1 + w2) << 8;
+}
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        body = p.asm[-1][1]
+        self.assertIn("MOVB\tNOF _a, ZEROS", body)
+        self.assertIn("MOVB\tNOF _b, ZEROS", body)
+        for f in (0, 4, 0xFFFF):
+            for x in (0, 5, 6, 0x100):
+                a, b, w1, w2 = 5, 6, 7, 8
+                if f & 4: a = 0
+                else: b = 0
+                if x > 5: w1 = x
+                else: w2 = x
+                self.assertEqual(p.call("run", f, x)[0], (a | b << 4 | (w1 + w2) << 8) & 0xFFFF, (f, x))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class PutBitTest(unittest.TestCase):
     """_putbit as one instruction: BSET/BCLR for constants, BMOV/BMOVN from
     a bit of a word in memory or a register, CMP and BMOV from C or Z, and
