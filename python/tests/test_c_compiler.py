@@ -1221,8 +1221,9 @@ class RegParamTest(unittest.TestCase):
     """c166_regparam("Rn") and c166_return("Rn") (compiler issue 41):
     assembly routines that take an argument or give a result in another
     register than R12-R15 and R4, called from C, and C functions called that
-    way from assembly. A saved register (R6-R9) an assembly routine uses up
-    or returns in is the caller's to keep."""
+    way from assembly. Such an argument takes no place in R12-R15. A saved
+    register (R6-R9) an assembly routine uses up or returns in is the
+    caller's to keep."""
 
     ASM = r"""$CASE
 $MOD167
@@ -1231,7 +1232,8 @@ $INCLUDE(REG167.INC)
         PUBLIC  _rp_bank, _rp_get, _rp_long, _rp_call_c
         EXTRN   _c_slot : FAR, _c_ret8 : FAR
 RP_PR   SECTION CODE WORD PUBLIC 'CPROGRAM'
-; unsigned rp_bank(unsigned x, unsigned bank in R9): bank * 2 + x, R9 used up.
+; unsigned rp_bank(unsigned bank in R9, unsigned x in R12): bank * 2 + x,
+; R9 used up.
 _rp_bank PROC   FAR
         ADD     R9, R9
         ADD     R9, R12
@@ -1274,7 +1276,7 @@ RP_PR   ENDS
     C = r"""
 #define REG(r) __attribute__((c166_regparam(r)))
 #define RET(r) __attribute__((c166_return(r)))
-unsigned rp_bank(unsigned x, unsigned bank REG("R9"));
+unsigned rp_bank(unsigned bank REG("R9"), unsigned x);
 unsigned rp_get(unsigned x) RET("R8");
 unsigned long rp_long(void) RET("R6");
 unsigned rp_call_c(void);
@@ -1282,7 +1284,7 @@ unsigned c_slot(unsigned code, unsigned char s REG("R8")) { return code ? code :
 unsigned c_ret8(unsigned a) RET("R8");
 unsigned c_ret8(unsigned a) { return a * 3; }
 unsigned test(unsigned k) {
-  unsigned a = rp_bank(k, 20);   /* 43 */
+  unsigned a = rp_bank(20, k);   /* 43 */
   unsigned b = rp_get(a);        /* 50 */
   unsigned long l = rp_long();   /* 51234H */
   unsigned c = rp_call_c();      /* 5 + 9 */
