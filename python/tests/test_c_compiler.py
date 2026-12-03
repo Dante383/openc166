@@ -1354,6 +1354,136 @@ int roundtrip(void) {
         self.assertEqual(s.read16(p.address("_x")), 0x42)
 
 
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class FarMemFunctionsTest(unittest.TestCase):
+    """Copies and fills through _far and _huge pointers with near data (the
+    small and tiny models): __builtin_memset/memcpy/memmove, struct
+    assignment and a loop the optimizer turns into memset. The compiler
+    calls __hmemset, __hmemcpy and __hmemmove (_huge pointers), near operands
+    made far through the DPPs; it used to stop with "cannot lower memory
+    intrinsic in address space 1". (memset and friends from <string.h> take
+    near pointers in these models, so C code cannot pass them a far one.)"""
+
+    SOURCE = r"""
+struct S { unsigned char v[40]; };
+struct S a, b;
+void clear(unsigned char _huge *p, unsigned n) { while (n--) *p++ = 0; }
+int test(void) {
+  unsigned char _huge *ha = a.v;
+  unsigned char _far *fb = b.v;
+  struct S _huge *hs = &a;
+  struct S _far *fs = &b;
+  int i, bad = 0;
+  for (i = 0; i < 40; i++) a.v[i] = i + 1;
+  __builtin_memset(fb, 0x5A, 40);             /* _far destination */
+  for (i = 0; i < 40; i++) bad += b.v[i] != 0x5A;
+  __builtin_memcpy(b.v, ha, 40);              /* near <- _huge */
+  for (i = 0; i < 40; i++) bad += b.v[i] != i + 1;
+  __builtin_memmove(ha + 4, ha, 30);          /* overlap, upwards */
+  for (i = 0; i < 30; i++) bad += a.v[i + 4] != i + 1;
+  __builtin_memmove(ha, ha + 4, 30);          /* overlap, downwards */
+  for (i = 0; i < 30; i++) bad += a.v[i] != i + 1;
+  clear(ha + 10, 5);                          /* a loop: memset at -O2 */
+  for (i = 10; i < 15; i++) bad += a.v[i] != 0;
+  bad += a.v[9] != 10 || a.v[15] != 16;
+  *fs = *hs;                                  /* struct copy, both far */
+  for (i = 0; i < 40; i++) bad += b.v[i] != a.v[i];
+  *hs = (struct S){0};                        /* struct zeroing */
+  for (i = 0; i < 40; i++) bad += a.v[i] != 0;
+  return bad;
+}
+"""
+
+    def check(self, opt, **kw):
+        p = Program([self.SOURCE], opt, **kw)
+        self.assertEqual(p.call("test", max_instructions=2000000)[0], 0)
+        asm = p.asm[-1][1]
+        for name in ("___hmemset", "___hmemcpy", "___hmemmove"):
+            self.assertIn(name, asm)
+        return asm
+
+    def test_O0(self):
+        self.check("-O0")
+
+    def test_tiny(self):
+        self.check("-O2", tiny=True)
+
+    # 256 KB of external RAM, which the test maps at 40000H-7FFFFH.
+    BOARD = """{ "format": "openc166-board", "version": 1, "name": "ram", "chip": "c167",
+      "clock_hz": "25MHz", "chip_selects": {
+        "cs0": { "device": "rom", "name": "rom", "image": "$IMAGE" },
+        "cs1": { "device": "ram", "name": "ram", "size": "256K" } } }"""
+
+    BOUNDARIES = r"""
+#include <c166.h>
+#include <reg167.h>
+#define H(a) ((unsigned char _huge *)(unsigned long)(a))
+/* A loop with a long counter: memset with a 32-bit length at -O2. */
+void fill(unsigned char _huge *p, unsigned long n, unsigned char v) {
+  while (n--) *p++ = v;
+}
+static int same(unsigned long at, unsigned n, unsigned char v) {
+  int bad = 0;
+  while (n--) bad += *H(at++) != v;
+  return bad;
+}
+int test(void) {
+  unsigned i;
+  int bad = 0;
+  _diswdt();          /* the 64 KB fill outlasts the watchdog */
+  ADDRSEL1 = 0x0406;  /* 256 KB at 40000H */
+  BUSCON1 = 0x0480;   /* BUSACT1, 16-bit demultiplexed */
+  /* Where an in-page (_far) or in-segment wrap would land. */
+  for (i = 0; i < 0x40; i++) *H(0x40000UL + i) = *H(0x4C000UL + i) = 0xEE;
+  /* A page boundary (44000H) and a segment boundary (50000H). */
+  __builtin_memset(H(0x43FF0UL), 0x11, 0x20);
+  bad += same(0x43FF0UL, 0x20, 0x11) + (*H(0x44010UL) == 0x11);
+  __builtin_memset(H(0x4FFF0UL), 0x22, 0x20);
+  bad += same(0x4FFF0UL, 0x20, 0x22) + (*H(0x50010UL) == 0x22);
+  bad += same(0x40000UL, 0x40, 0xEE) + same(0x4C000UL, 0x40, 0xEE);
+  /* Copies across both, source and destination. */
+  for (i = 0; i < 0x40; i++) *H(0x4FFE0UL + i) = i;
+  __builtin_memcpy(H(0x43FE0UL), H(0x4FFE0UL), 0x40);
+  for (i = 0; i < 0x40; i++) bad += *H(0x43FE0UL + i) != i;
+  /* Overlapping moves across the segment boundary, both ways. */
+  for (i = 0; i < 0x200; i++) *H(0x4FF00UL + i) = i ^ (i >> 8);
+  __builtin_memmove(H(0x4FF10UL), H(0x4FF00UL), 0x100);
+  for (i = 0; i < 0x100; i++) bad += *H(0x4FF10UL + i) != (unsigned char)(i ^ (i >> 8));
+  __builtin_memmove(H(0x4FF00UL), H(0x4FF10UL), 0x100);
+  for (i = 0; i < 0x100; i++) bad += *H(0x4FF00UL + i) != (unsigned char)(i ^ (i >> 8));
+  bad += same(0x40000UL, 0x40, 0xEE) + same(0x4C000UL, 0x40, 0xEE);
+  /* Over 64 KB: 10010H bytes from 48000H, across 50000H. */
+  fill(H(0x48000UL), 0x10010UL, 0x33);
+  bad += same(0x48000UL, 0x10, 0x33) + same(0x4FFF8UL, 0x10, 0x33);
+  bad += same(0x58000UL, 0x10, 0x33) + (*H(0x58010UL) == 0x33);
+  return bad;
+}
+"""
+
+    def boundaries(self, opt):
+        p = Program([self.BOUNDARIES], opt, board=self.BOARD)
+        self.assertEqual(p.call("test", max_instructions=20000000)[0], 0)
+        return p.asm[-1][1]
+
+    def test_boundaries_O0(self):
+        """Fills, copies and moves across a 16 KB page and a 64 KB segment
+        boundary step the whole address (no wrap in the page or segment),
+        and a length over 64 KB is not cut to 16 bits."""
+        self.boundaries("-O0")
+
+    def test_boundaries_O2(self):
+        asm = self.boundaries("-O2")
+        body = asm[asm.index("_fill:"):]
+        self.assertIn("___hmemset", body[: body.index("ENDP")])
+
+    def test_O2(self):
+        asm = self.check("-O2")
+        # clear()'s loop became a call.
+        body = asm[asm.index("_clear:"):]
+        self.assertIn("___hmemset", body[: body.index("ENDP")])
+
+
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarAccessTest(unittest.TestCase):
     """Reads and writes through _huge/_shuge/_far pointers: [Rw+#data16]

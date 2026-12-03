@@ -19,7 +19,10 @@ include path.
   variable amount, soft float and double) and the C library. openc166
   links one only when the program needs a name it defines (`--lib`), so
   they cost nothing otherwise, and a program that defines a name itself
-  (`_write`, say) gets its own. Not linked with `-nodefaultlibs` or
+  (`_write`, say) gets its own. With near data (the small and tiny
+  models) a copy or fill through a `_far` or `_huge` pointer calls
+  `__hmemcpy`, `__hmemmove` or `__hmemset`, which take `_huge` pointers.
+  Not linked with `-nodefaultlibs` or
   `-nostdlib`.
 - One runtime per memory model, which the driver picks by `-mabi=`: `lib/`
   for small, `tiny/lib/`, `medium/lib/`, `large/lib/` and `huge/lib/` for
