@@ -67,11 +67,11 @@ __ZN16__llvm_libc_c1664math4sqrtEd:
 	MOV	R12, R14
 	OR	R12, R8
 	MOV	R4, #0
-	MOV	R10, #1
-	CMP	R12, #0
-	JMP	cc_NE, ?LBB1_3
-; %bb.2:                                ; %lor.lhs.false.i
 	MOV	R10, R4
+	CMP	R12, #0
+	JMP	cc_EQ, ?LBB1_3
+; %bb.2:                                ; %lor.lhs.false.i
+	MOV	R10, #1
 ?LBB1_3:
 	MOV	R12, R15
 	ADD	R12, #65535
@@ -492,11 +492,11 @@ __ZN16__llvm_libc_c1664math4sqrtEd:
 	OR	R8, R12
 	OR	R13, R14
 	OR	R13, R8
-	MOV	R10, #1
-	CMP	R13, #0
-	JMP	cc_NE, ?LBB1_51
-; %bb.50:                               ; %for.cond.cleanup.i
 	MOV	R10, R4
+	CMP	R13, #0
+	JMP	cc_EQ, ?LBB1_51
+; %bb.50:                               ; %for.cond.cleanup.i
+	MOV	R10, #1
 ?LBB1_51:
 	OR	R3, R10
 	MOVB	[R0+#59], RL4

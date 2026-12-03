@@ -213,11 +213,11 @@ __ZN16__llvm_libc_c1664math5hypotEdd?F	PROC	FAR
 	JMP	cc_NE, ?LBB1_39
 ?LBB1_31:
 	MOV	R4, #0
-	MOV	R12, #1
-	MOV	R13, [R0+#70]
-	JMP	cc_EQ, ?LBB1_33
-; %bb.32:                               ; %lor.lhs.false
 	MOV	R12, R4
+	MOV	R13, [R0+#70]
+	JMP	cc_NE, ?LBB1_33
+; %bb.32:                               ; %lor.lhs.false
+	MOV	R12, #1
 ?LBB1_33:
 	MOV	R6, R15
 	MOV	R14, R8
@@ -636,11 +636,11 @@ __ZN16__llvm_libc_c1664math5hypotEdd?F	PROC	FAR
 	MOV	R11, R2
 	OR	R11, R3
 	MOV	R4, #0
-	MOV	R10, #1
-	CMP	R11, #0
-	JMP	cc_NE, ?LBB1_54
-; %bb.53:                               ; %lor.lhs.false.i
 	MOV	R10, R4
+	CMP	R11, #0
+	JMP	cc_EQ, ?LBB1_54
+; %bb.53:                               ; %lor.lhs.false.i
+	MOV	R10, #1
 ?LBB1_54:
 	MOV	R11, R7
 	ADD	R11, #65535
@@ -1136,11 +1136,11 @@ __ZN16__llvm_libc_c1664math5hypotEdd?F	PROC	FAR
 	OR	R3, R15
 	OR	R2, R13
 	OR	R2, R3
-	MOV	R5, #1
-	CMP	R2, #0
-	JMP	cc_NE, ?LBB1_113
-; %bb.112:                              ; %for.cond.cleanup.i
 	MOV	R5, R4
+	CMP	R2, #0
+	JMP	cc_EQ, ?LBB1_113
+; %bb.112:                              ; %for.cond.cleanup.i
+	MOV	R5, #1
 ?LBB1_113:
 	OR	R8, R5
 	MOVB	[R0+#241], RL4

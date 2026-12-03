@@ -266,12 +266,12 @@ ___divdf3:
 	ADDC	R11, #0
 	JMP	cc_UC, ?LBB0_14
 ?LBB0_5:
-	MOV	R15, #1
 	MOV	R11, [R0+#64]
-	CMP	R4, #0
-	JMP	cc_EQ, ?LBB0_7
-; %bb.6:                                ; %if.then.i
 	MOV	R15, R11
+	CMP	R4, #0
+	JMP	cc_NE, ?LBB0_7
+; %bb.6:                                ; %if.then.i
+	MOV	R15, #1
 ?LBB0_7:
 	MOV	[R0+#68], R1
 	MOV	R12, R7
@@ -762,11 +762,11 @@ ___divdf3:
 ?LBB0_55:
 	MOV	[R0+#44], R2
 	MOV	R1, #0
-	MOV	R2, #1
-	MOV	R15, [R0+#70]
-	JMP	cc_EQ, ?LBB0_57
-; %bb.56:                               ; %if.end.i
 	MOV	R2, R1
+	MOV	R15, [R0+#70]
+	JMP	cc_NE, ?LBB0_57
+; %bb.56:                               ; %if.end.i
+	MOV	R2, #1
 ?LBB0_57:
 	MOV	R7, R8
 	AND	R7, #32767

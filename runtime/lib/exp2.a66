@@ -58,11 +58,11 @@ __ZN16__llvm_libc_c1664math4exp2Ed?F	PROC	FAR
 	MOV	R5, R1
 	OR	R5, R7
 	MOV	R4, #0
-	MOV	R11, #1
-	CMP	R5, #0
-	JMP	cc_NE, ?LBB1_2
-; %bb.1:                                ; %entry
 	MOV	R11, R4
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB1_2
+; %bb.1:                                ; %entry
+	MOV	R11, #1
 ?LBB1_2:
 	MOV	R10, R14
 	MOV	R5, R15
@@ -494,9 +494,9 @@ __ZN16__llvm_libc_c1664math13exp2_internal15set_exceptionalEd?F	PROC	FAR
 	JMP	cc_UC, ?LBB2_37
 ?LBB2_10:
 	MOV	R5, #0
-	MOV	R10, #1
+	MOV	R10, R5
 	CMP	R6, #0
-	JMP	cc_NE, ?LBB2_14
+	JMP	cc_EQ, ?LBB2_14
 ; %bb.11:                               ; %if.end
 	CMP	R9, #0
 	JMP	cc_NE, ?LBB2_15
@@ -508,7 +508,7 @@ __ZN16__llvm_libc_c1664math13exp2_internal15set_exceptionalEd?F	PROC	FAR
 	ADDC	R5, #0
 	JMP	cc_UC, ?LBB2_17
 ?LBB2_14:
-	MOV	R10, R5
+	MOV	R10, #1
 	CMP	R9, #0
 	JMP	cc_EQ, ?LBB2_12
 ?LBB2_15:

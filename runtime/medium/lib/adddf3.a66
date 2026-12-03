@@ -31,11 +31,11 @@ ___adddf3:
 	MOV	R11, R5
 	ADD	R11, #32784
 	MOV	R13, #0
-	MOV	R14, #1
-	CMP	R2, #0
-	JMP	cc_EQ, ?LBB0_2
-; %bb.1:                                ; %entry
 	MOV	R14, R13
+	CMP	R2, #0
+	JMP	cc_NE, ?LBB0_2
+; %bb.1:                                ; %entry
+	MOV	R14, #1
 ?LBB0_2:
 	MOV	[R0+#4], R15
 	SHR	R15, #13
@@ -129,11 +129,11 @@ ___adddf3:
 	JMP	cc_UC, ?LBB0_33
 ?LBB0_21:
 	MOV	R15, #0
-	MOV	R1, #1
-	MOV	R8, [R0+#12]
-	JMP	cc_EQ, ?LBB0_23
-; %bb.22:                               ; %if.then.i
 	MOV	R1, R15
+	MOV	R8, [R0+#12]
+	JMP	cc_NE, ?LBB0_23
+; %bb.22:                               ; %if.then.i
+	MOV	R1, #1
 ?LBB0_23:
 	MOV	R7, R6
 	CMP	R3, #0
@@ -307,11 +307,11 @@ ___adddf3:
 	OR	R12, R1
 	SHL	R12, R8
 	OR	R12, R2
-	MOV	R2, #1
-	CMP	R12, #0
-	JMP	cc_NE, ?LBB0_44
-; %bb.43:                               ; %if.then70.i
 	MOV	R2, R3
+	CMP	R12, #0
+	JMP	cc_EQ, ?LBB0_44
+; %bb.43:                               ; %if.then70.i
+	MOV	R2, #1
 ?LBB0_44:
 	MOV	[R0+#80], R3
 	MOV	[R0+#78], R3
@@ -358,11 +358,11 @@ ___adddf3:
 	JMP	cc_UC, ?LBB0_57
 ?LBB0_45:
 	MOV	R1, #0
-	MOV	R2, #1
-	CMP	R11, #0
-	JMP	cc_EQ, ?LBB0_47
-; %bb.46:                               ; %if.end.i
 	MOV	R2, R1
+	CMP	R11, #0
+	JMP	cc_NE, ?LBB0_47
+; %bb.46:                               ; %if.end.i
+	MOV	R2, #1
 ?LBB0_47:
 	CMP	R7, #0
 	JMP	cc_EQ, ?LBB0_49

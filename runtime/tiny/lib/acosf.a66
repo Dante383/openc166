@@ -323,11 +323,11 @@ __ZN16__llvm_libc_c1664math5acosfEf:
 	AND	R4, #32767
 	MOV	R11, R15
 	OR	R11, R3
-	MOV	R10, #1
-	CMP	R11, #0
-	JMP	cc_NE, ?LBB1_15
-; %bb.14:                               ; %lor.lhs.false.i
 	MOV	R10, R9
+	CMP	R11, #0
+	JMP	cc_EQ, ?LBB1_15
+; %bb.14:                               ; %lor.lhs.false.i
+	MOV	R10, #1
 ?LBB1_15:
 	MOV	R11, R14
 	ADD	R11, #65535
@@ -786,11 +786,11 @@ __ZN16__llvm_libc_c1664math5acosfEf:
 	OR	R10, R14
 	OR	R15, R12
 	OR	R15, R10
-	MOV	R10, #1
-	CMP	R15, #0
-	JMP	cc_NE, ?LBB1_74
-; %bb.73:                               ; %for.cond.cleanup.i
 	MOV	R10, R2
+	CMP	R15, #0
+	JMP	cc_EQ, ?LBB1_74
+; %bb.73:                               ; %for.cond.cleanup.i
+	MOV	R10, #1
 ?LBB1_74:
 	OR	R8, R10
 	ASHR	R11, #1

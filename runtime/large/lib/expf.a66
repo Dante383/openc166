@@ -583,13 +583,11 @@ __ZN16__llvm_libc_c1666fputil7generic16fenv_is_round_upEv?F	PROC	FAR
 	MOV	[R0], R4
 	CALLS	SEG ___nesf2, SOF ___nesf2
 	OR	R5, R4
-	MOV	R4, #1
-	CMP	R5, #0
-	JMP	cc_NE, ?LBB4_2
+	JMP	cc_EQ, ?LBB4_2
 ; %bb.1:                                ; %entry
-	MOV	R4, R6
+	MOV	R6, #1
 ?LBB4_2:
-	BMOV	USR0, R4.0
+	BMOV	USR0, R6.0
 	ADD	R0, #8
 	MOV	R6, [R0+]
 	RETS

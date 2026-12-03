@@ -73,11 +73,11 @@ __ZN16__llvm_libc_c1664math4sqrtEd?F	PROC	FAR
 	MOV	R3, R12
 	OR	R12, R14
 	MOV	R5, #0
-	MOV	R11, #1
-	CMP	R12, #0
-	JMP	cc_NE, ?LBB1_4
-; %bb.3:                                ; %lor.lhs.false.i
 	MOV	R11, R5
+	CMP	R12, #0
+	JMP	cc_EQ, ?LBB1_4
+; %bb.3:                                ; %lor.lhs.false.i
+	MOV	R11, #1
 ?LBB1_4:
 	MOV	R12, R13
 	ADD	R12, #65535
@@ -493,11 +493,11 @@ __ZN16__llvm_libc_c1664math4sqrtEd?F	PROC	FAR
 	OR	R7, R1
 	OR	R9, R12
 	OR	R9, R7
-	MOV	R5, #1
-	CMP	R9, #0
-	JMP	cc_NE, ?LBB1_58
-; %bb.57:                               ; %for.cond.cleanup.i
 	MOV	R5, R4
+	CMP	R9, #0
+	JMP	cc_EQ, ?LBB1_58
+; %bb.57:                               ; %for.cond.cleanup.i
+	MOV	R5, #1
 ?LBB1_58:
 	OR	R6, R5
 	ASHR	R15, #1

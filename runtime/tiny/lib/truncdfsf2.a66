@@ -32,11 +32,11 @@ ___truncdfsf2:
 	MOV	R14, #0
 	MOV	R4, R12
 	AND	R4, #8191
-	MOV	R15, #1
-	CMP	R13, #0
-	JMP	cc_EQ, ?LBB0_3
-; %bb.2:                                ; %if.then.i
 	MOV	R15, R14
+	CMP	R13, #0
+	JMP	cc_NE, ?LBB0_3
+; %bb.2:                                ; %if.then.i
+	MOV	R15, #1
 ?LBB0_3:
 	SHR	R12, #13
 	MOV	R2, R5

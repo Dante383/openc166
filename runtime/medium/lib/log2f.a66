@@ -375,9 +375,9 @@ __ZN16__llvm_libc_c1664math5log2fEf:
 	MOV	R4, R6
 	AND	R4, #32767
 	MOV	R5, #0
-	MOV	R10, #1
+	MOV	R10, R5
 	CMP	R7, #0
-	JMP	cc_EQ, ?LBB1_13
+	JMP	cc_NE, ?LBB1_13
 ; %bb.10:                               ; %if.end18
 	CMP	R4, #32640
 	JMP	cc_NE, ?LBB1_14
@@ -391,7 +391,7 @@ __ZN16__llvm_libc_c1664math5log2fEf:
 	MOV	R9, #0
 	JMP	cc_UC, ?LBB1_17
 ?LBB1_13:
-	MOV	R10, R5
+	MOV	R10, #1
 	CMP	R4, #32640
 	JMP	cc_EQ, ?LBB1_11
 ?LBB1_14:

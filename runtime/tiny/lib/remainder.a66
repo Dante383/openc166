@@ -1212,12 +1212,12 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIdE3cmpERKS2_:
 ?LBB5_3:
 	MOVB	RL2, [R13+#12]
 	CMPB	RL1, RL2
-	JMP	cc_NE, ?LBB5_20
+	JMP	cc_NE, ?LBB5_21
 ; %bb.4:                                ; %if.end
 	MOV	R11, [R12+#2]
 	MOV	R15, [R13+#2]
 	CMP	R11, R15
-	JMP	cc_SGT, ?LBB5_20
+	JMP	cc_SGT, ?LBB5_21
 ; %bb.5:
 	MOV	R10, [R12]
 	MOV	R14, [R13]
@@ -1225,13 +1225,13 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIdE3cmpERKS2_:
 	JMP	cc_NE, ?LBB5_7
 ; %bb.6:
 	CMP	R10, R14
-	JMP	cc_UGT, ?LBB5_20
+	JMP	cc_UGT, ?LBB5_21
 ?LBB5_7:
 	CMP	R11, R15
-	JMP	cc_NE, ?LBB5_19
+	JMP	cc_NE, ?LBB5_20
 ; %bb.8:
 	CMP	R10, R14
-	JMP	cc_NE, ?LBB5_19
+	JMP	cc_NE, ?LBB5_20
 ; %bb.9:                                ; %if.then11
 	MOV	R10, [R12+#6]
 	MOV	R15, [R12+#8]
@@ -1272,19 +1272,19 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIdE3cmpERKS2_:
 ; %bb.16:                               ; %if.then11
 	MOV	R1, R3
 ?LBB5_17:
-	JB	R1.0, ?LBB5_20
+	JB	R1.0, ?LBB5_21
 ; %bb.18:                               ; %if.else15
 	XOR	R12, R13
 	OR	R12, R15
 	XOR	R10, R6
 	OR	R10, R11
 	OR	R10, R12
-	MOV	R4, #0
-	CMP	R10, #0
-	JMP	cc_EQ, ?LBB5_20
-?LBB5_19:
-	MOV	R4, R5
+	JMP	cc_NE, ?LBB5_20
+; %bb.19:                               ; %if.else15
+	MOV	R5, #0
 ?LBB5_20:
+	MOV	R4, R5
+?LBB5_21:
 	MOV	R6, [R0+]
 	RET
 __ZN16__llvm_libc_c1666fputil11NormalFloatIdE14init_from_bitsENS0_6FPBitsIdEE:
