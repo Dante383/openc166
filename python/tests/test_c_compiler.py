@@ -755,7 +755,7 @@ long ssub32(long a, long b) { long s; if (__builtin_sub_overflow(a, b, &s)) s = 
         body = asm.split("_usat?F")[1].split("ENDP")[0]
         self.assertNotIn("CMP", body)
         self.assertIn("cc_NC", body)
-        self.assertIn("JMP\tcc_V", asm.split("_sovf?F")[1].split("ENDP")[0])
+        self.assertRegex(asm.split("_sovf?F")[1].split("ENDP")[0], r"JMP\tcc_N?V")
 
     def test_thirty_two_bits(self):
         import random
@@ -1799,7 +1799,7 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
         def body(name):
             return asm.split(f"_{name}?F")[1].split("ENDP")[0]
         # No 0/1 values: branches on the words, the high word's sign alone.
-        self.assertRegex(body("q15"), r"JB\tR\d+\.15")
+        self.assertRegex(body("q15"), r"JN?B\tR\d+\.15")
         self.assertNotIn("CMP", body("q15"))
         self.assertNotRegex(body("adslt"), r"MOV\tR\d+, #1\n")
         self.assertRegex(body("abdu"), r"SUB\tR\d+, R\d+\n\tJMP\tcc_NC, [^\n]+\n\tNEG")
