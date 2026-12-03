@@ -5,7 +5,9 @@
 //
 // Cycle counts are approximate: 2 states per instruction word, 2 more for a
 // taken branch, call or return, 10 for a multiply and 20 for a divide. Bus
-// wait states are not modelled.
+// wait states are not modelled unless Machine::bus_timing is set: then
+// external data accesses and wait states of external code fetches add their
+// bus states (machine.cpp, charge_bus / fetch_extra_states).
 #include "sim/machine.hpp"
 
 #include "isa/isa.hpp"
@@ -1248,7 +1250,7 @@ Stop Machine::step() { return step_inline(); }
     // Pre-resolved forms on the simple path: no watchpoint to tell. In an
     // EXT sequence data_address() applies the page or segment, and the fast
     // forms touch no SFR through a short register address.
-    if (insn == &c.insn && c.fn && fast_path && !on_access) {
+    if (insn == &c.insn && c.fn && fast_path && !bus_timing && !on_access) {
         const int extra = c.fn(*this, c);
         if (extra >= 0) {
             // In an EXT or ATOMIC sequence: one instruction less (as
@@ -1308,6 +1310,10 @@ Stop Machine::step() { return step_inline(); }
     }
     ++instructions_;
     cycles_ += static_cast<std::uint64_t>(insn->size + ex.extra_cycles);
+    if (bus_timing) {
+        cycles_ += bus_states_ + static_cast<std::uint64_t>(fetch_extra_states(cur_pc_, insn->size / 2));
+        bus_states_ = 0;
+    }
     run_events();
     return stop_pending_;
 }

@@ -432,11 +432,40 @@ Device* Machine::map_device(Addr a, int* cs) {
         return e->device;
     }
     Region* r = nullptr;
-    int c = 0;
+    int c = -1;  // internal: no chip select
     Device* d = internal(a, &r) ? r->device.get() : external_device(a, &c);
     if (e) *e = {map_gen_, c, d, d ? d->direct_block(a & ~0xFFu) : nullptr};
     *cs = c;
     return d;
+}
+
+int Machine::bus_cycle_states(int cs) const {
+    const std::uint16_t b = sfr_get(cs == 0 ? reg::BUSCON0 : static_cast<Addr>(reg::BUSCON1 + 2 * (cs - 1)));
+    const bool mux = b & 0x0040;               // BTYP 01 / 11: multiplexed
+    int states = mux ? 3 : 2;                  // shortest bus cycle
+    states += 15 - (b & 0x000F);               // MCTC: 15 - MCTC wait states
+    if (!(b & 0x0020)) states += 1;            // MTTC = 0: tri-state wait state
+    if (b & 0x0200) states += 1;               // ALECTL: ALE lengthened by one TCL, counted as a state
+    return states;
+}
+
+void Machine::charge_bus(int cs, bool word) {
+    if (!bus_timing || cs < 0) return;  // cs -1: on-chip memory, no bus cycle
+    const std::uint16_t b = sfr_get(cs == 0 ? reg::BUSCON0 : static_cast<Addr>(reg::BUSCON1 + 2 * (cs - 1)));
+    const bool bus8 = !(b & 0x0080);           // BTYP 00 / 01: 8-bit data bus
+    bus_states_ += static_cast<std::uint64_t>(bus_cycle_states(cs) * (word && bus8 ? 2 : 1));
+}
+
+int Machine::fetch_extra_states(Addr pc, int words) {
+    pc &= 0xFFFFFF;
+    if (pc >= 0xF000 && pc <= 0xFFFF) return 0;   // internal RAM
+    Region* r = nullptr;
+    if (internal(pc, &r)) return 0;               // on-chip ROM / XRAM
+    int cs = 0;
+    external_device(pc, &cs);
+    const std::uint16_t b = sfr_get(cs == 0 ? reg::BUSCON0 : static_cast<Addr>(reg::BUSCON1 + 2 * (cs - 1)));
+    const int per_word = bus_cycle_states(cs) * ((b & 0x0080) ? 1 : 2);
+    return words * (per_word - 2);                // the base model counts 2 states per word
 }
 
 std::uint8_t Machine::bus_read8(Addr a) {
@@ -448,7 +477,10 @@ std::uint8_t Machine::bus_read8(Addr a) {
         return 0xFF;
     }
     int cs = 0;
-    if (Device* d = map_device(a, &cs)) return d->read8(a);
+    if (Device* d = map_device(a, &cs)) {
+        charge_bus(cs, false);
+        return d->read8(a);
+    }
     report_unmodelled(a, false, 0, "CS" + std::to_string(cs) + " " + hexaddr(a));
     return 0xFF;
 }
@@ -469,7 +501,10 @@ void Machine::bus_write8(Addr a, std::uint8_t v) {
         return;
     }
     int cs = 0;
-    if (Device* d = map_device(a, &cs)) return d->write8(a, v);
+    if (Device* d = map_device(a, &cs)) {
+        charge_bus(cs, false);
+        return d->write8(a, v);
+    }
     report_unmodelled(a, true, v, "CS" + std::to_string(cs) + " " + hexaddr(a));
 }
 
@@ -482,7 +517,10 @@ std::uint16_t Machine::bus_read16(Addr a) {
         return static_cast<std::uint16_t>(iram_[a - 0xF000] | (iram_[a - 0xF000 + 1] << 8));
     if ((a & 1) == 0 && !(a >= 0xF000 && a <= 0xFFFF)) {
         int cs = 0;
-        if (Device* d = map_device(a, &cs)) return d->read16(a);
+        if (Device* d = map_device(a, &cs)) {
+            charge_bus(cs, true);
+            return d->read16(a);
+        }
     }
     return static_cast<std::uint16_t>(bus_read8(a) | (bus_read8(a + 1) << 8));
 }
@@ -496,7 +534,10 @@ void Machine::bus_write16(Addr a, std::uint16_t v) {
     }
     if ((a & 1) == 0 && !(a >= 0xF000 && a <= 0xFFFF)) {
         int cs = 0;
-        if (Device* d = map_device(a, &cs)) return d->write16(a, v);
+        if (Device* d = map_device(a, &cs)) {
+            charge_bus(cs, true);
+            return d->write16(a, v);
+        }
     }
     bus_write8(a, static_cast<std::uint8_t>(v));
     bus_write8(a + 1, static_cast<std::uint8_t>(v >> 8));
@@ -843,7 +884,8 @@ bool Machine::take_interrupt() {
                 keep_request = count == 1;  // then a normal interrupt follows
             }
             if (!keep_request) sfr_set(src.ic, static_cast<std::uint16_t>(ic & ~0x80));
-            cycles_ += 2;
+            cycles_ += 2 + bus_states_;
+            bus_states_ = 0;
             return true;
         }
     }

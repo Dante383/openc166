@@ -231,8 +231,17 @@ functions for both, and code runs from it only with a `peek`.
 - The on-chip mask ROM, when the board gives one (`irom`, see
   [boards.md](boards.md#on-chip-rom)), mapped by SYSCON.ROMEN and ROMS1.
 - Time: 2 cycles per instruction word, +2 for a taken branch, MUL 10, DIV
-  20. No wait states. Peripherals schedule events on this clock; nothing
-  reads host time, so runs are reproducible.
+  20. No wait states by default. With the `bus_timing` option every data
+  access through a chip select costs one bus cycle by its BUSCONx: 2
+  states demultiplexed or 3 multiplexed, + 15 - MCTC wait states, + 1 when
+  MTTC is 0, + 1 for ALECTL (really one TCL), twice for a word on an 8-bit
+  bus; code fetched through a chip select pays what its bus cycle costs
+  beyond 2 states per word. On-chip ROM, XRAM, internal RAM and SFRs are
+  free. Fetch and data are not overlapped and READY is not modelled.
+  With `bus_timing` every instruction runs on the generic executor (the
+  pre-resolved fast path does not count bus cycles), so it is slower.
+  Peripherals schedule events on this clock; nothing reads host time, so
+  runs are reproducible.
 - Every SFR without a model is plain storage, and its first read and first
   write are logged with the PC. `stop_on_unmodelled` stops there.
 

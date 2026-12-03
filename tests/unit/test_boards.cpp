@@ -78,7 +78,7 @@ TEST_CASE("boards: numbers, sizes, frequencies and files") {
             "cs1": {"device": "ram", "size": "0x8000", "mask": "7FFFH"}
         },
         "ssc": {"default_reply": "0x5A5A"},
-        "options": {"watchdog_frozen": true}
+        "options": {"watchdog_frozen": true, "bus_timing": true}
     })", src);
     CHECK(cfg.board.clock_hz == 20000000);
     CHECK(cfg.board.syscon_reset == 0xE004);
@@ -89,6 +89,7 @@ TEST_CASE("boards: numbers, sizes, frequencies and files") {
     CHECK(m->peek8(4) == 0xFF);   // filled up to 1 KB
     CHECK(m->peek8(0x400) == 3);  // mirrored every 1 KB
     CHECK(m->watchdog_frozen);
+    CHECK(m->bus_timing);
     CHECK(m->find_device<Ssc>()->reply(0, 0) == 0x5A5A);
 }
 
