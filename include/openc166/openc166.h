@@ -449,6 +449,10 @@ OC166_API uint64_t oc166_sim_instructions(const oc166_sim *s);
 OC166_API uint64_t oc166_sim_cycles(const oc166_sim *s);
 OC166_API uint32_t oc166_sim_clock_hz(const oc166_sim *s);
 OC166_API uint16_t oc166_sim_gpr(const oc166_sim *s, int n);
+/* R0..R15 into out[16] in one call. */
+OC166_API void oc166_sim_gprs(const oc166_sim *s, uint16_t *out);
+/* The SFRs at addresses[0..n) into out[0..n), as oc166_sim_sfr reads them. */
+OC166_API void oc166_sim_sfrs(const oc166_sim *s, const uint32_t *addresses, uint16_t *out, size_t n);
 OC166_API void oc166_sim_set_gpr(oc166_sim *s, int n, uint16_t v);
 /* SFR or ESFR word as stored, without side effects. */
 OC166_API uint16_t oc166_sim_sfr(const oc166_sim *s, uint32_t address);

@@ -529,14 +529,39 @@ std::uint8_t Machine::peek8(Addr a) {
 
 void Machine::poke8(Addr a, std::uint8_t v) {
     poke8_raw(a, v);
-    invalidate_code();
+    if (!poking_) invalidate_range(a, 1);
 }
 
 void Machine::poke(Addr a, const std::uint8_t* data, std::size_t size) {
     poking_ = true;
     for (std::size_t i = 0; i < size; ++i) poke8_raw(a + static_cast<Addr>(i), data[i]);
     poking_ = false;
-    invalidate_code();
+    invalidate_range(a, size);
+}
+
+// Forgets the decoded instructions that overlap [a, a + size): one that starts
+// up to 3 bytes before 'a' (4-byte instructions; decode_at wraps inside the
+// segment). Writes that reach the SFRs can remap memory, so they forget all;
+// the rest of IRAM is never cached.
+void Machine::invalidate_range(Addr a, std::size_t size) {
+    if (size == 0) return;
+    a &= 0xFFFFFF;
+    if (size > 2 * kDecodeCache) return drop_decode_cache();
+    const Addr end = a + static_cast<Addr>(size);  // exclusive
+    if (a <= 0xFFFF && end > 0xF000) {
+        const bool sfr = (a < 0xF200) || (end > 0xFE00);
+        if (sfr) return drop_decode_cache();
+    }
+    auto forget = [&](Addr x) {
+        CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCache];
+        if (c.addr == x) c.valid = false;
+    };
+    for (Addr x = (a >= 4 ? a - 3 : 0) & ~1u; x < end; x += 2) forget(x & 0xFFFFFF);
+    for (Addr x = a; x < end && x < a + 4; ++x)  // instructions wrapping into this segment
+        if ((x & 0xFFFF) < 3) {
+            const Addr seg = x & 0xFF0000;
+            for (Addr o : {0xFFFCu, 0xFFFEu}) forget(seg | o);
+        }
 }
 
 void Machine::poke8_raw(Addr a, std::uint8_t v) {

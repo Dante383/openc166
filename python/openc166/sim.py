@@ -29,7 +29,7 @@ import ctypes
 import json
 import os
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _native
 
@@ -59,10 +59,19 @@ class SimulatorError(Exception):
 # ---- Names of registers ------------------------------------------------------
 
 
+_sfr_addresses: Dict[str, Optional[int]] = {}
+
+
 def sfr_address(name: str) -> Optional[int]:
     """Address of a C167 SFR or ESFR by name (any case), or None."""
+    try:
+        return _sfr_addresses[name]
+    except KeyError:
+        pass
     a = _lib.oc166_sfr_address(name.encode("ascii", "replace"))
-    return None if a < 0 else a
+    a = None if a < 0 else a
+    _sfr_addresses[name] = a
+    return a
 
 
 def _bit(name: str) -> Optional[Tuple[int, int]]:
@@ -382,7 +391,13 @@ class _Registers:
         _lib.oc166_sim_set_gpr(self._sim._h, n, v & 0xFFFF)
 
     def __iter__(self):
-        return iter([self[i] for i in range(16)])
+        return iter(self.all())
+
+    def all(self) -> List[int]:
+        """R0..R15 in one call."""
+        out = (ctypes.c_uint16 * 16)()
+        _lib.oc166_sim_gprs(self._sim._h, out)
+        return list(out)
 
     def __repr__(self) -> str:
         return "[" + ", ".join("R{}={:04X}".format(i, v) for i, v in enumerate(self)) + "]"
@@ -405,6 +420,14 @@ class _Sfrs:
 
     def __setitem__(self, key: Union[int, str], v: int) -> None:
         _lib.oc166_sim_set_sfr(self._sim._h, self._a(key), v & 0xFFFF)
+
+    def many(self, keys: Sequence[Union[int, str]]) -> List[int]:
+        """The SFRs named or addressed by 'keys', in one call."""
+        n = len(keys)
+        addresses = (ctypes.c_uint32 * max(n, 1))(*[self._a(k) for k in keys])
+        out = (ctypes.c_uint16 * max(n, 1))()
+        _lib.oc166_sim_sfrs(self._sim._h, addresses, out, n)
+        return list(out)[:n]
 
 
 _WATCH_KINDS = {"read": 1, "write": 2, "rw": 3, "access": 3, "change": 4}
@@ -617,12 +640,13 @@ class Simulator:
         """Reads without side effects."""
         buf = (ctypes.c_uint8 * max(size, 1))()
         _lib.oc166_sim_read(self._h, address, buf, size)
-        return bytes(buf[:size])
+        return bytes(buf) if size else b""
 
     def write(self, address: int, data: bytes) -> None:
         """Writes without side effects (also into ROM images)."""
-        buf = (ctypes.c_uint8 * max(len(data), 1)).from_buffer_copy(bytes(data) or b"\0")
-        _lib.oc166_sim_write(self._h, address, buf, len(data))
+        data = bytes(data)
+        if data:
+            _lib.oc166_sim_write(self._h, address, ctypes.cast(ctypes.c_char_p(data), ctypes.POINTER(ctypes.c_uint8)), len(data))
 
     def read16(self, address: int) -> int:
         b = self.read(address, 2)

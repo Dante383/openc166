@@ -312,6 +312,36 @@ class SimulatorTest(unittest.TestCase):
             s.load(snap)
         self.assertLess(time.perf_counter() - t, 0.4)
 
+    def test_writes_keep_other_code_decoded(self):
+        s = self.s
+        s.pc = 0
+        s.step()
+        # a write that only overlaps the second word of the cached 4-byte
+        # instruction at 0 still drops it
+        s.pc = 0
+        s.write(0x0000, bytes.fromhex("e6f40000"))  # MOV R4, #0
+        s.step()
+        s.pc = 0
+        s.write(0x0002, b"\x78\x56")
+        s.step()
+        self.assertEqual(s.r[4], 0x5678)
+        # a data write elsewhere leaves it cached and correct
+        s.pc = 0
+        s.write(0xF600, bytes(0x100))
+        s.write(0x8000, bytes(0x10))
+        s.step()
+        self.assertEqual(s.r[4], 0x5678)
+
+    def test_registers_in_one_call(self):
+        s = self.s
+        s.cont(30)
+        self.assertEqual(s.r.all(), [s.r[i] for i in range(16)])
+        self.assertEqual(list(s.r), s.r.all())
+        self.assertEqual(s.sfr.many(["CP", "PSW", 0xFE10]), [s.sfr["CP"], s.sfr["PSW"], s.sfr[0xFE10]])
+        self.assertEqual(s.sfr.many([]), [])
+        self.assertEqual(s.read(0xFC00, 0), b"")
+        s.write(0xFC60, b"")
+
     def test_timer_from_the_debugger(self):
         # T01CON set from the debugger starts and stops T0/T1 as a CPU write
         # does, and sfr["T1"] / read(0FE52H) show the count an instruction

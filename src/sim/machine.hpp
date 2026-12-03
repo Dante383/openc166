@@ -521,6 +521,7 @@ private:
     // whatever they wrote.
     std::uint32_t code_gen_ = 1;
     void drop_decode_cache();
+    void invalidate_range(Addr a, std::size_t size);
     bool poking_ = false;         // inside poke(): invalidate_code() once at the end
     void poke8_raw(Addr a, std::uint8_t v);
 

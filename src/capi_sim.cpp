@@ -254,6 +254,14 @@ uint16_t oc166_sim_gpr(const oc166_sim* s, int n) { return s && n >= 0 && n < 16
 void oc166_sim_set_gpr(oc166_sim* s, int n, uint16_t v) {
     if (s && n >= 0 && n < 16) s->machine->set_gpr(n, v);
 }
+void oc166_sim_gprs(const oc166_sim* s, uint16_t* out) {
+    if (s && out)
+        for (int i = 0; i < 16; ++i) out[i] = s->machine->gpr(i);
+}
+void oc166_sim_sfrs(const oc166_sim* s, const uint32_t* addresses, uint16_t* out, size_t n) {
+    if (s && addresses && out)
+        for (size_t i = 0; i < n; ++i) out[i] = s->machine->sfr_peek(addresses[i]);
+}
 uint16_t oc166_sim_sfr(const oc166_sim* s, uint32_t a) { return s ? s->machine->sfr_peek(a) : 0; }
 void oc166_sim_set_sfr(oc166_sim* s, uint32_t a, uint16_t v) {
     if (s) s->machine->sfr_poke(a, v);
