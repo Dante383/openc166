@@ -488,6 +488,13 @@ void Adc::attach(Machine& m) {
             mm.sfr_set(ADCON, static_cast<std::uint16_t>(v | kAdbsy));
             mm.cancel(*this, 0);
             mm.schedule(*this, conversion_cycles, 0);
+        } else if ((v & kAdst) && !(old & kAdst) && busy_) {
+            // "Setting bit ADST while a conversion is running, will abort this
+            // conversion and start a new conversion with the parameters
+            // specified in ADCON" (C167CR User's Manual, A/D converter).
+            channel_ = v & 0xF;
+            mm.cancel(*this, 0);
+            mm.schedule(*this, conversion_cycles, 0);
         }
         // Clearing ADST ends continuous and scan modes after the conversion
         // in progress (see event()).

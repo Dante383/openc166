@@ -143,6 +143,30 @@ TEST_CASE("ADC: single conversion and scan") {
     CHECK((m->sfr_get(0xFFA0) & 0x0180) == 0);  // ADST and ADBSY clear
 }
 
+TEST_CASE("ADC: setting ADST while busy aborts and restarts") {
+    // C167CR UM: "Setting bit ADST while a conversion is running, will abort
+    // this conversion and start a new conversion with the parameters
+    // specified in ADCON" (on ADST 0 -> 1). The scan from channel 3 is
+    // aborted; the only result is the single conversion of channel 1.
+    auto m = load(
+        "MOV ADCON, #00A3H\n"  // auto scan from channel 3
+        "BCLR ADST\n"
+        "MOV ADCON, #0081H\n"  // single conversion of channel 1
+        "W1: JNB ADCIR, W1\nBCLR ADCIR\nMOV R4, ADDAT\n"
+        "W2: JB ADBSY, W2\nMOV R5, ADDAT\n"
+        "MOV R6, #0\nW3: CMPI1 R6, #400\nJMPR cc_ULT, W3\n"  // a while longer
+        "MOV R7, ADDAT\n");
+    auto* adc = m->find_device<Adc>();
+    adc->set_input(1, 0x2A0);
+    adc->set_input(3, 0x3FF);
+    m->run(5000);
+    CHECK(m->gpr(4) == 0x12A0);
+    CHECK(m->gpr(5) == 0x12A0);
+    CHECK(m->gpr(7) == 0x12A0);  // no scan results after the restart
+    CHECK((m->sfr_get(0xFF98) & 0x0080) == 0);  // ADCIR: no further conversion
+    CHECK((m->sfr_get(0xFFA0) & 0x0180) == 0);
+}
+
 TEST_CASE("ASC0: a low pulse is framed at the current baud rate") {
     // 25 ms low. At 250 baud (25 MHz, S0BG = 3124) that is the start bit and
     // five data bits: 0E0H. At 10416 baud it covers the whole frame: 00H
