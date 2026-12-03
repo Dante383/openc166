@@ -646,7 +646,7 @@ int test(int v) {
         self.assertEqual(s.read16(0xFD7A), 0x418C)
         asm = p.asm[-1][1]
         for text in ("JB\t0FD7AH.8", "BCLR\t0FD7AH.0", "BSET\t0FD7AH.14",
-                     "BMOVN\t0FD7AH.8", "BSET 0FD7AH.3"):
+                     "BMOVN\t0FD7AH.8", "BSET\t0FD7AH.3"):
             self.assertIn(text, asm)
 
     def test_interrupt_function(self):
@@ -1806,6 +1806,56 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
         self.assertRegex(body("lerp"), r"SUB\tR\d+, R\d+\n\tJMP\tcc_UGE, [^\n]+\n(;[^\n]*\n)?\tNEG")
         self.assertRegex(body("lim"), r"JB\tR13\.15")
         self.assertEqual(body("lim").count("CMP"), 2)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class PutBitTest(unittest.TestCase):
+    """_putbit as one instruction: BSET/BCLR for constants, BMOV/BMOVN from
+    a bit of a word in memory or a register, CMP and BMOV from C or Z, and
+    BSET/BCLR on the paths of an || that decides the value."""
+
+    SRC = r"""
+#include <c166.h>
+#define D (*(volatile unsigned *)0xFD7AU)
+#define S (*(volatile unsigned *)0xFD7CU)
+#define TST(w, n) (((w) & (1U << (n))) != 0)
+unsigned run(unsigned k, unsigned a, unsigned b, unsigned s)
+{
+  D = 0x5A5A; S = s;
+  switch (k) {
+  case 0: _putbit(1, D, 0); _putbit(0, D, 1); break;
+  case 1: _putbit(TST(S, 14), D, 3); _putbit(!TST(S, 2), D, 4); break;
+  case 2: _putbit(a < b, D, 5); _putbit(a >= 100, D, 6); break;
+  case 3: _putbit(a == b, D, 7); _putbit(a != 5, D, 8); break;
+  case 4: _putbit(a & 4, D, 9); _putbit((int)a > 0, D, 10); break;
+  case 5: _putbit(!((a & 15) || (b & 0xE00F) || (s & 3)), D, 11); break;
+  }
+  return D;
+}
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        body = p.asm[-1][1]
+        for text in ("BMOV\t0FD7AH.3, 0FD7CH.14", "BMOVN\t0FD7AH.4, 0FD7CH.2",
+                     ", C", ", Z", "BMOV\t0FD7AH.9, R"):
+            self.assertIn(text, body)
+        self.assertNotIn("___c166_putbit", body)
+        def put(w, n, v):
+            return (w | 1 << n) if v else (w & ~(1 << n))
+        vals = [0, 1, 4, 5, 99, 100, 101, 0x8000, 0xFFFF, 0x4004, 0x000F, 0xE000]
+        for k in range(6):
+            for a in vals:
+                for b in (0, 5, 100, 0xFFFF):
+                    for s in (0, 0x4000, 0x0004, 0x4004, 3):
+                        d = 0x5A5A
+                        if k == 0: d = put(put(d, 0, 1), 1, 0)
+                        if k == 1: d = put(put(d, 3, s >> 14 & 1), 4, not s >> 2 & 1)
+                        if k == 2: d = put(put(d, 5, a < b), 6, a >= 100)
+                        if k == 3: d = put(put(d, 7, a == b), 8, a != 5)
+                        if k == 4: d = put(put(d, 9, a & 4), 10, 0 < a < 0x8000)
+                        if k == 5: d = put(d, 11, not (a & 15 or b & 0xE00F or s & 3))
+                        self.assertEqual(p.call("run", k, a, b, s)[0], d, (k, a, b, s))
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
