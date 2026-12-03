@@ -43,6 +43,24 @@ std::optional<Flash::Geometry> Flash::model(const std::string& name) {
         g.device = 0x2223;
         return g;
     }
+    // Am29F800B (1 MB, 16-bit): 16/8/8/32 KB boot sectors and 15 x 64 KB.
+    // Bosch ME7.x uses the bottom-boot part (HaniCore hcnvm.c: AM29F800BB).
+    if (name == "am29f800bb") {
+        Geometry g;
+        g.sectors = {{0x00000, 0x4000}, {0x04000, 0x2000}, {0x06000, 0x2000}, {0x08000, 0x8000}};
+        for (std::uint32_t a = 0x10000; a < 0x100000; a += 0x10000) g.sectors.push_back({a, 0x10000});
+        g.manufacturer = 0x0001;
+        g.device = 0x2258;        // Am29F800BB, word mode
+        return g;
+    }
+    if (name == "am29f800bt") {
+        Geometry g;
+        for (std::uint32_t a = 0; a < 0xF0000; a += 0x10000) g.sectors.push_back({a, 0x10000});
+        g.sectors.insert(g.sectors.end(), {{0xF0000, 0x8000}, {0xF8000, 0x2000}, {0xFA000, 0x2000}, {0xFC000, 0x4000}});
+        g.manufacturer = 0x0001;
+        g.device = 0x22D6;        // Am29F800BT, word mode
+        return g;
+    }
     return std::nullopt;
 }
 
