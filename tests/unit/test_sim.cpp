@@ -7,6 +7,7 @@
 
 #include "sim/boards.hpp"
 #include "sim/machine.hpp"
+#include "disasm.hpp"
 
 #include <memory>
 
@@ -382,4 +383,34 @@ TEST_CASE("sim: chip selects route the external bus") {
     CHECK(latch->value == 0x5A);
     CHECK(m.describe(0xA000) == "CS3:latch");
     CHECK(m.describe(0xB000) == "CS0:rom");
+}
+
+TEST_CASE("sim: the ignored 4th byte of reg,#data8 forms (\"xx\")") {
+    // ADDB/ADDCB/SUBB/SUBCB/CMPB/XORB/ANDB/ORB/MOVB reg,#data8 are
+    // "op RR ## xx" in the Infineon manual: the CPU ignores the 4th byte and
+    // the Bosch compiler emits 0FFH there. Every value must decode and run the
+    // same; the assembler keeps writing 00H.
+    struct Case { std::uint8_t op; std::uint16_t r0; };
+    const Case cases[] = {{0x07, 0x128E}, {0x17, 0x128E}, {0x27, 0x12DA}, {0x37, 0x12DA}, {0x47, 0x1234},
+                          {0x57, 0x126E}, {0x67, 0x1210}, {0x77, 0x127E}, {0xE7, 0x125A}};
+    for (const Case& c : cases) {
+        for (std::uint8_t x : {std::uint8_t{0x00}, std::uint8_t{0xFF}, std::uint8_t{0x12}}) {
+            CAPTURE(int(c.op));
+            CAPTURE(int(x));
+            const std::uint8_t insn[4] = {c.op, 0xF0, 0x5A, x};
+            auto d = oc166::dis::decode(insn, 4);
+            REQUIRE(d);
+            CHECK(d->size == 4);
+            std::vector<std::uint8_t> img = {0xE6, 0xF0, 0x34, 0x12,  // MOV R0,#1234H
+                                             c.op, 0xF0, 0x5A, x,     // <op> RL0,#5AH
+                                             0x0D, 0xFF};             // JMPR cc_UC,$
+            img.resize(0x1000, 0xFF);
+            Machine m(simple_board(img));
+            m.step();
+            m.step();
+            CHECK(m.gpr(0) == c.r0);
+            CHECK(m.pc() == 8);                 // no class B trap
+            CHECK(m.sfr_get(reg::TFR) == 0);
+        }
+    }
 }
