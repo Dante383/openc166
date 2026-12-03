@@ -500,6 +500,10 @@ OC166_API int oc166_sim_serial_send(oc166_sim *s, const uint8_t *data, size_t si
  * the low phase of a K-line fast init. ASC0 frames it at its current baud
  * rate (25 ms is 0E0H at 250 baud, 00H with a framing error at 10400). */
 OC166_API int oc166_sim_serial_line_low(oc166_sim *s, uint64_t cycles);
+/* The line goes low now and stays low for 'cycles': a K-line entry pulse
+ * that software times by polling RXD0 (P3.11), which reads 0 meanwhile.
+ * When it goes high again ASC0 frames it as oc166_sim_serial_line_low. */
+OC166_API int oc166_sim_serial_hold_low(oc166_sim *s, uint64_t cycles);
 /* Copies up to 'size' bytes the CPU has sent since the last call to 'out'
  * and returns how many. */
 OC166_API size_t oc166_sim_serial_receive(oc166_sim *s, uint8_t *out, size_t size);

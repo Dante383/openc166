@@ -797,6 +797,15 @@ class Simulator:
         if _lib.oc166_sim_serial_line_low(self._h, cycles) != 0:
             raise SimulatorError("this board has no ASC0")
 
+    def serial_hold_low(self, seconds: float) -> None:
+        """RXD0 goes low now and stays low for 'seconds' of simulated time
+        (run the simulator through it): a K-line entry pulse that firmware
+        times by polling P3.11, which reads 0 meanwhile. When the line goes
+        high again ASC0 frames it, as serial_break does."""
+        cycles = int(seconds * _lib.oc166_sim_clock_hz(self._h))
+        if _lib.oc166_sim_serial_hold_low(self._h, cycles) != 0:
+            raise SimulatorError("this board has no ASC0")
+
     def fast_init(self, payload: bytes) -> None:
         """An ISO 14230 fast init as a tester does it: 25 ms low, 25 ms high,
         then 'payload' (usually StartCommunication)."""

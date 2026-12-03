@@ -8,13 +8,14 @@ namespace oc166::sim {
 namespace {
 
 // ASC0 registers.
+constexpr Addr P3 = 0xFFC4, DP3 = 0xFFC6;
 constexpr Addr S0TBUF = 0xFEB0, S0RBUF = 0xFEB2, S0BG = 0xFEB4, S0CON = 0xFFB0, S0TIC = 0xFF6C, S0RIC = 0xFF6E,
                S0EIC = 0xFF70, S0TBIC = 0xF19C;
 // S0CON bits.
 constexpr std::uint16_t kStp = 1u << 3, kRen = 1u << 4, kFen = 1u << 6, kOen = 1u << 7, kFe = 1u << 9,
                         kOe = 1u << 10, kBrs = 1u << 13, kLb = 1u << 14, kRun = 1u << 15;
 
-enum : std::uint32_t { kTxDone = 1, kRxDone = 2, kInput = 3, kLowDone = 4 };
+enum : std::uint32_t { kTxDone = 1, kRxDone = 2, kInput = 3, kLowDone = 4, kHoldEnd = 5 };
 
 void set_ir(Machine& m, Addr ic) { m.request_interrupt(ic); }
 
@@ -47,6 +48,19 @@ std::uint64_t Asc0::frame_cycles(const Machine& m) const {
 
 void Asc0::attach(Machine& m) {
     m_ = &m;
+    // RXD0 is P3.11: as an input it reads the line, which is low while the
+    // host holds it low (hold_low) and otherwise reads as the port latch.
+    SfrHook p3;
+    p3.read = [this](Machine& mm, Addr, std::uint16_t stored) -> std::uint16_t {
+        if (!(mm.sfr_get(DP3) & 0x800) && !rxd_level(mm)) return stored & ~0x800u;
+        return stored;
+    };
+    p3.peek = [this](Machine& mm, Addr) -> std::uint16_t {
+        const std::uint16_t stored = mm.sfr_get(P3);
+        if (!(mm.sfr_get(DP3) & 0x800) && !rxd_level(mm)) return stored & ~0x800u;
+        return stored;
+    };
+    m.set_hook(P3, p3);
     SfrHook plain;
     m.set_hook(S0BG, plain);
     SfrHook con;
@@ -69,6 +83,7 @@ void Asc0::attach(Machine& m) {
 void Asc0::reset(bool power_on) {
     tx_busy_ = tbuf_full_ = rx_busy_ = false;
     rx_fifo_.clear();
+    rxd_low_until_ = 0;
     low_pending_.clear();
     if (power_on) {
         // A new timeline: nothing logged from before applies.
@@ -115,6 +130,7 @@ std::uint64_t Asc0::drop_future(Machine& m) {
     bool dropped = false;
     while (!log_.empty() && log_.back().cycle > now) {
         m.cancel(*this, kInput | static_cast<std::uint32_t>((log_.size() - 1) << 4));
+        m.cancel(*this, kHoldEnd | static_cast<std::uint32_t>((log_.size() - 1) << 4));
         log_.pop_back();
         dropped = true;
     }
@@ -136,6 +152,33 @@ void Asc0::receive_low(Machine& m, std::uint64_t low_cycles) {
     log_.push_back({now, 0, false, std::max<std::uint64_t>(low_cycles, 1)});
     schedule_input(m, log_.size() - 1);
     inputs_seen_ = log_.size();
+}
+
+void Asc0::hold_low(Machine& m, std::uint64_t low_cycles) {
+    const std::uint64_t now = drop_future(m);
+    Input in{now, 0, false, std::max<std::uint64_t>(low_cycles, 1)};
+    in.hold = true;
+    log_.push_back(in);
+    schedule_input(m, log_.size() - 1);
+    inputs_seen_ = log_.size();
+}
+
+bool Asc0::rxd_level(const Machine& m) const { return m.cycles() >= rxd_low_until_; }
+
+void Asc0::low_ended(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left) {
+    // The start bit and the data bits that fell in the low phase read as 0,
+    // the rest as 1 (LSB first). If the line was still low at the stop bit,
+    // it is a framing error.
+    const std::uint16_t con = m.sfr_get(S0CON);
+    const std::uint64_t bits = (low_cycles + bit_cycles(m) / 2) / bit_cycles(m);
+    const int mode = con & 7;
+    const std::uint64_t data = (mode == 1 || mode == 3) ? 8 : 9;
+    std::uint16_t v = 0;
+    if (bits <= 1) v = 0xFF;
+    else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
+    if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
+    low_pending_.push_back(v);
+    m.schedule(*this, frame_left, kLowDone);
 }
 
 std::vector<std::uint8_t> Asc0::take_output() {
@@ -180,21 +223,27 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
             start_rx(m);
             break;
         }
-        // The start bit and the data bits that fell in the low phase read
-        // as 0, the rest as 1 (LSB first). If the line was still low at the
-        // stop bit, it is a framing error. The frame has already ended.
-        const std::uint64_t bits = (in.low_cycles + bit_cycles(m) / 2) / bit_cycles(m);
-        const int mode = con & 7;
-        const std::uint64_t data = (mode == 1 || mode == 3) ? 8 : 9;
-        std::uint16_t v = 0;
-        if (bits <= 1) v = 0xFF;
-        else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
-        if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
-        // The UART completes the frame when it samples the stop bit, one
-        // frame after the falling edge: that may still be ahead.
+        if (in.hold) {
+            // The line goes low now; it is framed when it goes high again.
+            rxd_low_until_ = std::max(rxd_low_until_, in.cycle + in.low_cycles);
+            const std::uint64_t now = m.cycles();
+            const std::uint64_t end = in.cycle + in.low_cycles;
+            m.schedule(*this, end > now ? end - now : 0, kHoldEnd | static_cast<std::uint32_t>(i << 4));
+            break;
+        }
+        // The frame has already ended when the host reports the pulse. The
+        // UART completes the frame when it samples the stop bit, one frame
+        // after the falling edge: that may still be ahead.
         const std::uint64_t frame = frame_cycles(m);
-        low_pending_.push_back(v);
-        m.schedule(*this, frame > in.low_cycles ? frame - in.low_cycles : 0, kLowDone);
+        low_ended(m, in.low_cycles, frame > in.low_cycles ? frame - in.low_cycles : 0);
+        break;
+    }
+    case kHoldEnd: {
+        const std::size_t i = tag >> 4;
+        if (i >= log_.size()) break;
+        const std::uint64_t frame = frame_cycles(m);
+        const std::uint64_t low = log_[i].low_cycles;
+        low_ended(m, low, frame > low ? frame - low : 0);
         break;
     }
     case kLowDone: {
@@ -252,6 +301,7 @@ void Asc0::save(StateWriter& w) const {
     w.put<std::uint64_t>(low_pending_.size());
     for (auto v : low_pending_) w.put(v);
     w.put(inputs_seen_);
+    w.put(rxd_low_until_);
 }
 
 void Asc0::load(StateReader& r) {
@@ -265,6 +315,7 @@ void Asc0::load(StateReader& r) {
     low_pending_.resize(r.get<std::uint64_t>());
     for (auto& v : low_pending_) r.get(v);
     r.get(inputs_seen_);
+    r.get(rxd_low_until_);
 }
 
 void Asc0::after_load(Machine& m, bool replay) {

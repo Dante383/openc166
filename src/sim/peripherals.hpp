@@ -41,6 +41,13 @@ public:
     // the byte when it samples the stop bit, one frame after the falling
     // edge.
     void receive_low(Machine& m, std::uint64_t low_cycles);
+    // The line goes low now and stays low for 'low_cycles' (a K-line entry
+    // pulse that software times by polling the pin). Meanwhile RXD0 (P3.11)
+    // reads 0 when it is an input; when the line goes high again the UART
+    // frames what it saw, as receive_low().
+    void hold_low(Machine& m, std::uint64_t low_cycles);
+    // The level of RXD0 now: false while the host holds the line low.
+    bool rxd_level(const Machine& m) const;
     // Bytes the CPU has sent since the last call.
     std::vector<std::uint8_t> take_output();
     // The same, each with the baud rate it was sent at (rounded), so a
@@ -58,6 +65,7 @@ private:
         std::uint8_t byte;
         bool framing_error;
         std::uint64_t low_cycles;  // a low pulse instead of a byte
+        bool hold = false;         // the pulse starts at 'cycle' (hold_low)
     };
     std::uint64_t bit_cycles(const Machine& m) const;
     void deliver(Machine& m, std::uint16_t in);
@@ -65,6 +73,7 @@ private:
     void start_rx(Machine& m);
     void schedule_input(Machine& m, std::size_t index);
     std::uint64_t drop_future(Machine& m);
+    void low_ended(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left);
 
     // Snapshot state.
     bool tx_busy_ = false;
@@ -75,6 +84,7 @@ private:
     std::deque<std::uint16_t> rx_fifo_;  // byte | 0x100 for a framing error
     std::deque<std::uint16_t> low_pending_;  // low pulses waiting for their stop bit
     std::uint64_t inputs_seen_ = 0;      // log entries scheduled before the snapshot
+    std::uint64_t rxd_low_until_ = 0;    // RXD0 reads low before this cycle
 
     // Outside snapshots: what the host sent and what it was given.
     std::vector<Input> log_;
