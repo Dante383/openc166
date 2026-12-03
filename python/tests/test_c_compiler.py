@@ -1217,6 +1217,88 @@ int test(void) {
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class RegParamTest(unittest.TestCase):
+    """c166_regparam("Rn") and c166_return("Rn") (compiler issue 41):
+    assembly routines that take an argument or give a result in another
+    register than R12-R15 and R4, called from C, and C functions called that
+    way from assembly. A saved register (R6-R9) an assembly routine uses up
+    or returns in is the caller's to keep."""
+
+    ASM = r"""$CASE
+$MOD167
+$SEGMENTED
+$INCLUDE(REG167.INC)
+        PUBLIC  _rp_bank, _rp_get, _rp_long, _rp_call_c
+        EXTRN   _c_slot : FAR, _c_ret8 : FAR
+RP_PR   SECTION CODE WORD PUBLIC 'CPROGRAM'
+; unsigned rp_bank(unsigned x, unsigned bank in R9): bank * 2 + x, R9 used up.
+_rp_bank PROC   FAR
+        ADD     R9, R9
+        ADD     R9, R12
+        MOV     R4, R9
+        RETS
+_rp_bank ENDP
+; unsigned rp_get(unsigned x), result in R8: x + 7, R4 garbage.
+_rp_get PROC    FAR
+        MOV     R8, R12
+        ADD     R8, #7
+        MOV     R4, #5555H
+        RETS
+_rp_get ENDP
+; unsigned long rp_long(void), result in R6:R7.
+_rp_long PROC   FAR
+        MOV     R6, #1234H
+        MOV     R7, #5
+        MOV     R4, #5555H
+        RETS
+_rp_long ENDP
+; unsigned rp_call_c(void): c_slot(0, 5 in R8 with RH8 garbage)
+; + c_ret8(3) from R8.
+_rp_call_c PROC FAR
+        MOV     [-R0], R8
+        MOV     R12, #0
+        MOV     R8, #0AB05H
+        CALLS   SEG _c_slot, _c_slot
+        MOV     [-R0], R4
+        MOV     R12, #3
+        CALLS   SEG _c_ret8, _c_ret8
+        MOV     R4, [R0+]
+        ADD     R4, R8
+        MOV     R8, [R0+]
+        RETS
+_rp_call_c ENDP
+RP_PR   ENDS
+        END
+"""
+
+    C = r"""
+#define REG(r) __attribute__((c166_regparam(r)))
+#define RET(r) __attribute__((c166_return(r)))
+unsigned rp_bank(unsigned x, unsigned bank REG("R9"));
+unsigned rp_get(unsigned x) RET("R8");
+unsigned long rp_long(void) RET("R6");
+unsigned rp_call_c(void);
+unsigned c_slot(unsigned code, unsigned char s REG("R8")) { return code ? code : s; }
+unsigned c_ret8(unsigned a) RET("R8");
+unsigned c_ret8(unsigned a) { return a * 3; }
+unsigned test(unsigned k) {
+  unsigned a = rp_bank(k, 20);   /* 43 */
+  unsigned b = rp_get(a);        /* 50 */
+  unsigned long l = rp_long();   /* 51234H */
+  unsigned c = rp_call_c();      /* 5 + 9 */
+  return a + b + (unsigned)(l >> 16) + (unsigned)l + c + k * 1000;
+}
+"""
+
+    def test_registers_both_ways(self):
+        for model, opt in (("small", "-O0"), ("small", "-Os"), ("large", "-O2")):
+            with self.subTest(model=model, opt=opt):
+                p = Program([self.C], opt, model=model, asm=[self.ASM])
+                lo, _, _ = p.call("test", 3)
+                self.assertEqual(lo, 43 + 50 + 5 + 0x1234 + 14 + 3000)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class FarHugeTest(unittest.TestCase):
     """_huge (EXTS) and _far (EXTP) pointers on the simulated 5WY19, whose
     flash appears at 0 and at 80000H: reading flash above 64 KB, and
