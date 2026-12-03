@@ -158,7 +158,8 @@ public:
     std::uint64_t conversion_cycles = 250;  // about 10 us at 25 MHz
 
 private:
-    std::array<std::uint16_t, 16> inputs_;
+    std::array<std::uint16_t, 16> inputs_{};
+    bool inputs_initialised_ = false;
     int channel_ = 0;
     bool busy_ = false;
 };

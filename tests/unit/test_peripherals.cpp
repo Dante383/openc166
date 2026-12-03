@@ -256,3 +256,14 @@ TEST_CASE("SSC: master transfers with a scripted device") {
     CHECK(m->sfr_get(0xF0B2) == 0x00A5);
     CHECK(ssc->transfers() == 1);
 }
+
+TEST_CASE("ADC: the inputs are outside the chip and survive a reset") {
+    auto m = load("L: JMPR cc_UC, L\n");
+    auto* adc = m->find_device<Adc>();
+    CHECK(adc->input(5) == 0x200);  // the default from the first power-on
+    adc->set_input(5, 0x2FF);
+    for (auto kind : {Machine::ResetKind::Software, Machine::ResetKind::Hardware, Machine::ResetKind::PowerOn}) {
+        m->reset(kind);
+        CHECK(adc->input(5) == 0x2FF);
+    }
+}

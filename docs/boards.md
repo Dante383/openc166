@@ -181,7 +181,9 @@ shows what the firmware expects there.
 ```
 
 Scripts and command-line options (`--adc`, `--freeze-watchdog`) still
-change these after the board is built.
+change these after the board is built. The A/D inputs are voltages outside
+the chip: a reset of the CPU (watchdog, SRST, a power-on reset after the
+first) keeps them; channels not given read 200H.
 
 ## Writing a board for another ECU
 

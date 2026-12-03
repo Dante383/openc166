@@ -501,7 +501,13 @@ void Adc::attach(Machine& m) {
 void Adc::reset(bool power_on) {
     busy_ = false;
     channel_ = 0;
-    if (power_on) inputs_.fill(0x200);
+    // The inputs are voltages outside the chip: a reset of the CPU does not
+    // change them. Only the very first power-on gives them their default, so
+    // a board file's "inputs" and set_adc() values survive later resets.
+    if (power_on && !inputs_initialised_) {
+        inputs_.fill(0x200);
+        inputs_initialised_ = true;
+    }
 }
 
 void Adc::event(Machine& m, std::uint32_t) {
