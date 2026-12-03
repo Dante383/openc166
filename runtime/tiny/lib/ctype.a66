@@ -116,17 +116,8 @@ _ispunct:
 	CMP	R5, #65442
 	JMP	cc_ULT, ?LBB10_2
 ; %bb.1:                                ; %land.rhs
-	MOV	R5, R12
-	AND	R5, #95
-	SUB	R5, #91
-	MOV	R4, #0
-	MOV	R10, R4
-	CMP	R5, #65510
-	ADDC	R10, #0
-	SUB	R12, #58
-	CMP	R12, #65526
-	ADDC	R4, #0
-	AND	R4, R10
+	CALL	_isalnum
+	XOR	R4, #1
 ?LBB10_2:
 	RET
 	PUBLIC	_isspace
