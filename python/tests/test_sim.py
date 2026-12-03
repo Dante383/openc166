@@ -312,6 +312,30 @@ class SimulatorTest(unittest.TestCase):
             s.load(snap)
         self.assertLess(time.perf_counter() - t, 0.4)
 
+    def test_timer_from_the_debugger(self):
+        # T01CON set from the debugger starts and stops T0/T1 as a CPU write
+        # does, and sfr["T1"] / read(0FE52H) show the count an instruction
+        # reads (opengk-custom-firmware compiler issue 40).
+        s = self.s
+        s.cont(10)
+        s.sfr["T01CON"] = 0x4000          # T1R: T1 runs, prescaler 8
+        s.cont(400)
+        t = s.sfr["T1"]
+        self.assertGreater(t, 0)
+        self.assertEqual(s.read16(0xFE52), t)
+        s.sfr["T01CON"] = 0               # stopped
+        held = s.sfr["T1"]
+        s.cont(400)
+        self.assertEqual(s.sfr["T1"], held)
+        pc = s.pc
+        s.write(0xF600, bytes.fromhex("F2F052FE"))  # MOV R0, T1
+        s.pc = 0xF600
+        s.step()
+        self.assertEqual(s.r[0], held)
+        s.pc = pc
+        s.sfr["T1"] = 0x1234              # a count written is held
+        self.assertEqual(s.sfr["T1"], 0x1234)
+
     def test_python_device(self):
         s = self.s
         writes = []

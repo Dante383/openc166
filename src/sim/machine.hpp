@@ -192,6 +192,14 @@ struct SfrHook {
     // Called after a write: 'old' is the value before, 'value' the one stored
     // (already merged for byte writes). It may change the stored value.
     std::function<void(Machine&, Addr, std::uint16_t old, std::uint16_t value)> write;
+    // The debugger's view, without side effects: the value an instruction
+    // would read now (a running timer's count); default: the stored value.
+    std::function<std::uint16_t(Machine&, Addr)> peek;
+    // Called after a debugger write (Simulator.sfr[...] = v, write()) with
+    // the value stored, so that a peripheral follows its register as it would
+    // a CPU write (a timer stopped by T01CON = 0), without a CPU write's side
+    // effects otherwise.
+    std::function<void(Machine&, Addr, std::uint16_t value)> poke;
     // Bits the CPU cannot change (read-only bits keep their value).
     std::uint16_t readonly_mask = 0;
     bool modelled = true;
@@ -332,6 +340,9 @@ public:
     // SFR words as stored (no side effects), by address 0F000H..0F1FFH or
     // 0FE00H..0FFFFH.
     std::uint16_t sfr_get(Addr a) const;
+    // The debugger's read and write of an SFR (SfrHook::peek and ::poke).
+    std::uint16_t sfr_peek(Addr a);
+    void sfr_poke(Addr a, std::uint16_t v);
     void sfr_set(Addr a, std::uint16_t v);
     void set_hook(Addr sfr, SfrHook hook);
 

@@ -236,6 +236,17 @@ void Machine::sfr_set(Addr a, std::uint16_t v) {
     if (ic_index_.size() == 512 && ((a >= 0xFE00) || (a >= 0xF000 && a < 0xF200))) irq_dirty_ = true;
 }
 
+std::uint16_t Machine::sfr_peek(Addr a) {
+    if ((a & ~1u) == reg::WDT) return wdt_value();
+    if (SfrHook* h = hook(a); h && h->peek) return h->peek(*this, a & ~1u);
+    return sfr_get(a);
+}
+
+void Machine::sfr_poke(Addr a, std::uint16_t v) {
+    sfr_set(a, v);
+    if (SfrHook* h = hook(a); h && h->poke) h->poke(*this, a & ~1u, v);
+}
+
 SfrHook* Machine::hook(Addr a) {
     a &= ~1u;
     if (a >= 0xFE00 && a <= 0xFFFF) return sfr_hooks_[(a - 0xFE00) / 2].get();
@@ -496,8 +507,7 @@ std::uint8_t Machine::peek8(Addr a) {
     a &= 0xFFFFFF;
     if (a >= 0xF000 && a <= 0xFFFF) {
         if (a >= 0xFE00 || a < 0xF200) {
-            std::uint16_t v = sfr_get(a);
-            if ((a & ~1u) == reg::WDT) v = wdt_value();
+            std::uint16_t v = sfr_peek(a);
             return static_cast<std::uint8_t>(v >> (8 * (a & 1)));
         }
         return a >= board_.iram_start ? iram_[a - 0xF000] : 0xFF;
@@ -526,7 +536,7 @@ void Machine::poke8_raw(Addr a, std::uint8_t v) {
     if (a >= 0xF000 && a <= 0xFFFF) {
         if (a >= 0xFE00 || a < 0xF200) {
             const int shift = 8 * (a & 1);
-            sfr_set(a, static_cast<std::uint16_t>((sfr_get(a) & ~(0xFF << shift)) | (v << shift)));
+            sfr_poke(a, static_cast<std::uint16_t>((sfr_peek(a) & ~(0xFF << shift)) | (v << shift)));
         } else if (a >= board_.iram_start) {
             iram_[a - 0xF000] = v;
         }

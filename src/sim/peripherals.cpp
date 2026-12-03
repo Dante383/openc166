@@ -382,6 +382,9 @@ void Capcom::attach(Machine& m) {
             schedule_overflow(mm, i);
             schedule_timer_channels(mm, i);
         };
+        // The debugger sees the count, and a count it writes is counted on.
+        h.peek = [this, i](Machine& mm, Addr) { return value(mm, i); };
+        h.poke = [h](Machine& mm, Addr a, std::uint16_t v) { h.write(mm, a, v, v); };
         m.set_hook(kTimer[i], h);
         m.set_hook(kReload[i], SfrHook{});
     }
@@ -392,6 +395,8 @@ void Capcom::attach(Machine& m) {
             configure(mm, first);
             configure(mm, first + 1);
         };
+        // T01CON set from the debugger starts or stops the timers too.
+        h.poke = [h](Machine& mm, Addr a, std::uint16_t v) { h.write(mm, a, v, v); };
         m.set_hook(con, h);
     }
     for (int g = 0; g < 8; ++g) {

@@ -254,9 +254,9 @@ uint16_t oc166_sim_gpr(const oc166_sim* s, int n) { return s && n >= 0 && n < 16
 void oc166_sim_set_gpr(oc166_sim* s, int n, uint16_t v) {
     if (s && n >= 0 && n < 16) s->machine->set_gpr(n, v);
 }
-uint16_t oc166_sim_sfr(const oc166_sim* s, uint32_t a) { return s ? s->machine->sfr_get(a) : 0; }
+uint16_t oc166_sim_sfr(const oc166_sim* s, uint32_t a) { return s ? s->machine->sfr_peek(a) : 0; }
 void oc166_sim_set_sfr(oc166_sim* s, uint32_t a, uint16_t v) {
-    if (s) s->machine->sfr_set(a, v);
+    if (s) s->machine->sfr_poke(a, v);
 }
 void oc166_sim_ext(const oc166_sim* s, int* left, int* esfr, int* kind, uint32_t* value) {
     if (!s) return;
