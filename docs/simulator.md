@@ -84,7 +84,7 @@ also works.
 | 4 | Bootloader boots | Done, see "K-line and gkflasher" below. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve` (with the application; in boot mode the boot block refuses its memory read at gkflasher's security level, as a real ECU in boot mode would). |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
 | 6 | Flash model and CAN | Flash done: the 5WY19's Am29F400BB answers the AMD command set (program, erase, autoselect, status polling) on the virtual clock. CAN not started: the controllers are logged storage. |
-| 7 | Application runs | Mostly done. With the CAPCOM unit and the SSC stub the stock application runs its scheduler, services the watchdog and answers KWP2000 on the K-line; `gkflasher --id` identifies it through `openc166-sim serve`. GPT1/GPT2, PWM, CAN and the ports are still logged storage. |
+| 7 | Application runs | Mostly done. With the CAPCOM unit and the SSC stub the stock application runs its scheduler, services the watchdog and answers KWP2000 on the K-line; `gkflasher --id` identifies it through `openc166-sim serve`. GPT1, PWM, CAN and the ports are still logged storage; GPT2 is modelled. |
 | 8 | Hardware snapshot | Not started. |
 
 ## K-line and gkflasher
@@ -254,6 +254,14 @@ functions for both, and code runs from it only with a `peek`.
 - **SSC** as SPI master: transfers timed from `SSCBR`, `SSCTIR` and
   `SSCRIR`, the reply from a script (`on_ssc(reply)`, given the word sent
   and port P6 for the chip selects) or 0000H.
+- **GPT2**: timers T5 and T6 in timer mode (`T5CON`, `T6CON`), counting
+  fCPU / 2^(TxI + 2) up or down, with overflow/underflow interrupts
+  (`T5IR`, `T6IR`) and the T6 reload from `CAPREL` (`T6SR`), which toggles
+  `T6OTL`. Counter and gated modes and T5 clocked by T6 hold the timer;
+  the external direction input and the CAPIN capture into `CAPREL` are not
+  modelled. The Bosch EDC15 and ME7 boot ROMs run their scheduler from T6.
+  As for the CAPCOM timers, `sfr["T6"]` shows the running count and
+  `T5CON`/`T6CON` set from the debugger start or stop the timer.
 - **A/D converter**: single, continuous and scan conversions of 10-bit
   values set from scripts (`set_adc`), 250 cycles each. Setting ADST
   while a conversion runs aborts it and starts again with the new ADCON,
@@ -261,7 +269,7 @@ functions for both, and code runs from it only with a `peek`.
   only the first power-on sets them to 200H.
 - **Flash** on a chip select: the AMD command set, see
   [boards.md](boards.md#flash).
-- Not yet: GPT1/GPT2, PWM, CAN (logged storage), ports (logged storage).
+- Not yet: GPT1, PWM, CAN (logged storage), ports (logged storage).
 
 Host input to ASC0 is logged with its arrival cycle, so reverse execution
 replays it exactly. Loading a snapshot by hand, or sending new input after

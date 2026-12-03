@@ -82,7 +82,7 @@ Any other member is an error, so a misspelt name does not go unnoticed.
 | `c167cs` | C167 | 0F200H, 3 KB | XRAM1 0E000H (2 KB), XRAM2 0C000H (6 KB), CAN1 0EF00H, CAN2 0EE00H, each on with its XPERCON bit; XPERCON resets to 0401H |
 
 Every chip has the C167 interrupt table and the modelled peripherals
-(ASC0, CAPCOM, SSC, A/D converter, watchdog; see
+(ASC0, CAPCOM, GPT2, SSC, A/D converter, watchdog; see
 [simulator.md](simulator.md)). The CAN modules are logged storage.
 
 ## Reset configuration

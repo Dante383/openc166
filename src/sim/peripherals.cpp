@@ -476,6 +476,106 @@ void Capcom::load(StateReader& r) {
     r.get(matches_);
 }
 
+// ---- GPT2 ------------------------------------------------------------------
+
+namespace {
+constexpr Addr kGptTimer[2] = {0xFE46, 0xFE48};  // T5, T6
+constexpr Addr kGptCon[2] = {0xFF46, 0xFF48};    // T5CON, T6CON
+constexpr Addr kGptIc[2] = {0xFF66, 0xFF68};     // T5IC, T6IC
+constexpr Addr CAPREL = 0xFE4A;
+constexpr std::uint16_t kT6Otl = 1u << 10, kT6Sr = 1u << 15;
+}  // namespace
+
+// The value the timer takes after it wraps (T6 reloads from CAPREL with T6SR).
+static std::uint16_t gpt_reload(const Machine& m, int i, bool down) {
+    if (i == 1 && (m.sfr_get(kGptCon[1]) & kT6Sr)) return m.sfr_get(CAPREL);
+    return down ? 0xFFFF : 0x0000;
+}
+
+std::uint16_t Gpt2::value(const Machine& m, int i) const {
+    const Timer& t = t_[static_cast<std::size_t>(i)];
+    if (!t.running) return t.base;
+    const std::uint64_t ticks = (m.cycles() - t.base_cycle) >> t.shift;
+    const std::uint64_t rel = gpt_reload(m, i, t.down);
+    if (t.down) {
+        if (ticks <= t.base) return static_cast<std::uint16_t>(t.base - ticks);
+        return static_cast<std::uint16_t>(rel - (ticks - t.base - 1) % (rel + 1));
+    }
+    const std::uint64_t v = t.base + ticks;
+    if (v <= 0xFFFF) return static_cast<std::uint16_t>(v);
+    return static_cast<std::uint16_t>(rel + (v - 0x10000) % (0x10000 - rel));
+}
+
+void Gpt2::schedule_wrap(Machine& m, int i) {
+    m.cancel(*this, static_cast<std::uint32_t>(i));
+    const Timer& t = t_[static_cast<std::size_t>(i)];
+    if (!t.running) return;
+    const std::uint64_t ticks = t.down ? std::uint64_t{t.base} + 1 : 0x10000u - std::uint64_t{t.base};
+    const std::uint64_t at = t.base_cycle + (ticks << t.shift);
+    m.schedule(*this, at > m.cycles() ? at - m.cycles() : 0, static_cast<std::uint32_t>(i));
+}
+
+void Gpt2::rebase(Machine& m, int i) {
+    Timer& t = t_[static_cast<std::size_t>(i)];
+    t.base = value(m, i);
+    // Keep the prescaler phase: count from the last tick.
+    if (t.running) t.base_cycle = m.cycles() - ((m.cycles() - t.base_cycle) & ((1ull << t.shift) - 1));
+    else t.base_cycle = m.cycles();
+}
+
+void Gpt2::configure(Machine& m, int i) {
+    const std::uint16_t con = m.sfr_get(kGptCon[i]);
+    Timer& t = t_[static_cast<std::size_t>(i)];
+    rebase(m, i);
+    const bool run = ((con >> 6) & 1) && ((con >> 3) & 7) == 0;
+    if (run && !t.running) t.base_cycle = m.cycles();
+    t.running = run;
+    t.down = (con >> 7) & 1;
+    t.shift = (con & 7) + 2;
+    schedule_wrap(m, i);
+}
+
+void Gpt2::attach(Machine& m) {
+    for (int i = 0; i < 2; ++i) {
+        SfrHook h;
+        h.read = [this, i](Machine& mm, Addr, std::uint16_t) { return value(mm, i); };
+        h.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+            Timer& t = t_[static_cast<std::size_t>(i)];
+            t.base = v;
+            t.base_cycle = mm.cycles();
+            schedule_wrap(mm, i);
+        };
+        // The debugger sees the count, and a count it writes is counted on.
+        h.peek = [this, i](Machine& mm, Addr) { return value(mm, i); };
+        h.poke = [h](Machine& mm, Addr a, std::uint16_t v) { h.write(mm, a, v, v); };
+        m.set_hook(kGptTimer[i], h);
+        SfrHook c;
+        c.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t) { configure(mm, i); };
+        // T5CON/T6CON set from the debugger start or stop the timer too.
+        c.poke = [c](Machine& mm, Addr a, std::uint16_t v) { c.write(mm, a, v, v); };
+        m.set_hook(kGptCon[i], c);
+    }
+    m.set_hook(CAPREL, SfrHook{});
+}
+
+void Gpt2::reset(bool) { t_ = {}; }
+
+void Gpt2::event(Machine& m, std::uint32_t tag) {
+    const int i = static_cast<int>(tag & 1);
+    Timer& t = t_[static_cast<std::size_t>(i)];
+    if (!t.running) return;
+    const std::uint64_t ticks = t.down ? std::uint64_t{t.base} + 1 : 0x10000u - std::uint64_t{t.base};
+    t.base_cycle += ticks << t.shift;
+    t.base = gpt_reload(m, i, t.down);
+    if (i == 1) m.sfr_set(kGptCon[1], static_cast<std::uint16_t>(m.sfr_get(kGptCon[1]) ^ kT6Otl));
+    set_ir(m, kGptIc[i]);
+    schedule_wrap(m, i);
+}
+
+void Gpt2::save(StateWriter& w) const { w.put(t_); }
+
+void Gpt2::load(StateReader& r) { r.get(t_); }
+
 // ---- ADC -------------------------------------------------------------------
 
 void Adc::attach(Machine& m) {
@@ -628,6 +728,7 @@ void add_c167_peripherals(Board& b) {
     auto asc = std::make_shared<Asc0>();
     b.devices.push_back(asc);
     b.devices.push_back(std::make_shared<Capcom>());
+    b.devices.push_back(std::make_shared<Gpt2>());
     b.devices.push_back(std::make_shared<Adc>());
     b.devices.push_back(std::make_shared<Ssc>());
 }
