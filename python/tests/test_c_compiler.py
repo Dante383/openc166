@@ -1809,6 +1809,38 @@ unsigned lerp(unsigned y0, unsigned y1, unsigned f)
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class LinearFarTest(unittest.TestCase):
+    """_mkfp(lin & 3FFFH, lin >> 14) of a linear address in a loop is read
+    with EXTS hi, [lo] (no page made), byte by byte."""
+
+    SRC = r"""
+#include <c166.h>
+unsigned char buf[16];
+unsigned run(unsigned start, unsigned n)
+{
+  unsigned char *src = (unsigned char *)0xF800U;   /* DPP3: linear 0F800H */
+  unsigned i, sum = 0;
+  unsigned long lin = 0xF800UL + start;
+  for (i = 0; i < 64; i++) src[i] = (unsigned char)(i * 7 + 3);
+  for (i = 0; i < n; i++, lin++)
+    buf[i] = *(const unsigned char _far *)_mkfp((unsigned)lin & 0x3FFF, (unsigned)(lin >> 14));
+  for (i = 0; i < n; i++) sum = sum * 3 + buf[i];
+  return sum;
+}
+"""
+
+    def test_values(self):
+        p = Program([self.SRC])
+        body = p.asm[-1][1]
+        self.assertIn("EXTS", body)
+        for start, n in ((0, 16), (5, 10), (40, 16), (63, 1)):
+            want = 0
+            for i in range(n):
+                want = (want * 3 + ((start + i) * 7 + 3) % 256) & 0xFFFF
+            self.assertEqual(p.call("run", start, n)[0], want, (start, n))
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class PutBitTest(unittest.TestCase):
     """_putbit as one instruction: BSET/BCLR for constants, BMOV/BMOVN from
     a bit of a word in memory or a register, CMP and BMOV from C or Z, and
