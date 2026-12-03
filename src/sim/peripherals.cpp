@@ -203,8 +203,16 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
             any_out_ = true;
         }
         if ((con & kLb) || echo) {
-            rx_fifo_.push_back(shift_);
-            start_rx(m);
+            // The receiver samples the frame on the line while it is sent:
+            // the echo is complete together with the transmission, not one
+            // frame later (firmware that ignores its echo in a short window
+            // after a byte depends on that).
+            if (!rx_busy_ && rx_fifo_.empty())
+                deliver(m, shift_);
+            else {
+                rx_fifo_.push_back(shift_);
+                start_rx(m);
+            }
         }
         set_ir(m, S0TIC);
         if (tbuf_full_) start_tx(m);

@@ -80,6 +80,16 @@ TEST_CASE("ASC0: loopback and K-line echo") {
     CHECK(m->gpr(4) == 0x5A);
 }
 
+TEST_CASE("ASC0: the echo is received together with the end of the transmission") {
+    // The receiver samples the frame while it is on the line: when S0TIR is
+    // set, S0RIR is already set too.
+    auto m = load(std::string(kAscInit) + "MOV S0CON, #0C011H\n"  // LB
+                  "MOV S0TBUF, #5AH\nW: JNB S0TIR, W\nMOV R5, S0RIC\nMOV R4, S0RBUF\n");
+    m->run(20000);
+    CHECK((m->gpr(5) & 0x80) != 0);
+    CHECK(m->gpr(4) == 0x5A);
+}
+
 TEST_CASE("ASC0: host input is replayed by reverse execution") {
     auto m = load(std::string(kAscInit) +
                   "MOV R4, #0\n"
