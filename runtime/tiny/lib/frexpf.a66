@@ -226,7 +226,8 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIfEcvfEv:
 	MOV	R11, #0
 	BMOVN	R11.0, R4.0
 ?LBB4_27:
-	JNB	R11.0, ?LBB4_29
+	CMP	R11, #0
+	JMP	cc_EQ, ?LBB4_29
 ; %bb.28:                               ; %if.end29.thread
 	OR	R12, R10
 	MOV	R5, R12

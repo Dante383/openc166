@@ -966,7 +966,8 @@ __ZN16__llvm_libc_c1664math6hypotfEff:
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB1_90
 ?LBB1_86:
-	JB	R10.0, ?LBB1_91
+	CMP	R10, #0
+	JMP	cc_NE, ?LBB1_91
 ?LBB1_87:
 	MOV	R11, [R0+#74]
 	OR	R11, #1
@@ -984,7 +985,7 @@ __ZN16__llvm_libc_c1664math6hypotfEff:
 	JMP	cc_EQ, ?LBB1_86
 ?LBB1_90:
 	MOV	R10, R11
-	JNB	R10.0, ?LBB1_87
+	JMP	cc_EQ, ?LBB1_87
 ?LBB1_91:
 	MOV	R4, R7
 	MOV	R7, #0

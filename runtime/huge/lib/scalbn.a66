@@ -231,9 +231,8 @@ __ZN16__llvm_libc_c1666fputil5ldexpIdiEENS_3cpp9enable_ifIXaasr3cppE19is_floatin
 	JMP	cc_EQ, ?LBB2_6
 ?LBB2_24:
 	AND	R5, R10
-	JNB	R5.0, ?LBB2_25
-	JMP	cc_UC, ?LBB2_6
-?LBB2_25:
+	JMP	cc_NE, ?LBB2_6
+; %bb.25:                               ; %if.end22
 	MOV	R4, #34
 	EXTS	#SEG _errno, #1
 	MOV	SOF _errno, R4
@@ -937,7 +936,6 @@ __ZNK16__llvm_libc_c1666fputil11DyadicFloatILm64EE7fast_asIdLb1EvEET_v?F	PROC	FA
 	MOV	R10, [R0+#54]
 	EXTS	R3, #1
 	MOVB	RL1, [R10]
-	MOVBZ	R1, RL1
 	MOVB	[R0+#191], RL1
 	MOV	R10, R13
 	ASHR	R10, #15

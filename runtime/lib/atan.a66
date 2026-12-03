@@ -853,9 +853,9 @@ __ZN16__llvm_libc_c1666fputilL15nearest_integerEd:
 ?LBB2_4:
 	MOV	R5, R0
 	ADD	R5, #112
-	JNB	R4.0, ?LBB2_5
-	JMP	cc_UC, ?LBB2_12
-?LBB2_5:
+	CMP	R4, #0
+	JMP	cc_NE, ?LBB2_12
+; %bb.5:                                ; %if.then
 	MOV	[R0+#28], R5
 	MOV	R4, #0
 	MOV	[R0+#14], R4
@@ -992,7 +992,8 @@ __ZN16__llvm_libc_c1666fputilL15nearest_integerEd:
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB2_15
 ?LBB2_10:
-	JB	R10.0, ?LBB2_16
+	CMP	R10, #0
+	JMP	cc_NE, ?LBB2_16
 ?LBB2_11:
 	MOV	R4, #16368
 	MOV	[R0+#14], R4
@@ -1027,7 +1028,7 @@ __ZN16__llvm_libc_c1666fputilL15nearest_integerEd:
 	JMP	cc_EQ, ?LBB2_10
 ?LBB2_15:
 	MOV	R10, R11
-	JNB	R10.0, ?LBB2_11
+	JMP	cc_EQ, ?LBB2_11
 ?LBB2_16:
 	MOV	R4, #49120
 	MOV	[R0+#14], R4

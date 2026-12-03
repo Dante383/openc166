@@ -141,8 +141,9 @@ __ZN16__llvm_libc_c1666fputil5ldexpIdiEENS_3cpp9enable_ifIXaasr3cppE19is_floatin
 	CMP	R4, #2048
 	JMP	cc_EQ, ?LBB2_13
 ?LBB2_11:
-	JNB	R12.15, ?LBB2_28
-; %bb.12:                               ; %lor.lhs.false39
+	JB	R12.15, ?LBB2_12
+	JMP	cc_UC, ?LBB2_28
+?LBB2_12:
 	CMP	R4, #1024
 	JMP	cc_NE, ?LBB2_28
 ?LBB2_13:
@@ -173,7 +174,7 @@ __ZN16__llvm_libc_c1666fputil5ldexpIdiEENS_3cpp9enable_ifIXaasr3cppE19is_floatin
 	JMP	cc_EQ, ?LBB2_6
 ?LBB2_19:
 	AND	R5, R10
-	JB	R5.0, ?LBB2_6
+	JMP	cc_NE, ?LBB2_6
 ; %bb.20:                               ; %if.end21
 	MOV	R4, #34
 	MOV	_errno, R4

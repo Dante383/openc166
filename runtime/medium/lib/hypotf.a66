@@ -996,7 +996,8 @@ __ZN16__llvm_libc_c1664math6hypotfEff:
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB1_84
 ?LBB1_80:
-	JB	R10.0, ?LBB1_85
+	CMP	R10, #0
+	JMP	cc_NE, ?LBB1_85
 ?LBB1_81:
 	MOV	R11, [R0+#86]
 	OR	R11, #1
@@ -1014,7 +1015,7 @@ __ZN16__llvm_libc_c1664math6hypotfEff:
 	JMP	cc_EQ, ?LBB1_80
 ?LBB1_84:
 	MOV	R10, R11
-	JNB	R10.0, ?LBB1_81
+	JMP	cc_EQ, ?LBB1_81
 ?LBB1_85:
 	MOV	R4, R6
 	MOV	R6, #0
@@ -1682,7 +1683,6 @@ __ZNK16__llvm_libc_c1666fputil11DyadicFloatILj64EE7fast_asIdLb1EvEET_v:
 	MOV	[R0+#42], R3
 	EXTS	R2, #1
 	MOVB	RL1, [R3]
-	MOVBZ	R1, RL1
 	MOVB	[R0+#181], RL1
 	MOV	R10, R13
 	ASHR	R10, #15

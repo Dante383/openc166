@@ -480,14 +480,15 @@ __ZN16__llvm_libc_c1664math6log1pfEf:
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB1_28
 ?LBB1_26:
-	JB	R4.0, ?LBB1_10
+	CMP	R4, #0
+	JMP	cc_NE, ?LBB1_10
 	JMP	cc_UC, ?LBB1_29
 ?LBB1_27:
 	CMP	R5, #0
 	JMP	cc_EQ, ?LBB1_26
 ?LBB1_28:
 	MOV	R4, R10
-	JB	R4.0, ?LBB1_10
+	JMP	cc_NE, ?LBB1_10
 ?LBB1_29:
 	MOV	R4, #33
 	MOV	_errno, R4

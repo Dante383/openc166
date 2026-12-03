@@ -346,9 +346,9 @@ __ZN16__llvm_libc_c1664math6atan2fEff:
 ?LBB1_53:
 	XOR	R10, R12
 	MOV	[R0+#68], R10
-	JNB	R11.0, ?LBB1_54
-	JMP	cc_UC, ?LBB1_61
-?LBB1_54:
+	CMP	R11, #0
+	JMP	cc_NE, ?LBB1_61
+; %bb.54:                               ; %if.then.i154
 	MOV	R4, #0
 	MOV	[R0+#14], R4
 	MOV	[R0+#12], R4
@@ -482,8 +482,8 @@ __ZN16__llvm_libc_c1664math6atan2fEff:
 	CMP	R5, #0
 	JMP	cc_NE, ?LBB1_68
 ?LBB1_59:
-	JNB	R10.0, ?LBB1_60
-	JMP	cc_UC, ?LBB1_69
+	CMP	R10, #0
+	JMP	cc_NE, ?LBB1_69
 ?LBB1_60:
 	MOV	R4, #16368
 	MOV	[R0+#14], R4
@@ -626,8 +626,7 @@ __ZN16__llvm_libc_c1664math6atan2fEff:
 	JMP	cc_EQ, ?LBB1_59
 ?LBB1_68:
 	MOV	R10, R11
-	JB	R10.0, ?LBB1_69
-	JMP	cc_UC, ?LBB1_60
+	JMP	cc_EQ, ?LBB1_60
 ?LBB1_69:
 	MOV	R4, #49120
 	MOV	[R0+#14], R4

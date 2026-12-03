@@ -409,7 +409,8 @@ __ZN16__llvm_libc_c1666fputil6remquoIfTnNS_3cpp9enable_ifIXsr3cppE19is_floating_
 ?LBB2_46:
 	MOV	R8, [R0+#26]
 	MOV	R10, [R0+#28]
-	JB	R4.0, ?LBB2_51
+	CMP	R4, #0
+	JMP	cc_NE, ?LBB2_51
 ?LBB2_47:
 	XOR	R9, #32768
 	JMP	cc_UC, ?LBB2_51
@@ -760,7 +761,8 @@ __ZNK16__llvm_libc_c1666fputil11NormalFloatIfEcvfEv?F	PROC	FAR
 	MOV	R14, #0
 	BMOVN	R14.0, R4.0
 ?LBB5_27:
-	JNB	R14.0, ?LBB5_29
+	CMP	R14, #0
+	JMP	cc_EQ, ?LBB5_29
 ; %bb.28:                               ; %if.end29.thread
 	OR	R12, R10
 	MOV	R5, R12

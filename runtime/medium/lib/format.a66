@@ -761,7 +761,7 @@ ___c166_format:
 	MOV	R13, R5
 ?LBB0_129:
 	MOV	R4, [R0+#20]
-	JB	R4.0, ?LBB0_131
+	JMP	cc_NE, ?LBB0_131
 ; %bb.130:                              ; %if.end314
 	MOV	R4, #SEG L_?str?6
 	MOV	[R0+#42], R4
@@ -794,7 +794,8 @@ ___c166_format:
 ; %bb.137:                              ; %if.end314
 	MOV	R5, R4
 ?LBB0_138:
-	JNB	R5.0, ?LBB0_146
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB0_146
 ; %bb.139:                              ;   in Loop: Header=BB0_1 Depth=1
 	MOV	R5, R9
 	MOV	R4, [R0+#68]
@@ -830,7 +831,6 @@ ___c166_format:
 	ADDC	R11, R5
 	EXTS	R11, #1
 	MOVB	RL4, [R10]
-	MOVBZ	R4, RL4
 	MOV	[R0+#60], R9
 	MOVB	[R9], RL4
 	MOV	R12, [R0+#58]
@@ -912,7 +912,6 @@ ___c166_format:
 	MOV	R10, [R0+#60]
 	EXTS	R5, #1
 	MOVB	RL4, [R4]
-	MOVBZ	R4, RL4
 	MOVB	[R10+#65535], RL4
 	CMP	R13, #0
 	JMP	cc_EQ, ?LBB0_149
@@ -992,7 +991,7 @@ ___c166_format:
 	JMP	cc_NE, ?LBB0_164
 ; %bb.162:                              ; %if.then356
 	MOV	R4, [R0+#20]
-	JB	R4.0, ?LBB0_167
+	JMP	cc_NE, ?LBB0_167
 ; %bb.163:                              ; %if.then356
 	MOV	R4, #SEG L_?str?8
 	MOV	[R0+#24], R4

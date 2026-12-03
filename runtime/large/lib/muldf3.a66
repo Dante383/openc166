@@ -602,7 +602,8 @@ ___muldf3?F	PROC	FAR
 	MOV	R13, R15
 ?LBB0_55:
 	OR	R14, R2
-	JB	R13.0, ?LBB0_61
+	CMP	R13, #0
+	JMP	cc_NE, ?LBB0_61
 ; %bb.56:                               ; %if.end112.thread.i
 	ADD	R5, #1
 	ADDC	R6, #0

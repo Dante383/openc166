@@ -664,7 +664,7 @@ ___c166_format?F	PROC	FAR
 	MOV	R4, #NOF L_?str?7
 	MOV	[R0+#32], R4
 	MOV	R11, [R0+#18]
-	JB	R11.0, ?LBB0_131
+	JMP	cc_NE, ?LBB0_131
 ; %bb.130:                              ; %if.end310
 	MOV	R4, #NOF L_?str?6
 	MOV	[R0+#32], R4
@@ -690,7 +690,8 @@ ___c166_format?F	PROC	FAR
 ; %bb.136:                              ; %if.end310
 	MOV	R5, R4
 ?LBB0_137:
-	JNB	R5.0, ?LBB0_145
+	CMP	R5, #0
+	JMP	cc_EQ, ?LBB0_145
 ; %bb.138:                              ;   in Loop: Header=BB0_1 Depth=1
 	MOV	R1, R13
 	MOV	R13, R9
@@ -868,7 +869,8 @@ ___c166_format?F	PROC	FAR
 	JMP	cc_NE, ?LBB0_179
 ; %bb.160:                              ; %if.then351
 	MOV	R12, #NOF L_?str?9
-	JB	R11.0, ?LBB0_155
+	CMP	R11, #0
+	JMP	cc_NE, ?LBB0_155
 ; %bb.161:                              ; %if.then351
 	MOV	R12, #NOF L_?str?8
 	JMP	cc_UC, ?LBB0_155
