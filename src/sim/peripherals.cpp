@@ -15,7 +15,7 @@ constexpr Addr S0TBUF = 0xFEB0, S0RBUF = 0xFEB2, S0BG = 0xFEB4, S0CON = 0xFFB0, 
 constexpr std::uint16_t kStp = 1u << 3, kRen = 1u << 4, kFen = 1u << 6, kOen = 1u << 7, kFe = 1u << 9,
                         kOe = 1u << 10, kBrs = 1u << 13, kLb = 1u << 14, kRun = 1u << 15;
 
-enum : std::uint32_t { kTxDone = 1, kRxDone = 2, kInput = 3, kLowDone = 4, kHoldEnd = 5 };
+enum : std::uint32_t { kTxDone = 1, kRxDone = 2, kInput = 3, kLowDone = 4 };
 
 void set_ir(Machine& m, Addr ic) { m.request_interrupt(ic); }
 
@@ -48,18 +48,15 @@ std::uint64_t Asc0::frame_cycles(const Machine& m) const {
 
 void Asc0::attach(Machine& m) {
     m_ = &m;
-    // RXD0 is P3.11: as an input it reads the line, which is low while the
-    // host holds it low (hold_low) and otherwise reads as the port latch.
+    // RXD0 is P3.11: as an input it reads the line, high when idle and low
+    // while the host holds it low (hold_low); as an output, the latch.
+    auto p3_value = [this](Machine& mm, std::uint16_t stored) -> std::uint16_t {
+        if (mm.sfr_get(DP3) & 0x800) return stored;
+        return rxd_level(mm) ? (stored | 0x800u) : (stored & ~0x800u);
+    };
     SfrHook p3;
-    p3.read = [this](Machine& mm, Addr, std::uint16_t stored) -> std::uint16_t {
-        if (!(mm.sfr_get(DP3) & 0x800) && !rxd_level(mm)) return stored & ~0x800u;
-        return stored;
-    };
-    p3.peek = [this](Machine& mm, Addr) -> std::uint16_t {
-        const std::uint16_t stored = mm.sfr_get(P3);
-        if (!(mm.sfr_get(DP3) & 0x800) && !rxd_level(mm)) return stored & ~0x800u;
-        return stored;
-    };
+    p3.read = [p3_value](Machine& mm, Addr, std::uint16_t stored) { return p3_value(mm, stored); };
+    p3.peek = [p3_value](Machine& mm, Addr) { return p3_value(mm, mm.sfr_get(P3)); };
     m.set_hook(P3, p3);
     SfrHook plain;
     m.set_hook(S0BG, plain);
@@ -130,7 +127,6 @@ std::uint64_t Asc0::drop_future(Machine& m) {
     bool dropped = false;
     while (!log_.empty() && log_.back().cycle > now) {
         m.cancel(*this, kInput | static_cast<std::uint32_t>((log_.size() - 1) << 4));
-        m.cancel(*this, kHoldEnd | static_cast<std::uint32_t>((log_.size() - 1) << 4));
         log_.pop_back();
         dropped = true;
     }
@@ -165,7 +161,7 @@ void Asc0::hold_low(Machine& m, std::uint64_t low_cycles) {
 
 bool Asc0::rxd_level(const Machine& m) const { return m.cycles() >= rxd_low_until_; }
 
-void Asc0::low_ended(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left) {
+void Asc0::frame_low(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left) {
     // The start bit and the data bits that fell in the low phase read as 0,
     // the rest as 1 (LSB first). If the line was still low at the stop bit,
     // it is a framing error.
@@ -224,26 +220,19 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
             break;
         }
         if (in.hold) {
-            // The line goes low now; it is framed when it goes high again.
+            // The line goes low now. Like a real UART, ASC0 has the frame
+            // when it samples the stop bit, one frame after the falling edge
+            // (00H with a framing error for a long pulse), and then waits for
+            // the line to go high and low again.
             rxd_low_until_ = std::max(rxd_low_until_, in.cycle + in.low_cycles);
-            const std::uint64_t now = m.cycles();
-            const std::uint64_t end = in.cycle + in.low_cycles;
-            m.schedule(*this, end > now ? end - now : 0, kHoldEnd | static_cast<std::uint32_t>(i << 4));
+            frame_low(m, in.low_cycles, frame_cycles(m));
             break;
         }
         // The frame has already ended when the host reports the pulse. The
         // UART completes the frame when it samples the stop bit, one frame
         // after the falling edge: that may still be ahead.
         const std::uint64_t frame = frame_cycles(m);
-        low_ended(m, in.low_cycles, frame > in.low_cycles ? frame - in.low_cycles : 0);
-        break;
-    }
-    case kHoldEnd: {
-        const std::size_t i = tag >> 4;
-        if (i >= log_.size()) break;
-        const std::uint64_t frame = frame_cycles(m);
-        const std::uint64_t low = log_[i].low_cycles;
-        low_ended(m, low, frame > low ? frame - low : 0);
+        frame_low(m, in.low_cycles, frame > in.low_cycles ? frame - in.low_cycles : 0);
         break;
     }
     case kLowDone: {

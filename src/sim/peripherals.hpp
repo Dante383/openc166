@@ -42,9 +42,9 @@ public:
     // edge.
     void receive_low(Machine& m, std::uint64_t low_cycles);
     // The line goes low now and stays low for 'low_cycles' (a K-line entry
-    // pulse that software times by polling the pin). Meanwhile RXD0 (P3.11)
-    // reads 0 when it is an input; when the line goes high again the UART
-    // frames what it saw, as receive_low().
+    // pulse that software times by polling the pin). RXD0 (P3.11) reads the
+    // line when it is an input: 0 meanwhile, 1 otherwise. The UART frames the
+    // low line one frame after the falling edge, as receive_low().
     void hold_low(Machine& m, std::uint64_t low_cycles);
     // The level of RXD0 now: false while the host holds the line low.
     bool rxd_level(const Machine& m) const;
@@ -73,7 +73,7 @@ private:
     void start_rx(Machine& m);
     void schedule_input(Machine& m, std::size_t index);
     std::uint64_t drop_future(Machine& m);
-    void low_ended(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left);
+    void frame_low(Machine& m, std::uint64_t low_cycles, std::uint64_t frame_left);
 
     // Snapshot state.
     bool tx_busy_ = false;

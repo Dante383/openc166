@@ -251,11 +251,12 @@ TEST_CASE("ASC0: a low pulse is framed at the current baud rate") {
     CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);
 }
 
-TEST_CASE("ASC0: a held low line reads low on RXD0 and is framed when it ends") {
-    // The program samples P3 into R4 all the time. 25 ms low at 10416 baud
-    // (25 MHz, S0BG = 74): P3.11 reads 0 meanwhile, then 00H with a framing
-    // error arrives one frame after the line went low, that is, at its end.
-    auto m = load("MOV P3, #0800H\nMOV S0BG, #74\nMOV S0CON, #8051H\nL: MOV R4, P3\nJMPR cc_UC, L\n");
+TEST_CASE("ASC0: a held low line reads low on RXD0 and is framed at its stop bit") {
+    // The program samples P3 into R4 all the time; the latch of P3.11 is 0,
+    // but as an input it reads the idle line: 1. 25 ms low at 10416 baud
+    // (25 MHz, S0BG = 74): 00H with a framing error one frame (~1 ms) after
+    // the falling edge, P3.11 reads 0 until the line is high again.
+    auto m = load("MOV P3, #0\nMOV S0BG, #74\nMOV S0CON, #8051H\nL: MOV R4, P3\nJMPR cc_UC, L\n");
     auto* asc = m->find_device<Asc0>();
     m->run(100);
     CHECK((m->gpr(4) & 0x800) != 0);
@@ -263,18 +264,19 @@ TEST_CASE("ASC0: a held low line reads low on RXD0 and is framed when it ends") 
     m->run(1000);
     CHECK((m->gpr(4) & 0x800) == 0);
     CHECK(!asc->rxd_level(*m));
-    CHECK((m->sfr_get(0xFF6E) & 0x80) == 0);  // nothing received yet
-    m->run(400000);
-    CHECK((m->gpr(4) & 0x800) != 0);
-    CHECK(asc->rxd_level(*m));
+    CHECK((m->sfr_get(0xFF6E) & 0x80) == 0);  // the stop bit is still ahead
+    m->run(30000);
     CHECK((m->sfr_get(0xFF6E) & 0x80) != 0);
     CHECK(m->sfr_get(0xFEB2) == 0x00);
     CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);
+    CHECK((m->gpr(4) & 0x800) == 0);           // still low
+    m->run(600000);
+    CHECK((m->gpr(4) & 0x800) != 0);
+    CHECK(asc->rxd_level(*m));
     // As an output, P3.11 reads the latch.
     m->sfr_set(0xFFC6, 0x800);
-    asc->hold_low(*m, 625000);
-    m->run(1000);
-    CHECK((m->gpr(4) & 0x800) != 0);
+    m->run(100);
+    CHECK((m->gpr(4) & 0x800) == 0);
 }
 
 namespace {

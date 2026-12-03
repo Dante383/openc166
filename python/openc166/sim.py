@@ -800,8 +800,9 @@ class Simulator:
     def serial_hold_low(self, seconds: float) -> None:
         """RXD0 goes low now and stays low for 'seconds' of simulated time
         (run the simulator through it): a K-line entry pulse that firmware
-        times by polling P3.11, which reads 0 meanwhile. When the line goes
-        high again ASC0 frames it, as serial_break does."""
+        times by polling P3.11, which reads the line as an input (0 meanwhile,
+        1 when idle). ASC0 frames the low line one frame after the falling
+        edge (00H with a framing error for a long pulse), as a UART does."""
         cycles = int(seconds * _lib.oc166_sim_clock_hz(self._h))
         if _lib.oc166_sim_serial_hold_low(self._h, cycles) != 0:
             raise SimulatorError("this board has no ASC0")
