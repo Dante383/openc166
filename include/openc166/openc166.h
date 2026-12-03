@@ -558,6 +558,16 @@ typedef uint8_t (*oc166_read_fn)(void *user, uint32_t address);
 typedef void (*oc166_write_fn)(void *user, uint32_t address, uint8_t value);
 OC166_API int oc166_sim_set_chip_select(oc166_sim *s, int cs, const char *name, oc166_read_fn read,
                                         oc166_write_fn write, void *user);
+/* The same with the accesses that must have no side effects: peek for
+ * instruction fetch, PEC pointers and oc166_sim_read, poke for
+ * oc166_sim_write. Either may be NULL: peek then reads 0FFH and poke is
+ * ignored (as with oc166_sim_set_chip_select). Code can only run from the
+ * device with a peek; decoded instructions are cached until the CPU writes
+ * there or oc166_sim_write is called, so a device that changes its own
+ * contents must not hold code. */
+OC166_API int oc166_sim_set_chip_select_ex(oc166_sim *s, int cs, const char *name, oc166_read_fn read,
+                                           oc166_write_fn write, oc166_read_fn peek, oc166_write_fn poke,
+                                           void *user);
 
 #ifdef __cplusplus
 }

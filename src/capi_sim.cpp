@@ -477,17 +477,24 @@ void oc166_sim_clear_unmodelled(oc166_sim* s) {
     if (s) s->machine->clear_unmodelled();
 }
 
-int oc166_sim_set_chip_select(oc166_sim* s, int cs, const char* name, oc166_read_fn read, oc166_write_fn write,
-                              void* user) {
+int oc166_sim_set_chip_select_ex(oc166_sim* s, int cs, const char* name, oc166_read_fn read, oc166_write_fn write,
+                                 oc166_read_fn peek, oc166_write_fn poke, void* user) {
     return guarded([&] {
         if (!s || cs < 0 || cs > 4) return -1;
         auto d = std::make_shared<CallbackDevice>();
         d->device_name = name ? name : "device";
         if (read) d->on_read = [read, user](Addr a) { return read(user, a); };
         if (write) d->on_write = [write, user](Addr a, std::uint8_t v) { write(user, a, v); };
+        if (peek) d->on_peek = [peek, user](Addr a) { return peek(user, a); };
+        if (poke) d->on_poke = [poke, user](Addr a, std::uint8_t v) { poke(user, a, v); };
         s->machine->set_chip_select(cs, std::move(d));
         return 0;
     });
+}
+
+int oc166_sim_set_chip_select(oc166_sim* s, int cs, const char* name, oc166_read_fn read, oc166_write_fn write,
+                              void* user) {
+    return oc166_sim_set_chip_select_ex(s, cs, name, read, write, nullptr, nullptr, user);
 }
 
 }  // extern "C"
