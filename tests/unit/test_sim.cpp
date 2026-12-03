@@ -385,6 +385,27 @@ TEST_CASE("sim: chip selects route the external bus") {
     CHECK(m.describe(0xB000) == "CS0:rom");
 }
 
+TEST_CASE("sim: the cached memory map follows chip select changes and snapshot loads") {
+    Board b = simple_board(std::vector<std::uint8_t>(0x10000, 0xFF));
+    auto latch = std::make_shared<Latch>("latch");
+    b.chip_selects[3] = latch;
+    Machine m(std::move(b));
+    const Snapshot unmapped = m.save();
+    const std::uint8_t before = latch->value;
+    CHECK(m.read8(0xA000) == 0xFF);  // CS0's ROM, now cached for the block
+    m.sfr_set(reg::ADDRSEL1 + 4, 0x00A0);
+    m.sfr_set(reg::BUSCON1 + 4, 0x0400);
+    m.write8(0xA000, 0x5A);
+    CHECK(latch->value == 0x5A);
+    const Snapshot mapped = m.save();
+    m.load(unmapped);
+    m.write8(0xA000, 0x33);  // the ROM again: the latch is not written
+    CHECK(latch->value == before);
+    m.load(mapped);
+    m.write8(0xA000, 0x44);
+    CHECK(latch->value == 0x44);
+}
+
 TEST_CASE("sim: the ignored 4th byte of reg,#data8 forms (\"xx\")") {
     // ADDB/ADDCB/SUBB/SUBCB/CMPB/XORB/ANDB/ORB/MOVB reg,#data8 are
     // "op RR ## xx" in the Infineon manual: the CPU ignores the 4th byte and

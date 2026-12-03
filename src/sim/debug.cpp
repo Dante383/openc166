@@ -44,8 +44,9 @@ void Debugger::install() {
         }
         return false;
     };
-    m_.on_access = [this](const Access& a) {
-        if (watchpoints_.empty()) return;
+    // Installed only while there are watchpoints: with it, every write first
+    // reads the old value.
+    access_hook_ = [this](const Access& a) {
         for (auto& [id, w] : watchpoints_) {
             if (!w.enabled) continue;
             if (a.address + a.size <= w.start || a.address >= w.end) continue;
@@ -105,10 +106,15 @@ int Debugger::add_watchpoint(Addr start, Addr size, unsigned kinds, std::uint16_
     w.mask = mask;
     w.condition = std::move(condition);
     watchpoints_.emplace(w.id, std::move(w));
+    m_.on_access = access_hook_;
     return next_id_ - 1;
 }
 
-bool Debugger::remove_watchpoint(int id) { return watchpoints_.erase(id) > 0; }
+bool Debugger::remove_watchpoint(int id) {
+    const bool removed = watchpoints_.erase(id) > 0;
+    if (watchpoints_.empty()) m_.on_access = nullptr;
+    return removed;
+}
 
 void Debugger::checkpoint() {
     const std::uint64_t n = m_.instructions();
@@ -117,7 +123,7 @@ void Debugger::checkpoint() {
         // run is deterministic) unless the state was changed by hand.
         if (checkpoints_.count(n)) return;
     }
-    checkpoints_[n] = m_.save();
+    checkpoints_[n] = std::make_shared<const Snapshot>(m_.save());
     if (checkpoints_.size() > limit_) {
         // Thin out: drop every second checkpoint of the older half, keeping
         // the first (the start of the history).
@@ -132,9 +138,12 @@ void Debugger::checkpoint() {
     }
 }
 
-void Debugger::clear_history() {
+void Debugger::clear_history(std::shared_ptr<const Snapshot> now) {
     checkpoints_.clear();
-    checkpoint();
+    if (now && now->instructions == m_.instructions())
+        checkpoints_[now->instructions] = std::move(now);
+    else
+        checkpoint();
 }
 
 Stop Debugger::raw_step(bool stop_at_breakpoints, bool skip_current_breakpoint) {
@@ -288,7 +297,7 @@ bool Debugger::goto_instruction(std::uint64_t target) {
         auto it = checkpoints_.upper_bound(target);
         if (it == checkpoints_.begin()) return false;
         --it;
-        m_.load(it->second);
+        m_.load(*it->second);
     }
     replaying_ = true;
     while (m_.instructions() < target) {

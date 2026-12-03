@@ -7,6 +7,7 @@
 #include "sim/machine.hpp"
 
 #include <functional>
+#include <memory>
 #include <map>
 #include <optional>
 #include <unordered_map>
@@ -100,7 +101,9 @@ public:
     std::uint64_t history_start() const { return checkpoints_.empty() ? 0 : checkpoints_.begin()->first; }
     // Forgets the history (after the user changes state by hand, which a
     // replay would not repeat).
-    void clear_history();
+    // Forgets the history; it starts again now. 'now', if given, is a
+    // snapshot of the current state (one just loaded), kept instead of a copy.
+    void clear_history(std::shared_ptr<const Snapshot> now = nullptr);
 
 private:
     // Runs single machine steps until an instruction completes; returns the
@@ -116,13 +119,14 @@ private:
     std::map<int, Breakpoint> breakpoints_;
     std::unordered_multimap<Addr, int> by_address_;
     std::map<int, Watchpoint> watchpoints_;
+    std::function<void(const Access&)> access_hook_;
     int next_id_ = 1;
 
     bool replaying_ = false;
     bool skip_bp_at_pc_ = false;
     StopInfo hit_;  // filled by the hooks
 
-    std::map<std::uint64_t, Snapshot> checkpoints_;  // by instruction count
+    std::map<std::uint64_t, std::shared_ptr<const Snapshot>> checkpoints_;  // by instruction count
     std::uint64_t interval_ = 20000;
     std::size_t limit_ = 256;
 };

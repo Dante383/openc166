@@ -25,7 +25,7 @@ struct oc166_sim {
 };
 
 struct oc166_snapshot {
-    oc166::sim::Snapshot snap;
+    std::shared_ptr<const oc166::sim::Snapshot> snap;
 };
 
 namespace {
@@ -280,7 +280,7 @@ int oc166_sim_idle(const oc166_sim* s) { return s && s->machine->idle() ? 1 : 0;
 void oc166_sim_read(oc166_sim* s, uint32_t address, uint8_t* out, size_t size) {
     if (!s || !out) return;
     guarded([&] {
-        for (size_t i = 0; i < size; ++i) out[i] = s->machine->peek8(address + static_cast<uint32_t>(i));
+        s->machine->peek(address, out, size);
         return 0;
     });
 }
@@ -426,7 +426,7 @@ oc166_snapshot* oc166_sim_save(const oc166_sim* s) {
     try {
         if (!s) return nullptr;
         auto snap = std::make_unique<oc166_snapshot>();
-        snap->snap = s->machine->save();
+        snap->snap = std::make_shared<const oc166::sim::Snapshot>(s->machine->save());
         return snap.release();
     } catch (...) {
         return nullptr;
@@ -435,13 +435,14 @@ oc166_snapshot* oc166_sim_save(const oc166_sim* s) {
 int oc166_sim_load(oc166_sim* s, const oc166_snapshot* snap) {
     return guarded([&] {
         if (!s || !snap) return -1;
-        s->machine->load(snap->snap, false);
-        s->debugger->clear_history();
+        s->machine->load(*snap->snap, false);
+        // The state is now the snapshot's: the history starts from it.
+        s->debugger->clear_history(snap->snap);
         return 0;
     });
 }
 void oc166_snapshot_free(oc166_snapshot* snap) { delete snap; }
-uint64_t oc166_snapshot_instructions(const oc166_snapshot* snap) { return snap ? snap->snap.instructions : 0; }
+uint64_t oc166_snapshot_instructions(const oc166_snapshot* snap) { return snap ? snap->snap->instructions : 0; }
 
 void oc166_sim_request_interrupt(oc166_sim* s, uint32_t ic) {
     if (s) s->machine->request_interrupt(ic);

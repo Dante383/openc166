@@ -332,6 +332,31 @@ class SimulatorTest(unittest.TestCase):
         s.step()
         self.assertEqual(s.r[4], 0x5678)
 
+    def test_block_access_matches_bytes(self):
+        # reads and writes of blocks resolve the device once per run; they
+        # must see what byte accesses see, across every region's edges
+        import random
+        rng = random.Random(1)
+        for board in ("5wy19", "c167cs"):
+            s = sim.Simulator(bytes(rng.getrandbits(8) for _ in range(0x2000)), board=board)
+            try:
+                s.cont(20)
+                for lo in (0x0000, 0x7F00, 0xBF00, 0xDF00, 0xE700, 0xEF00, 0xF100, 0xF5F0, 0xFDF0, 0xFFF0,
+                           0x8000, 0x9FFC0, 0x1FF00, 0xFFFF00):
+                    n = 0x300
+                    block = s.read(lo, n)
+                    self.assertEqual(block, bytes(s.read(lo + i, 1)[0] for i in range(n)), hex(lo))
+                    data = bytes(rng.getrandbits(8) for _ in range(n))
+                    t = sim.Simulator(bytes(0x2000), board=board)
+                    t.load(s.save())
+                    s.write(lo, data)
+                    for i in range(n):
+                        t.write(lo + i, data[i:i + 1])
+                    self.assertEqual(s.read(lo - 0x10, n + 0x20), t.read(lo - 0x10, n + 0x20), hex(lo))
+                    t.close()
+            finally:
+                s.close()
+
     def test_registers_in_one_call(self):
         s = self.s
         s.cont(30)

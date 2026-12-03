@@ -7,6 +7,7 @@
 #include "disasm.hpp"
 #include "isa/isa_types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -21,6 +22,40 @@
 namespace oc166::sim {
 
 using Addr = std::uint32_t;  // physical 24-bit address
+
+// ---- Paged images ----------------------------------------------------------
+
+// The contents of a ROM or flash in 4 KB pages. Devices keep it behind a
+// shared_ptr that snapshots share: the first change after a save or a load
+// copies the table of pages, then only the pages it changes, not the image
+// (copying a 1 MB flash image per snapshot load was most of what a
+// calibration write cost).
+class PagedImage {
+public:
+    static constexpr std::size_t kPage = 4096;
+    explicit PagedImage(const std::vector<std::uint8_t>& v, std::size_t size = 0);
+    std::size_t size() const { return size_; }
+    std::uint8_t operator[](std::size_t i) const { return (*pages_[i / kPage])[i % kPage]; }
+    // Changes byte i, copying its page first if a snapshot shares it.
+    void set(std::size_t i, std::uint8_t v) { page(i / kPage)[i % kPage] = v; }
+    void fill(std::size_t start, std::size_t end, std::uint8_t v);
+    std::vector<std::uint8_t> flat() const;
+
+    // Copy on write: the image behind 'p', unshared from snapshots.
+    static PagedImage& writable(std::shared_ptr<PagedImage>& p) {
+        if (p.use_count() > 1) p = std::make_shared<PagedImage>(*p);
+        return *p;
+    }
+
+private:
+    using Page = std::array<std::uint8_t, kPage>;
+    Page& page(std::size_t n) {
+        if (pages_[n].use_count() > 1) pages_[n] = std::make_shared<Page>(*pages_[n]);
+        return *pages_[n];
+    }
+    std::vector<std::shared_ptr<Page>> pages_;
+    std::size_t size_ = 0;
+};
 
 // ---- Serialization for snapshots ------------------------------------------
 
@@ -38,17 +73,17 @@ public:
     }
     // A large buffer that may be shared with the live machine (flash
     // contents): the snapshot keeps a reference instead of a copy.
-    void shared(std::shared_ptr<const std::vector<std::uint8_t>> p) {
+    void shared(std::shared_ptr<PagedImage> p) {
         put<std::uint64_t>(shared_.size());
         shared_.push_back(std::move(p));
     }
     std::vector<std::uint8_t> data;
-    std::vector<std::shared_ptr<const std::vector<std::uint8_t>>> shared_;
+    std::vector<std::shared_ptr<PagedImage>> shared_;
 };
 
 class StateReader {
 public:
-    StateReader(const std::vector<std::uint8_t>& d, const std::vector<std::shared_ptr<const std::vector<std::uint8_t>>>& s)
+    StateReader(const std::vector<std::uint8_t>& d, const std::vector<std::shared_ptr<PagedImage>>& s)
         : data_(d), shared_(s) {}
     template <class T>
     T get() {
@@ -66,12 +101,12 @@ public:
         const std::uint8_t* p = take(n);
         v.assign(p, p + n);
     }
-    std::shared_ptr<const std::vector<std::uint8_t>> shared() { return shared_.at(get<std::uint64_t>()); }
+    std::shared_ptr<PagedImage> shared() { return shared_.at(get<std::uint64_t>()); }
 
 private:
     const std::uint8_t* take(std::size_t n);
     const std::vector<std::uint8_t>& data_;
-    const std::vector<std::shared_ptr<const std::vector<std::uint8_t>>>& shared_;
+    const std::vector<std::shared_ptr<PagedImage>>& shared_;
     std::size_t pos_ = 0;
 };
 
@@ -80,7 +115,7 @@ struct Snapshot {
     std::uint64_t cycles = 0;
     std::uint64_t instructions = 0;
     std::vector<std::uint8_t> data;
-    std::vector<std::shared_ptr<const std::vector<std::uint8_t>>> shared;
+    std::vector<std::shared_ptr<PagedImage>> shared;
 };
 
 class Machine;
@@ -105,6 +140,13 @@ public:
     virtual std::uint8_t peek8(Addr a) { return read8(a); }
     // Loads bytes without side effects (a debugger or loader write).
     virtual void poke8(Addr a, std::uint8_t v) { write8(a, v); }
+    // peek8/poke8 over n bytes from 'a', all on this device.
+    virtual void peek_block(Addr a, std::uint8_t* out, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i) out[i] = peek8(a + static_cast<Addr>(i));
+    }
+    virtual void poke_block(Addr a, const std::uint8_t* data, std::size_t n) {
+        for (std::size_t i = 0; i < n; ++i) poke8(a + static_cast<Addr>(i), data[i]);
+    }
     virtual void reset(bool power_on) { (void)power_on; }
     virtual void save(StateWriter&) const {}
     virtual void load(StateReader&) {}
@@ -130,11 +172,32 @@ public:
     std::string name() const override { return name_; }
     std::uint8_t read8(Addr a) override { return mem_[(a & mask_) % mem_.size()]; }
     void write8(Addr a, std::uint8_t v) override { mem_[(a & mask_) % mem_.size()] = v; }
+    void peek_block(Addr a, std::uint8_t* out, std::size_t n) override {
+        block(a, n, [&](std::size_t i, std::size_t off, std::size_t len) { std::memcpy(out + i, &mem_[off], len); });
+    }
+    void poke_block(Addr a, const std::uint8_t* data, std::size_t n) override {
+        block(a, n, [&](std::size_t i, std::size_t off, std::size_t len) { std::memcpy(&mem_[off], data + i, len); });
+    }
     void save(StateWriter& w) const override { w.bytes(mem_); }
     void load(StateReader& r) override { r.bytes(mem_); }
     std::vector<std::uint8_t>& memory() { return mem_; }
 
 private:
+    // Calls f(index, offset in mem_, length) for the stretches of [a, a + n)
+    // that are contiguous in mem_.
+    template <class F>
+    void block(Addr a, std::size_t n, F f) {
+        const bool low_bits = ((static_cast<std::size_t>(mask_) + 1) & mask_) == 0;
+        for (std::size_t i = 0; i < n;) {
+            const Addr x = a + static_cast<Addr>(i);
+            const std::size_t off = (x & mask_) % mem_.size();
+            std::size_t len = 1;
+            if (low_bits)
+                len = std::min({n - i, mem_.size() - off, static_cast<std::size_t>(mask_) + 1 - (x & mask_)});
+            f(i, off, len);
+            i += len;
+        }
+    }
     std::string name_;
     std::vector<std::uint8_t> mem_;
     Addr mask_;
@@ -146,7 +209,7 @@ private:
 class Rom : public Device {
 public:
     Rom(std::string name, std::vector<std::uint8_t> image, Addr mask)
-        : name_(std::move(name)), image_(std::make_shared<std::vector<std::uint8_t>>(std::move(image))), mask_(mask) {}
+        : name_(std::move(name)), image_(std::make_shared<PagedImage>(image)), mask_(mask) {}
     std::string name() const override { return name_; }
     std::uint8_t read8(Addr a) override {
         const std::size_t i = a & mask_;
@@ -154,15 +217,22 @@ public:
     }
     void write8(Addr a, std::uint8_t v) override;
     void poke8(Addr a, std::uint8_t v) override;
+    void peek_block(Addr a, std::uint8_t* out, std::size_t n) override {
+        const PagedImage& img = *image_;
+        for (std::size_t k = 0; k < n; ++k) {
+            const std::size_t i = (a + static_cast<Addr>(k)) & mask_;
+            out[k] = i < img.size() ? img[i] : 0xFF;
+        }
+    }
     void save(StateWriter& w) const override { w.shared(image_); }
     void load(StateReader& r) override { image_ = r.shared(); }
-    const std::vector<std::uint8_t>& image() const { return *image_; }
+    std::vector<std::uint8_t> image() const { return image_->flat(); }
 
     Machine* machine = nullptr;  // for reporting writes
 
 protected:
     std::string name_;
-    std::shared_ptr<const std::vector<std::uint8_t>> image_;
+    std::shared_ptr<PagedImage> image_;
     Addr mask_;
 };
 
@@ -337,7 +407,7 @@ public:
     std::uint16_t csp() const { return sfr_get(reg::CSP); }
     void set_csp(std::uint16_t v) { sfr_set(reg::CSP, v & 0xFF); }
     std::uint16_t psw() const { return sfr_get(reg::PSW); }
-    void set_psw(std::uint16_t v) { sfr_set(reg::PSW, v); irq_dirty_ = true; }
+    void set_psw(std::uint16_t v) { sfr_set(reg::PSW, v); }
     std::uint16_t gpr(int n) const;
     void set_gpr(int n, std::uint16_t v);
     std::uint64_t cycles() const { return cycles_; }
@@ -369,6 +439,8 @@ public:
     void poke8(Addr a, std::uint8_t v);
     // Writes a block without side effects; the decode cache is cleared once.
     void poke(Addr a, const std::uint8_t* data, std::size_t size);
+    // peek8 over 'size' bytes.
+    void peek(Addr a, std::uint8_t* out, std::size_t size);
     // Name of what answers at 'a': "IRAM", "SFR", "CS0:flash", ...
     std::string describe(Addr a);
     // The 16-bit data address 'a' as the CPU would map it now (DPPs, or the
@@ -441,6 +513,33 @@ private:
     // Bus routing.
     Device* external_device(Addr a, int* cs);
     bool internal(Addr a, Region** region);
+    // The device at 'a' outside 0F000H-0FFFFH (internal region first, then
+    // chip selects), or nullptr with the chip select in *cs. Cached per
+    // 256-byte block until the memory map changes (map_changed()).
+    Device* map_device(Addr a, int* cs);
+    struct MapEntry {
+        std::uint32_t gen = 0;
+        int cs = 0;
+        Device* device = nullptr;
+    };
+    std::vector<MapEntry> map_cache_;
+    std::uint32_t map_gen_ = 1;
+    bool map_cacheable_ = false;  // every internal region is 256-byte aligned
+    void map_changed() {
+        if (++map_gen_ == 0) {
+            std::fill(map_cache_.begin(), map_cache_.end(), MapEntry{});
+            map_gen_ = 1;
+        }
+    }
+    static bool map_register(Addr a) {
+        a &= ~1u;
+        return a == reg::SYSCON || a == reg::XPERCON || a == reg::BUSCON0 ||
+               (a >= reg::BUSCON1 && a <= reg::BUSCON1 + 6) || (a >= reg::ADDRSEL1 && a <= reg::ADDRSEL1 + 6);
+    }
+    // The device answering at 'a' (outside 0F000H-0FFFFH) and how many bytes
+    // from 'a' it surely keeps answering: to the end of its 4 KB block (chip
+    // select windows are 4 KB aligned), cut at any internal region's edge.
+    Device* block_device(Addr a, std::size_t* run);
     std::uint8_t bus_read8(Addr a);
     void bus_write8(Addr a, std::uint8_t v);
     std::uint16_t bus_read16(Addr a);
@@ -514,12 +613,19 @@ private:
         dis::Insn insn;
         bool valid = false;
         std::uint32_t gen = 0;    // valid only while it is code_gen_
+        std::uint32_t epoch = 0;  // checked against memory since the load of this epoch
     };
+    // Bumped by each snapshot load: entries of older epochs are kept, but
+    // their bytes are compared with memory before their first use.
+    std::uint32_t load_epoch_ = 1;
     std::vector<CachedInsn> decode_cache_;
     // Dropping every cached instruction is a new generation, not a pass over
     // the cache: poke() and load() did that pass each time (about 0.4 ms),
     // whatever they wrote.
     std::uint32_t code_gen_ = 1;
+    // Per 256-byte block of the address space: code_gen_ while an instruction
+    // that starts in it may be cached, so invalidate_range() skips the rest.
+    std::vector<std::uint32_t> code_blocks_;
     void drop_decode_cache();
     void invalidate_range(Addr a, std::size_t size);
     bool poking_ = false;         // inside poke(): invalidate_code() once at the end

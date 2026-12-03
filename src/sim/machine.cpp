@@ -48,6 +48,34 @@ const std::uint8_t* StateReader::take(std::size_t n) {
     return p;
 }
 
+// ---- Paged images ----------------------------------------------------------
+
+PagedImage::PagedImage(const std::vector<std::uint8_t>& v, std::size_t size) : size_(std::max(v.size(), size)) {
+    pages_.reserve((size_ + kPage - 1) / kPage);
+    for (std::size_t off = 0; off < size_; off += kPage) {
+        auto p = std::make_shared<Page>();
+        p->fill(0xFF);
+        if (off < v.size()) std::copy_n(v.begin() + static_cast<std::ptrdiff_t>(off), std::min(kPage, v.size() - off), p->begin());
+        pages_.push_back(std::move(p));
+    }
+}
+
+void PagedImage::fill(std::size_t start, std::size_t end, std::uint8_t v) {
+    for (std::size_t i = start; i < end && i < size_;) {
+        const std::size_t n = std::min(kPage - i % kPage, end - i);
+        Page& p = page(i / kPage);
+        std::fill_n(p.begin() + static_cast<std::ptrdiff_t>(i % kPage), n, v);
+        i += n;
+    }
+}
+
+std::vector<std::uint8_t> PagedImage::flat() const {
+    std::vector<std::uint8_t> v(size_);
+    for (std::size_t off = 0; off < size_; off += kPage)
+        std::copy_n(pages_[off / kPage]->begin(), std::min(kPage, size_ - off), v.begin() + static_cast<std::ptrdiff_t>(off));
+    return v;
+}
+
 // ---- ROM -------------------------------------------------------------------
 
 void Rom::write8(Addr a, std::uint8_t v) {
@@ -57,9 +85,7 @@ void Rom::write8(Addr a, std::uint8_t v) {
 void Rom::poke8(Addr a, std::uint8_t v) {
     const std::size_t i = a & mask_;
     if (i >= image_->size()) return;
-    // Snapshots share the image: copy it before the first change only.
-    if (image_.use_count() > 1) image_ = std::make_shared<std::vector<std::uint8_t>>(*image_);
-    const_cast<std::vector<std::uint8_t>&>(*image_)[i] = v;
+    PagedImage::writable(image_).set(i, v);
 }
 
 // ---- Boards ----------------------------------------------------------------
@@ -133,6 +159,11 @@ void Machine::watchdog_schedule() {
 
 Machine::Machine(Board board) : board_(std::move(board)), iram_(0x1000, 0) {
     decode_cache_.resize(kDecodeCache);
+    code_blocks_.assign(1u << 16, 0);
+    map_cache_.resize(1u << 16);
+    map_cacheable_ = true;
+    for (const auto& r : board_.internal)
+        if ((r.start & 0xFF) || (r.size & 0xFF)) map_cacheable_ = false;
     ic_index_.assign(512, -1);
     for (std::size_t i = 0; i < board_.interrupts.size(); ++i) {
         const Addr a = board_.interrupts[i].ic;
@@ -167,7 +198,13 @@ void Machine::set_chip_select(int cs, std::shared_ptr<Device> d) {
     if (cs < 0 || cs > 4) throw std::invalid_argument("chip select must be 0..4");
     add_device(d);
     board_.chip_selects[static_cast<std::size_t>(cs)] = std::move(d);
-    drop_decode_cache();
+    map_changed();
+    // Decoded instructions are kept: each is checked against memory before
+    // its first use after the load.
+    if (++load_epoch_ == 0) {
+        drop_decode_cache();
+        load_epoch_ = 1;
+    }
 }
 
 void Machine::reset(ResetKind kind) {
@@ -233,7 +270,15 @@ std::uint16_t Machine::sfr_get(Addr a) const {
 
 void Machine::sfr_set(Addr a, std::uint16_t v) {
     if (std::uint16_t* p = sfr_slot(a & ~1u)) *p = v;
-    if (ic_index_.size() == 512 && ((a >= 0xFE00) || (a >= 0xF000 && a < 0xF200))) irq_dirty_ = true;
+    if (map_register(a)) map_changed();
+    // Only the interrupt control registers decide the pending request
+    // (check_irq); PSW, written by most instructions, is read when taken.
+    if (ic_index_.size() == 512) {
+        a &= 0xFFFE;
+        if (a >= 0xFE00 ? ic_index_[256 + (a - 0xFE00) / 2] >= 0
+                        : (a >= 0xF000 && a < 0xF200 && ic_index_[(a - 0xF000) / 2] >= 0))
+            irq_dirty_ = true;
+    }
 }
 
 std::uint16_t Machine::sfr_peek(Addr a) {
@@ -284,6 +329,7 @@ void Machine::sfr_write(Addr a, std::uint16_t v, std::uint16_t mask) {
     const std::uint16_t writable = static_cast<std::uint16_t>(mask & ~(h ? h->readonly_mask : 0));
     const std::uint16_t value = static_cast<std::uint16_t>((old & ~writable) | (v & writable));
     *p = value;
+    if (map_register(a)) map_changed();
     if (ic_index_[a >= 0xFE00 ? 256 + (a - 0xFE00) / 2 : (a - 0xF000) / 2] >= 0) irq_dirty_ = true;
     if (!h) {
         report_unmodelled(a, true, v, sfr_label(a));
@@ -392,6 +438,20 @@ Device* Machine::external_device(Addr a, int* cs) {
     return board_.chip_selects[0].get();
 }
 
+Device* Machine::map_device(Addr a, int* cs) {
+    MapEntry* e = map_cacheable_ ? &map_cache_[a >> 8] : nullptr;
+    if (e && e->gen == map_gen_) {
+        *cs = e->cs;
+        return e->device;
+    }
+    Region* r = nullptr;
+    int c = 0;
+    Device* d = internal(a, &r) ? r->device.get() : external_device(a, &c);
+    if (e) *e = {map_gen_, c, d};
+    *cs = c;
+    return d;
+}
+
 std::uint8_t Machine::bus_read8(Addr a) {
     a &= 0xFFFFFF;
     if (a >= 0xF000 && a <= 0xFFFF) {
@@ -400,10 +460,8 @@ std::uint8_t Machine::bus_read8(Addr a) {
         report_unmodelled(a, false, 0, "reserved " + hexaddr(a));
         return 0xFF;
     }
-    Region* r = nullptr;
-    if (internal(a, &r)) return r->device->read8(a);
     int cs = 0;
-    if (Device* d = external_device(a, &cs)) return d->read8(a);
+    if (Device* d = map_device(a, &cs)) return d->read8(a);
     report_unmodelled(a, false, 0, "CS" + std::to_string(cs) + " " + hexaddr(a));
     return 0xFF;
 }
@@ -423,10 +481,8 @@ void Machine::bus_write8(Addr a, std::uint8_t v) {
         report_unmodelled(a, true, v, "reserved " + hexaddr(a));
         return;
     }
-    Region* r = nullptr;
-    if (internal(a, &r)) return r->device->write8(a, v);
     int cs = 0;
-    if (Device* d = external_device(a, &cs)) return d->write8(a, v);
+    if (Device* d = map_device(a, &cs)) return d->write8(a, v);
     report_unmodelled(a, true, v, "CS" + std::to_string(cs) + " " + hexaddr(a));
 }
 
@@ -435,22 +491,25 @@ void Machine::bus_write8(Addr a, std::uint8_t v) {
 // two bytes).
 std::uint16_t Machine::bus_read16(Addr a) {
     a &= 0xFFFFFF;
+    if ((a & 1) == 0 && a >= board_.iram_start && a >= 0xF200 && a < 0xFE00)
+        return static_cast<std::uint16_t>(iram_[a - 0xF000] | (iram_[a - 0xF000 + 1] << 8));
     if ((a & 1) == 0 && !(a >= 0xF000 && a <= 0xFFFF)) {
-        Region* r = nullptr;
-        if (internal(a, &r)) return r->device->read16(a);
         int cs = 0;
-        if (Device* d = external_device(a, &cs)) return d->read16(a);
+        if (Device* d = map_device(a, &cs)) return d->read16(a);
     }
     return static_cast<std::uint16_t>(bus_read8(a) | (bus_read8(a + 1) << 8));
 }
 
 void Machine::bus_write16(Addr a, std::uint16_t v) {
     a &= 0xFFFFFF;
+    if ((a & 1) == 0 && a >= board_.iram_start && a >= 0xF200 && a < 0xFE00) {
+        iram_[a - 0xF000] = static_cast<std::uint8_t>(v);
+        iram_[a - 0xF000 + 1] = static_cast<std::uint8_t>(v >> 8);
+        return;
+    }
     if ((a & 1) == 0 && !(a >= 0xF000 && a <= 0xFFFF)) {
-        Region* r = nullptr;
-        if (internal(a, &r)) return r->device->write16(a, v);
         int cs = 0;
-        if (Device* d = external_device(a, &cs)) return d->write16(a, v);
+        if (Device* d = map_device(a, &cs)) return d->write16(a, v);
     }
     bus_write8(a, static_cast<std::uint8_t>(v));
     bus_write8(a + 1, static_cast<std::uint8_t>(v >> 8));
@@ -459,6 +518,7 @@ void Machine::bus_write16(Addr a, std::uint16_t v) {
 void Machine::drop_decode_cache() {
     if (++code_gen_ == 0) {   // wrapped: entries of generation 0 would be valid
         std::fill(decode_cache_.begin(), decode_cache_.end(), CachedInsn{});
+        std::fill(code_blocks_.begin(), code_blocks_.end(), 0u);
         code_gen_ = 1;
     }
 }
@@ -520,10 +580,8 @@ std::uint8_t Machine::peek8(Addr a) {
         }
         return a >= board_.iram_start ? iram_[a - 0xF000] : 0xFF;
     }
-    Region* r = nullptr;
-    if (internal(a, &r)) return r->device->peek8(a);
     int cs = 0;
-    Device* d = external_device(a, &cs);
+    Device* d = map_device(a, &cs);
     return d ? d->peek8(a) : 0xFF;
 }
 
@@ -532,9 +590,61 @@ void Machine::poke8(Addr a, std::uint8_t v) {
     if (!poking_) invalidate_range(a, 1);
 }
 
+Device* Machine::block_device(Addr a, std::size_t* run) {
+    Addr end = (a | 0xFFF) + 1;
+    auto cut = [&](Addr edge) {
+        if (edge > a && edge < end) end = edge;
+    };
+    for (const auto& r : board_.internal) {
+        for (Addr base : {r.start, r.xpercon_bit == Region::kRomen ? r.start + 0x10000 : r.start}) {
+            cut(base);
+            cut(base + r.size);
+        }
+    }
+    *run = end - a;
+    int cs = 0;
+    return map_device(a, &cs);
+}
+
+void Machine::peek(Addr a, std::uint8_t* out, std::size_t size) {
+    for (std::size_t i = 0; i < size;) {
+        const Addr x = (a + static_cast<Addr>(i)) & 0xFFFFFF;
+        std::size_t run = 1;
+        Device* d = nullptr;
+        if (x >= board_.iram_start && x >= 0xF200 && x < 0xFE00) {
+            run = std::min<std::size_t>(0xFE00 - x, size - i);
+            std::copy_n(iram_.begin() + (x - 0xF000), run, out + i);
+        } else if (x >= 0xF000 && x <= 0xFFFF) {
+            out[i] = peek8(x);
+        } else if ((d = block_device(x, &run)) != nullptr) {
+            run = std::min(run, size - i);
+            d->peek_block(x, out + i, run);
+        } else {
+            run = std::min(run, size - i);
+            std::fill_n(out + i, run, std::uint8_t{0xFF});
+        }
+        i += run;
+    }
+}
+
 void Machine::poke(Addr a, const std::uint8_t* data, std::size_t size) {
     poking_ = true;
-    for (std::size_t i = 0; i < size; ++i) poke8_raw(a + static_cast<Addr>(i), data[i]);
+    for (std::size_t i = 0; i < size;) {
+        const Addr x = (a + static_cast<Addr>(i)) & 0xFFFFFF;
+        std::size_t run = 1;
+        if (x >= board_.iram_start && x >= 0xF200 && x < 0xFE00) {
+            run = std::min<std::size_t>(0xFE00 - x, size - i);
+            std::copy_n(data + i, run, iram_.begin() + (x - 0xF000));
+        } else if (x >= 0xF000 && x <= 0xFFFF) {
+            poke8_raw(x, data[i]);
+        } else if (Device* d = block_device(x, &run)) {
+            run = std::min(run, size - i);
+            d->poke_block(x, data + i, run);
+        } else {
+            run = std::min(run, size - i);
+        }
+        i += run;
+    }
     poking_ = false;
     invalidate_range(a, size);
 }
@@ -556,7 +666,14 @@ void Machine::invalidate_range(Addr a, std::size_t size) {
         CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCache];
         if (c.addr == x) c.valid = false;
     };
-    for (Addr x = (a >= 4 ? a - 3 : 0) & ~1u; x < end; x += 2) forget(x & 0xFFFFFF);
+    for (Addr x = (a >= 4 ? a - 3 : 0) & ~1u; x < end;) {
+        if (code_blocks_[(x & 0xFFFFFF) >> 8] != code_gen_) {
+            x = (x | 0xFF) + 1;  // nothing cached in this block
+            continue;
+        }
+        forget(x & 0xFFFFFF);
+        x += 2;
+    }
     for (Addr x = a; x < end && x < a + 4; ++x)  // instructions wrapping into this segment
         if ((x & 0xFFFF) < 3) {
             const Addr seg = x & 0xFF0000;
@@ -574,12 +691,8 @@ void Machine::poke8_raw(Addr a, std::uint8_t v) {
             iram_[a - 0xF000] = v;
         }
     } else {
-        Region* r = nullptr;
         int cs = 0;
-        if (internal(a, &r))
-            r->device->poke8(a, v);
-        else if (Device* d = external_device(a, &cs))
-            d->poke8(a, v);
+        if (Device* d = map_device(a, &cs)) d->poke8(a, v);
     }
 }
 
@@ -819,15 +932,26 @@ void Machine::load(const Snapshot& s, bool replay) {
     if (SfrHook* h = hook(reg::SYSCON)) h->readonly_mask = einit_ ? 0x1FFF : 0;
     irq_dirty_ = true;
     stop_pending_ = Stop::None;
-    drop_decode_cache();
+    map_changed();
+    // Decoded instructions are kept: each is checked against memory before
+    // its first use after the load.
+    if (++load_epoch_ == 0) {
+        drop_decode_cache();
+        load_epoch_ = 1;
+    }
 }
 
 std::optional<dis::Insn> Machine::decode_at(Addr a) {
     a &= 0xFFFFFF;
     CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCache];
-    if (c.valid && c.gen == code_gen_ && c.addr == a) return c.insn;
+    const bool hit = c.valid && c.gen == code_gen_ && c.addr == a;
+    if (hit && c.epoch == load_epoch_) return c.insn;
     std::uint8_t b[4];
     for (int i = 0; i < 4; ++i) b[i] = peek8((a & 0xFF0000) | ((a + static_cast<Addr>(i)) & 0xFFFF));
+    if (hit && std::memcmp(b, c.insn.bytes, c.insn.size) == 0) {
+        c.epoch = load_epoch_;  // the same bytes after a snapshot load
+        return c.insn;
+    }
     auto insn = dis::decode(b, 4, board_.cpu);
     if (!insn) return std::nullopt;
     // Only cache code outside RAM and SFRs, where writes are rare.
@@ -836,6 +960,8 @@ std::optional<dis::Insn> Machine::decode_at(Addr a) {
         c.insn = *insn;
         c.valid = true;
         c.gen = code_gen_;
+        c.epoch = load_epoch_;
+        code_blocks_[a >> 8] = code_gen_;
     }
     return insn;
 }
