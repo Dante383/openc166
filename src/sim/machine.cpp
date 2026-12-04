@@ -170,6 +170,11 @@ Machine::Machine(Board board) : board_(std::move(board)), iram_(0x1000, 0) {
         if (a >= 0xFE00) ic_index_[256 + (a - 0xFE00) / 2] = static_cast<int>(i);
         else if (a >= 0xF000 && a < 0xF200) ic_index_[(a - 0xF000) / 2] = static_cast<int>(i);
     }
+    for (std::size_t i = 0; i < 512; ++i) {
+        const Addr a = i >= 256 ? 0xFE00 + 2 * static_cast<Addr>(i - 256) : 0xF000 + 2 * static_cast<Addr>(i);
+        sfr_flags_[i] = static_cast<std::uint8_t>((ic_index_[i] >= 0 ? kSfrIc : 0) | (map_register(a) ? kSfrMap : 0));
+    }
+    iram_lo_ = std::max<Addr>(board_.iram_start, 0xF200);
     wdt_device_ = std::make_shared<WatchdogDevice>();
     add_device(wdt_device_);
     for (int cs = 0; cs < 5; ++cs)
@@ -262,24 +267,6 @@ std::uint16_t* Machine::sfr_slot(Addr a) {
 }
 
 const std::uint16_t* Machine::sfr_slot(Addr a) const { return const_cast<Machine*>(this)->sfr_slot(a); }
-
-std::uint16_t Machine::sfr_get(Addr a) const {
-    const std::uint16_t* p = sfr_slot(a & ~1u);
-    return p ? *p : 0;
-}
-
-void Machine::sfr_set(Addr a, std::uint16_t v) {
-    if (std::uint16_t* p = sfr_slot(a & ~1u)) *p = v;
-    if (map_register(a)) map_changed();
-    // Only the interrupt control registers decide the pending request
-    // (check_irq); PSW, written by most instructions, is read when taken.
-    if (ic_index_.size() == 512) {
-        a &= 0xFFFE;
-        if (a >= 0xFE00 ? ic_index_[256 + (a - 0xFE00) / 2] >= 0
-                        : (a >= 0xF000 && a < 0xF200 && ic_index_[(a - 0xF000) / 2] >= 0))
-            irq_dirty_ = true;
-    }
-}
 
 std::uint16_t Machine::sfr_peek(Addr a) {
     if ((a & ~1u) == reg::WDT) return wdt_value();
@@ -528,13 +515,13 @@ void Machine::invalidate_code() {
     drop_decode_cache();
 }
 
-std::uint8_t Machine::read8(Addr a) {
+std::uint8_t Machine::read8_bus(Addr a) {
     const std::uint8_t v = bus_read8(a);
     if (on_access) on_access({AccessKind::Read, a & 0xFFFFFF, 1, v, 0});
     return v;
 }
 
-std::uint16_t Machine::read16(Addr a) {
+std::uint16_t Machine::read16_bus(Addr a) {
     a &= 0xFFFFFF;
     std::uint16_t v;
     if ((a >= 0xFE00 && a <= 0xFFFF) || (a >= 0xF000 && a < 0xF200))
@@ -545,7 +532,7 @@ std::uint16_t Machine::read16(Addr a) {
     return v;
 }
 
-void Machine::write8(Addr a, std::uint8_t v) {
+void Machine::write8_bus(Addr a, std::uint8_t v) {
     a &= 0xFFFFFF;
     const std::uint8_t old = on_access ? peek8(a) : 0;
     bus_write8(a, v);
@@ -556,7 +543,7 @@ void Machine::write8(Addr a, std::uint8_t v) {
     if (on_access) on_access({AccessKind::Write, a, 1, v, old});
 }
 
-void Machine::write16(Addr a, std::uint16_t v) {
+void Machine::write16_bus(Addr a, std::uint16_t v) {
     a &= 0xFFFFFF;
     const std::uint16_t old = on_access ? peek16(a) : 0;
     if ((a >= 0xFE00 && a <= 0xFFFF) || (a >= 0xF000 && a < 0xF200)) {
@@ -753,7 +740,7 @@ void Machine::cancel(Device& d, std::uint32_t tag) {
     std::make_heap(events_.begin(), events_.end(), [](const Event& a, const Event& b) { return event_later(a, b); });
 }
 
-void Machine::run_events() {
+void Machine::run_due_events() {
     auto later = [](const Event& a, const Event& b) { return event_later(a, b); };
     while (!events_.empty() && events_.front().time <= cycles_) {
         std::pop_heap(events_.begin(), events_.end(), later);
@@ -942,28 +929,37 @@ void Machine::load(const Snapshot& s, bool replay) {
 }
 
 std::optional<dis::Insn> Machine::decode_at(Addr a) {
+    dis::Insn scratch;
+    const dis::Insn* insn = fetch_insn(a, scratch);
+    if (!insn) return std::nullopt;
+    return *insn;
+}
+
+const dis::Insn* Machine::fetch_insn(Addr a, dis::Insn& scratch) {
     a &= 0xFFFFFF;
     CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCache];
     const bool hit = c.valid && c.gen == code_gen_ && c.addr == a;
-    if (hit && c.epoch == load_epoch_) return c.insn;
+    if (hit && c.epoch == load_epoch_) return &c.insn;
     std::uint8_t b[4];
     for (int i = 0; i < 4; ++i) b[i] = peek8((a & 0xFF0000) | ((a + static_cast<Addr>(i)) & 0xFFFF));
     if (hit && std::memcmp(b, c.insn.bytes, c.insn.size) == 0) {
         c.epoch = load_epoch_;  // the same bytes after a snapshot load
-        return c.insn;
+        return &c.insn;
     }
     auto insn = dis::decode(b, 4, board_.cpu);
-    if (!insn) return std::nullopt;
+    if (!insn) return nullptr;
     // Only cache code outside RAM and SFRs, where writes are rare.
-    if (!(a >= 0xF000 && a <= 0xFFFF)) {
-        c.addr = a;
-        c.insn = *insn;
-        c.valid = true;
-        c.gen = code_gen_;
-        c.epoch = load_epoch_;
-        code_blocks_[a >> 8] = code_gen_;
+    if (a >= 0xF000 && a <= 0xFFFF) {
+        scratch = *insn;
+        return &scratch;
     }
-    return insn;
+    c.addr = a;
+    c.insn = *insn;
+    c.valid = true;
+    c.gen = code_gen_;
+    c.epoch = load_epoch_;
+    code_blocks_[a >> 8] = code_gen_;
+    return &c.insn;
 }
 
 const char* stop_name(Stop s) {

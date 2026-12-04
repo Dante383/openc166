@@ -172,6 +172,14 @@ public:
     std::string name() const override { return name_; }
     std::uint8_t read8(Addr a) override { return mem_[(a & mask_) % mem_.size()]; }
     void write8(Addr a, std::uint8_t v) override { mem_[(a & mask_) % mem_.size()] = v; }
+    // As two byte accesses, without two virtual calls.
+    std::uint16_t read16(Addr a) override {
+        return static_cast<std::uint16_t>(mem_[(a & mask_) % mem_.size()] | (mem_[((a + 1) & mask_) % mem_.size()] << 8));
+    }
+    void write16(Addr a, std::uint16_t v) override {
+        mem_[(a & mask_) % mem_.size()] = static_cast<std::uint8_t>(v);
+        mem_[((a + 1) & mask_) % mem_.size()] = static_cast<std::uint8_t>(v >> 8);
+    }
     void peek_block(Addr a, std::uint8_t* out, std::size_t n) override {
         block(a, n, [&](std::size_t i, std::size_t off, std::size_t len) { std::memcpy(out + i, &mem_[off], len); });
     }
@@ -420,19 +428,72 @@ public:
 
     // SFR words as stored (no side effects), by address 0F000H..0F1FFH or
     // 0FE00H..0FFFFH.
-    std::uint16_t sfr_get(Addr a) const;
+    std::uint16_t sfr_get(Addr a) const {
+        a &= ~1u;
+        if (a >= 0xFE00 && a <= 0xFFFF) return sfr_[(a - 0xFE00) / 2];
+        if (a >= 0xF000 && a < 0xF200) return esfr_[(a - 0xF000) / 2];
+        return 0;
+    }
     // The debugger's read and write of an SFR (SfrHook::peek and ::poke).
     std::uint16_t sfr_peek(Addr a);
     void sfr_poke(Addr a, std::uint16_t v);
-    void sfr_set(Addr a, std::uint16_t v);
+    void sfr_set(Addr a, std::uint16_t v) {
+        a &= ~1u;
+        std::size_t i;
+        if (a >= 0xFE00 && a <= 0xFFFF) {
+            i = 256 + (a - 0xFE00) / 2;
+            sfr_[i - 256] = v;
+        } else if (a >= 0xF000 && a < 0xF200) {
+            i = (a - 0xF000) / 2;
+            esfr_[i] = v;
+        } else {
+            return;
+        }
+        // Only the interrupt control registers decide the pending request
+        // (check_irq); PSW, written by most instructions, is read when taken.
+        if (const std::uint8_t f = sfr_flags_[i]) {
+            if (f & kSfrIc) irq_dirty_ = true;
+            if (f & kSfrMap) map_changed();
+        }
+    }
     void set_hook(Addr sfr, SfrHook hook);
 
     // ---- Memory
     // Accesses as the CPU makes them (side effects, watchpoints, logging).
-    std::uint8_t read8(Addr a);
-    std::uint16_t read16(Addr a);
-    void write8(Addr a, std::uint8_t v);
-    void write16(Addr a, std::uint16_t v);
+    // Internal RAM (registers, stacks) directly while no watchpoint needs
+    // to see the access; everything else through the bus.
+    std::uint8_t read8(Addr a) {
+        a &= 0xFFFFFF;
+        if (!on_access && a >= iram_lo_ && a < 0xFE00) return iram_[a - 0xF000];
+        return read8_bus(a);
+    }
+    std::uint16_t read16(Addr a) {
+        a &= 0xFFFFFF;
+        if (!on_access && !(a & 1) && a >= iram_lo_ && a < 0xFE00)
+            return static_cast<std::uint16_t>(iram_[a - 0xF000] | (iram_[a - 0xF000 + 1] << 8));
+        return read16_bus(a);
+    }
+    void write8(Addr a, std::uint8_t v) {
+        a &= 0xFFFFFF;
+        if (!on_access && a >= iram_lo_ && a < 0xFE00) {
+            iram_[a - 0xF000] = v;
+            return;
+        }
+        write8_bus(a, v);
+    }
+    void write16(Addr a, std::uint16_t v) {
+        a &= 0xFFFFFF;
+        if (!on_access && !(a & 1) && a >= iram_lo_ && a < 0xFE00) {
+            iram_[a - 0xF000] = static_cast<std::uint8_t>(v);
+            iram_[a - 0xF000 + 1] = static_cast<std::uint8_t>(v >> 8);
+            return;
+        }
+        write16_bus(a, v);
+    }
+    std::uint8_t read8_bus(Addr a);
+    std::uint16_t read16_bus(Addr a);
+    void write8_bus(Addr a, std::uint8_t v);
+    void write16_bus(Addr a, std::uint16_t v);
     // Debugger access without side effects or watchpoints.
     std::uint8_t peek8(Addr a);
     std::uint16_t peek16(Addr a) { return static_cast<std::uint16_t>(peek8(a) | (peek8(a + 1) << 8)); }
@@ -505,6 +566,9 @@ public:
 
     // Decoded instruction at a physical address (cached).
     std::optional<dis::Insn> decode_at(Addr a);
+    // The same without a copy: the cached instruction, or 'scratch' filled
+    // for code that is not cached; nullptr if undefined.
+    const dis::Insn* fetch_insn(Addr a, dis::Insn& scratch);
 
 private:
     friend class Cpu;
@@ -587,6 +651,10 @@ private:
     int irq_best_ = -1;  // index into board_.interrupts of the best pending request
     int irq_best_level_ = 0;
     std::vector<int> ic_index_;  // per SFR/ESFR word: interrupt source, or -1 (512 entries)
+    // Per SFR/ESFR word (as ic_index_): what a change of it affects.
+    static constexpr std::uint8_t kSfrIc = 1, kSfrMap = 2;
+    std::array<std::uint8_t, 512> sfr_flags_{};
+    Addr iram_lo_ = 0xF600;  // the lowest internal RAM address outside the ESFRs
 
     // Watchdog: the counter is computed from the cycle count.
     bool wdt_enabled_ = true;
@@ -605,7 +673,10 @@ private:
     };
     std::vector<Event> events_;
     std::uint64_t event_seq_ = 0;
-    void run_events();
+    void run_events() {
+        if (!events_.empty() && events_.front().time <= cycles_) run_due_events();
+    }
+    void run_due_events();
 
     // Decode cache by physical address; cleared on writes to cached code.
     struct CachedInsn {
@@ -618,6 +689,7 @@ private:
     // Bumped by each snapshot load: entries of older epochs are kept, but
     // their bytes are compared with memory before their first use.
     std::uint32_t load_epoch_ = 1;
+    dis::Insn fetch_scratch_;  // step()'s instruction when it is not cached
     std::vector<CachedInsn> decode_cache_;
     // Dropping every cached instruction is a new generation, not a pass over
     // the cache: poke() and load() did that pass each time (about 0.4 ms),

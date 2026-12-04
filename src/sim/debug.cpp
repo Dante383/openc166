@@ -26,12 +26,14 @@ Debugger::~Debugger() {
 }
 
 void Debugger::install() {
-    m_.on_fetch = [this](Addr pc) {
+    // Installed only while there are breakpoints (add_breakpoint).
+    fetch_hook_ = [this](Addr pc) {
         if (replaying_ || by_address_.empty()) return false;
         if (skip_bp_at_pc_) {
             skip_bp_at_pc_ = false;
             return false;
         }
+        if (!(bp_filter_ & bp_bit(pc))) return false;
         auto [lo, hi] = by_address_.equal_range(pc);
         for (auto it = lo; it != hi; ++it) {
             Breakpoint& bp = breakpoints_.at(it->second);
@@ -79,6 +81,8 @@ int Debugger::add_breakpoint(Addr address, std::function<bool(Machine&)> conditi
     bp.address = address & 0xFFFFFF;
     bp.condition = std::move(condition);
     by_address_.emplace(bp.address, bp.id);
+    bp_filter_ |= bp_bit(bp.address);
+    m_.on_fetch = fetch_hook_;
     breakpoints_.emplace(bp.id, std::move(bp));
     return next_id_ - 1;
 }
@@ -93,6 +97,8 @@ bool Debugger::remove_breakpoint(int id) {
             break;
         }
     breakpoints_.erase(it);
+    rebuild_bp_filter();
+    if (by_address_.empty()) m_.on_fetch = nullptr;
     return true;
 }
 
@@ -124,7 +130,10 @@ void Debugger::checkpoint() {
         if (checkpoints_.count(n)) return;
     }
     checkpoints_[n] = std::make_shared<const Snapshot>(m_.save());
+    cp_known_ = true;
+    cp_last_ = n;
     if (checkpoints_.size() > limit_) {
+        cp_known_ = false;
         // Thin out: drop every second checkpoint of the older half, keeping
         // the first (the start of the history).
         std::size_t i = 0;
@@ -140,10 +149,14 @@ void Debugger::checkpoint() {
 
 void Debugger::clear_history(std::shared_ptr<const Snapshot> now) {
     checkpoints_.clear();
-    if (now && now->instructions == m_.instructions())
+    cp_known_ = false;
+    if (now && now->instructions == m_.instructions()) {
+        cp_known_ = true;
+        cp_last_ = now->instructions;
         checkpoints_[now->instructions] = std::move(now);
-    else
+    } else {
         checkpoint();
+    }
 }
 
 Stop Debugger::raw_step(bool stop_at_breakpoints, bool skip_current_breakpoint) {
@@ -160,13 +173,20 @@ Stop Debugger::raw_step(bool stop_at_breakpoints, bool skip_current_breakpoint) 
     }
     skip_bp_at_pc_ = false;
     replaying_ = was_replaying;
-    if (!replaying_ && m_.instructions() > before) {
-        // The newest checkpoint at or before now (after going back in time,
-        // newer ones exist).
-        auto it = checkpoints_.upper_bound(m_.instructions());
-        if (it == checkpoints_.begin() || m_.instructions() - std::prev(it)->first >= interval_) checkpoint();
-    }
+    if (!replaying_ && m_.instructions() > before) after_instruction();
     return s;
+}
+
+void Debugger::after_instruction() {
+    const std::uint64_t n = m_.instructions();
+    // While the newest checkpoint at or before now (after going back in
+    // time, newer ones exist) is known to be less than interval_
+    // instructions back, no lookup is needed.
+    if (cp_known_ && cp_last_ <= n && n - cp_last_ < interval_) return;
+    auto it = checkpoints_.upper_bound(n);
+    cp_known_ = it != checkpoints_.begin();
+    if (cp_known_) cp_last_ = std::prev(it)->first;
+    if (!cp_known_ || n - cp_last_ >= interval_) checkpoint();
 }
 
 StopInfo Debugger::step() {
@@ -182,15 +202,21 @@ StopInfo Debugger::step() {
 StopInfo Debugger::cont(std::uint64_t max_instructions) {
     hit_ = {};
     const std::uint64_t end = max_instructions ? m_.instructions() + max_instructions : ~std::uint64_t{0};
-    bool first = true;
+    auto stopped = [&](Stop s) {
+        StopInfo r = hit_;
+        r.reason = s;
+        return r;
+    };
+    if (m_.instructions() >= end) return {};
+    // The first step skips a breakpoint at the PC.
+    if (const Stop s = raw_step(true, true); s != Stop::None) return stopped(s);
+    // Then what raw_step(true, false) does, inline: the machine's steps,
+    // and the history's checkpoints after each instruction.
     while (m_.instructions() < end) {
-        const Stop s = raw_step(true, first);
-        first = false;
-        if (s != Stop::None) {
-            StopInfo r = hit_;
-            r.reason = s;
-            return r;
-        }
+        const std::uint64_t before = m_.instructions();
+        const Stop s = m_.step();
+        if (!replaying_ && m_.instructions() > before) after_instruction();
+        if (s != Stop::None) return stopped(s);
     }
     return {};
 }

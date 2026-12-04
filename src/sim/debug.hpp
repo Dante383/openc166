@@ -110,6 +110,8 @@ private:
     // stop. 'stop_at_breakpoints' is off while replaying.
     Stop raw_step(bool stop_at_breakpoints, bool skip_current_breakpoint);
     void checkpoint();
+    // A checkpoint when one is due (after each instruction, not replaying).
+    void after_instruction();
     void install();
     // Replays from the checkpoint at or before 'from' up to 'to' (exclusive),
     // noting positions where a breakpoint or watchpoint would stop.
@@ -118,8 +120,17 @@ private:
     Machine& m_;
     std::map<int, Breakpoint> breakpoints_;
     std::unordered_multimap<Addr, int> by_address_;
+    // One bit per (address / 2) % 64 of each breakpoint: most fetches skip
+    // the lookup.
+    std::uint64_t bp_filter_ = 0;
+    static std::uint64_t bp_bit(Addr a) { return std::uint64_t{1} << ((a >> 1) & 63); }
+    void rebuild_bp_filter() {
+        bp_filter_ = 0;
+        for (const auto& [a, id] : by_address_) bp_filter_ |= bp_bit(a);
+    }
     std::map<int, Watchpoint> watchpoints_;
     std::function<void(const Access&)> access_hook_;
+    std::function<bool(Addr)> fetch_hook_;
     int next_id_ = 1;
 
     bool replaying_ = false;
@@ -128,6 +139,10 @@ private:
 
     std::map<std::uint64_t, std::shared_ptr<const Snapshot>> checkpoints_;  // by instruction count
     std::uint64_t interval_ = 20000;
+    // The newest checkpoint at or before the current instruction, while
+    // known: raw_step then needs no lookup.
+    bool cp_known_ = false;
+    std::uint64_t cp_last_ = 0;
     std::size_t limit_ = 256;
 };
 

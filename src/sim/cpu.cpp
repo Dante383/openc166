@@ -96,6 +96,7 @@ struct Exec {
     Machine& m;
     const dis::Insn& in;
     bool byte;
+    Op code;
     std::uint16_t next_ip;
     int extra_cycles = 0;
     // Post-increments to apply after the operands are accessed.
@@ -152,7 +153,7 @@ struct Exec {
 
     // Resolves an operand; 'b' is its width (byte or word). Pre-decrements
     // happen now; post-increments are queued.
-    Loc loc(const dis::Operand& op, bool b) {
+    [[gnu::always_inline]] Loc loc(const dis::Operand& op, bool b) {
         const int step = b ? 1 : 2;
         switch (op.cls) {
         case Cls::Rw: return reg_loc(static_cast<std::uint8_t>(0xF0 | op.value), false);
@@ -314,10 +315,9 @@ struct Exec {
     void run();
 };
 
-void Exec::run() {
-    const OpInfo info = op_table()[static_cast<std::size_t>(in.form - isa::all_forms().data())];
+[[gnu::flatten]] void Exec::run() {
     const dis::Operand* o = in.ops;
-    switch (info.op) {
+    switch (code) {
     case Op::Add:
     case Op::Addc:
     case Op::Sub:
@@ -330,8 +330,8 @@ void Exec::run() {
         const std::uint16_t s = read(src, byte);
         Loc dst = loc(o[0], byte);
         const std::uint16_t a = read(dst, byte);
-        const std::uint16_t r = arith(info.op, a, s, byte);
-        if (info.op != Op::Cmp) write(dst, byte, r);
+        const std::uint16_t r = arith(code, a, s, byte);
+        if (code != Op::Cmp) write(dst, byte, r);
         finish_post();
         break;
     }
@@ -343,7 +343,7 @@ void Exec::run() {
         const std::uint16_t s = read(src, false);
         const std::uint16_t a = rw(o[0].value);
         arith(Op::Cmp, a, s, false);
-        const int d = info.op == Op::Cmpi1 ? 1 : info.op == Op::Cmpi2 ? 2 : info.op == Op::Cmpd1 ? -1 : -2;
+        const int d = code == Op::Cmpi1 ? 1 : code == Op::Cmpi2 ? 2 : code == Op::Cmpd1 ? -1 : -2;
         set_rw(o[0].value, static_cast<std::uint16_t>(a + d));
         break;
     }
@@ -352,7 +352,7 @@ void Exec::run() {
         const std::uint16_t a = rw(o[0].value), b = rw(o[1].value);
         std::uint32_t r;
         bool overflow;
-        if (info.op == Op::Mul) {
+        if (code == Op::Mul) {
             const std::int32_t sr = static_cast<std::int16_t>(a) * static_cast<std::int32_t>(static_cast<std::int16_t>(b));
             r = static_cast<std::uint32_t>(sr);
             overflow = sr < -32768 || sr > 32767;
@@ -380,7 +380,7 @@ void Exec::run() {
         bool overflow = d == 0;
         std::uint32_t q = 0, rem = 0;
         if (!overflow) {
-            switch (info.op) {
+            switch (code) {
             case Op::Div: {
                 const std::int32_t n = static_cast<std::int16_t>(mdl), dv = static_cast<std::int16_t>(d);
                 const std::int32_t sq = n / dv;
@@ -461,7 +461,7 @@ void Exec::run() {
         std::uint32_t r = a;
         std::uint16_t f = 0;
         if (n > 0) {
-            switch (info.op) {
+            switch (code) {
             case Op::Shl:
                 r = a << n;
                 if ((a >> (16 - n)) & 1) f |= C;
@@ -473,9 +473,9 @@ void Exec::run() {
             case Op::Shr:
             case Op::Ashr:
             case Op::Ror:
-                if (info.op == Op::Shr) r = a >> n;
-                if (info.op == Op::Ashr) r = static_cast<std::uint32_t>(static_cast<std::int16_t>(a) >> n);
-                if (info.op == Op::Ror) r = (a >> n) | (a << (16 - n));
+                if (code == Op::Shr) r = a >> n;
+                if (code == Op::Ashr) r = static_cast<std::uint32_t>(static_cast<std::int16_t>(a) >> n);
+                if (code == Op::Ror) r = (a >> n) | (a << (16 - n));
                 if ((a >> (n - 1)) & 1) f |= C;
                 if (n > 1 && (a & ((1u << (n - 1)) - 1))) f |= V;
                 break;
@@ -492,7 +492,7 @@ void Exec::run() {
         Loc l;
         const bool old = get_bit(o[0], l);
         flags(static_cast<std::uint16_t>(old ? N : Z), kFlags);
-        put_bit(l, o[0].aux, info.op == Op::Bset);
+        put_bit(l, o[0].aux, code == Op::Bset);
         break;
     }
     case Op::Bmov:
@@ -501,7 +501,7 @@ void Exec::run() {
         const bool s = get_bit(o[1], sl);
         dl = loc(o[0], false);
         flags(static_cast<std::uint16_t>(s ? N : Z), kFlags);
-        put_bit(dl, o[0].aux, info.op == Op::Bmov ? s : !s);
+        put_bit(dl, o[0].aux, code == Op::Bmov ? s : !s);
         break;
     }
     case Op::Band:
@@ -517,16 +517,16 @@ void Exec::run() {
         if (d && s) f |= C;
         if (d != s) f |= N;
         flags(f, kFlags);
-        if (info.op == Op::Band) put_bit(dl, o[0].aux, d && s);
-        if (info.op == Op::Bor) put_bit(dl, o[0].aux, d || s);
-        if (info.op == Op::Bxor) put_bit(dl, o[0].aux, d != s);
+        if (code == Op::Band) put_bit(dl, o[0].aux, d && s);
+        if (code == Op::Bor) put_bit(dl, o[0].aux, d || s);
+        if (code == Op::Bxor) put_bit(dl, o[0].aux, d != s);
         break;
     }
     case Op::Bfldl:
     case Op::Bfldh: {
         Loc l = loc(o[0], false);
         std::uint16_t w = read(l, false);
-        const int shift = info.op == Op::Bfldh ? 8 : 0;
+        const int shift = code == Op::Bfldh ? 8 : 0;
         const std::uint16_t mask = static_cast<std::uint16_t>((o[1].value & 0xFF) << shift);
         const std::uint16_t data = static_cast<std::uint16_t>((o[2].value & 0xFF) << shift);
         w = static_cast<std::uint16_t>((w & ~mask) | (data & mask));
@@ -547,11 +547,11 @@ void Exec::run() {
     case Op::Movbs: {
         Loc src = loc(o[1], true);
         const std::uint8_t s = static_cast<std::uint8_t>(read(src, true));
-        const std::uint16_t r = info.op == Op::Movbz ? s : static_cast<std::uint16_t>(static_cast<std::int8_t>(s));
+        const std::uint16_t r = code == Op::Movbz ? s : static_cast<std::uint16_t>(static_cast<std::int8_t>(s));
         Loc dst = loc(o[0], false);
         std::uint16_t f = s == 0 ? Z : 0;
         if (s == 0x80) f |= E;
-        if (info.op == Op::Movbs && (s & 0x80)) f |= N;
+        if (code == Op::Movbs && (s & 0x80)) f |= N;
         flags(f, N | Z | E);
         write(dst, false, r);
         break;
@@ -578,11 +578,11 @@ void Exec::run() {
     case Op::Jnbs: {
         Loc l;
         const bool bit = get_bit(o[0], l);
-        if (info.op == Op::Jbc || info.op == Op::Jnbs) flags(static_cast<std::uint16_t>(bit ? N : Z), kFlags);
-        const bool take = (info.op == Op::Jb || info.op == Op::Jbc) ? bit : !bit;
+        if (code == Op::Jbc || code == Op::Jnbs) flags(static_cast<std::uint16_t>(bit ? N : Z), kFlags);
+        const bool take = (code == Op::Jb || code == Op::Jbc) ? bit : !bit;
         if (take) {
-            if (info.op == Op::Jbc) put_bit(l, o[0].aux, false);
-            if (info.op == Op::Jnbs) put_bit(l, o[0].aux, true);
+            if (code == Op::Jbc) put_bit(l, o[0].aux, false);
+            if (code == Op::Jnbs) put_bit(l, o[0].aux, true);
             jump(rel_target(o[1]));
         }
         break;
@@ -728,7 +728,7 @@ Stop Machine::step() {
         run_events();
         return stop_pending_;
     }
-    if (take_interrupt()) {
+    if ((irq_dirty_ || irq_best_ >= 0) && take_interrupt()) {
         run_events();
         return stop_pending_;
     }
@@ -745,7 +745,15 @@ Stop Machine::step() {
         raise_trap(kIllina);
         return Stop::None;
     }
-    auto insn = decode_at(cur_pc_);
+    const dis::Insn* insn;
+    {
+        // The decode cache's hit, inline; fetch_insn for the rest.
+        const CachedInsn& c = decode_cache_[(cur_pc_ >> 1) & (decode_cache_.size() - 1)];
+        if (c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)
+            insn = &c.insn;
+        else
+            insn = fetch_insn(cur_pc_, fetch_scratch_);
+    }
     if (!insn) {
         const std::uint8_t b0 = peek8(cur_pc_);
         const bool protected_op = b0 == 0xA5 || b0 == 0xA7 || b0 == 0x87 || b0 == 0x97 || b0 == 0xB5 || b0 == 0xB7;
@@ -756,14 +764,16 @@ Stop Machine::step() {
         ++instructions_;
         return stop_pending_;
     }
-    const OpInfo info = op_table()[static_cast<std::size_t>(insn->form - isa::all_forms().data())];
+    static const OpInfo* const ops = op_table().data();
+    static const isa::Form* const forms = isa::all_forms().data();
+    const OpInfo info = ops[static_cast<std::size_t>(insn->form - forms)];
     if (info.op == Op::Srst) {
         ++instructions_;
         cycles_ += 4;
         reset(ResetKind::Software);
         return stop_pending_;
     }
-    Exec ex{*this, *insn, info.byte, static_cast<std::uint16_t>(ip_ + insn->size)};
+    Exec ex{*this, *insn, info.byte, info.op, static_cast<std::uint16_t>(ip_ + insn->size)};
     // EXT and ATOMIC: the sequence starts after this instruction.
     const bool starts_sequence = info.op >= Op::Atomic && info.op <= Op::Extsr;
     try {
@@ -781,8 +791,8 @@ Stop Machine::step() {
             ext_.value = gpr(ext_.reg) & (ext_.kind == dis::ExtState::Kind::Page ? 0x3FF : 0xFF);
             ext_.reg = -1;
         }
-    } else {
-        ext_.advance(*insn);
+    } else if (ext_.left > 0 && --ext_.left == 0) {
+        ext_ = {};  // as ExtState::advance does for an instruction in the sequence
     }
     ++instructions_;
     cycles_ += static_cast<std::uint64_t>(insn->size + ex.extra_cycles);
