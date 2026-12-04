@@ -434,7 +434,7 @@ Device* Machine::map_device(Addr a, int* cs) {
     Region* r = nullptr;
     int c = 0;
     Device* d = internal(a, &r) ? r->device.get() : external_device(a, &c);
-    if (e) *e = {map_gen_, c, d};
+    if (e) *e = {map_gen_, c, d, d ? d->direct_block(a & ~0xFFu) : nullptr};
     *cs = c;
     return d;
 }
@@ -695,16 +695,6 @@ std::string Machine::describe(Addr a) {
     return "CS" + std::to_string(cs) + (d ? ":" + d->name() : std::string(":none"));
 }
 
-Addr Machine::data_address(std::uint16_t a) const {
-    switch (ext_.kind) {
-    case dis::ExtState::Kind::Page: return ((ext_.value & 0x3FF) << 14) | (a & 0x3FFFu);
-    case dis::ExtState::Kind::Seg: return ((ext_.value & 0xFF) << 16) | a;
-    case dis::ExtState::Kind::None: break;
-    }
-    const std::uint16_t dpp = sfr_get(reg::DPP0 + 2 * (a >> 14));
-    return (static_cast<Addr>(dpp & 0x3FF) << 14) | (a & 0x3FFFu);
-}
-
 void Machine::report_unmodelled(Addr a, bool write, std::uint16_t value, std::string what) {
     const std::uint32_t key = (a & 0xFFFFFF) | (write ? 0x1000000u : 0);
     if (!unmodelled_seen_.insert(key).second) return;
@@ -872,7 +862,14 @@ Snapshot Machine::save() const {
     w.put(ip_);
     w.put(cycles_);
     w.put(instructions_);
-    w.put(ext_);
+    // Field by field: the struct's padding is not state (and not always
+    // the same bytes).
+    w.put(ext_.left);
+    w.put(ext_.esfr);
+    w.put(ext_.kind);
+    w.put(ext_.value);
+    w.put(ext_.reg);
+    w.put(ext_.atomic);
     w.put(einit_);
     w.put(idle_);
     w.put(pwrdn_);
@@ -900,7 +897,12 @@ void Machine::load(const Snapshot& s, bool replay) {
     r.get(ip_);
     r.get(cycles_);
     r.get(instructions_);
-    r.get(ext_);
+    r.get(ext_.left);
+    r.get(ext_.esfr);
+    r.get(ext_.kind);
+    r.get(ext_.value);
+    r.get(ext_.reg);
+    r.get(ext_.atomic);
     r.get(einit_);
     r.get(idle_);
     r.get(pwrdn_);
@@ -941,7 +943,13 @@ const dis::Insn* Machine::fetch_insn(Addr a, dis::Insn& scratch) {
     const bool hit = c.valid && c.gen == code_gen_ && c.addr == a;
     if (hit && c.epoch == load_epoch_) return &c.insn;
     std::uint8_t b[4];
-    for (int i = 0; i < 4; ++i) b[i] = peek8((a & 0xFF0000) | ((a + static_cast<Addr>(i)) & 0xFFFF));
+    int cs = 0;
+    Device* d = (a & 0xFF) <= 0xFC && !(a >= 0xF000 && a <= 0xFFFF) ? map_device(a, &cs) : nullptr;
+    if (d) {
+        d->peek_block(a, b, 4);  // the 4 bytes in one block: one device
+    } else {
+        for (int i = 0; i < 4; ++i) b[i] = peek8((a & 0xFF0000) | ((a + static_cast<Addr>(i)) & 0xFFFF));
+    }
     if (hit && std::memcmp(b, c.insn.bytes, c.insn.size) == 0) {
         c.epoch = load_epoch_;  // the same bytes after a snapshot load
         return &c.insn;
@@ -959,6 +967,7 @@ const dis::Insn* Machine::fetch_insn(Addr a, dis::Insn& scratch) {
     c.gen = code_gen_;
     c.epoch = load_epoch_;
     code_blocks_[a >> 8] = code_gen_;
+    classify_fast(c);
     return &c.insn;
 }
 

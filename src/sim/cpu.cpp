@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
+#include <array>
 
 namespace oc166::sim {
 
@@ -88,6 +90,107 @@ constexpr std::uint16_t kUndopc = 1u << 7, kPrtflt = 1u << 3, kIllopa = 1u << 2,
 struct TrapAbort {
     std::uint16_t bit;
 };
+
+
+// ---- Results and flags, shared by Exec and the fast path ------------------
+
+inline std::uint16_t nz_of(std::uint32_t r, bool b) {
+    const std::uint32_t mask = b ? 0xFF : 0xFFFF, sign = b ? 0x80 : 0x8000;
+    std::uint16_t f = 0;
+    if ((r & mask) == 0) f |= Z;
+    if (r & sign) f |= N;
+    return f;
+}
+inline std::uint16_t e_flag(std::uint32_t v, bool b) {
+    return (v & (b ? 0xFF : 0xFFFF)) == (b ? 0x80u : 0x8000u) ? E : 0;
+}
+
+inline bool cond_of(int cc, std::uint16_t p) {
+    const bool n = p & N, c = p & C, v = p & V, z = p & Z, e = p & E;
+    switch (cc & 15) {
+    case 0x0: return true;
+    case 0x1: return !z && !e;
+    case 0x2: return z;
+    case 0x3: return !z;
+    case 0x4: return v;
+    case 0x5: return !v;
+    case 0x6: return n;
+    case 0x7: return !n;
+    case 0x8: return c;
+    case 0x9: return !c;
+    case 0xA: return !(z || (n != v));
+    case 0xB: return z || (n != v);
+    case 0xC: return n != v;
+    case 0xD: return n == v;
+    case 0xE: return !(z || c);
+    case 0xF: return z || c;
+    }
+    return false;
+}
+
+// ADD..CMP of the operation width: the result, and in 'f' the flags (all of
+// kFlags); 'psw' is the PSW before the instruction (ADDC/SUBC use C and Z).
+inline std::uint16_t alu_of(Op op, std::uint32_t a, std::uint32_t s, bool b, std::uint16_t psw, std::uint16_t& f) {
+    const std::uint32_t mask = b ? 0xFF : 0xFFFF, sign = b ? 0x80 : 0x8000;
+    std::uint32_t r = 0;
+    f = e_flag(s, b);
+    switch (op) {
+    case Op::Add:
+    case Op::Addc: {
+        const std::uint32_t cin = op == Op::Addc && (psw & C) ? 1 : 0;
+        r = a + s + cin;
+        if (r > mask) f |= C;
+        if ((~(a ^ s) & (a ^ r)) & sign) f |= V;
+        break;
+    }
+    case Op::Sub:
+    case Op::Subc:
+    case Op::Cmp: {
+        const std::uint32_t bin = op == Op::Subc && (psw & C) ? 1 : 0;
+        r = a - s - bin;
+        if (a < s + bin) f |= C;
+        if (((a ^ s) & (a ^ r)) & sign) f |= V;
+        break;
+    }
+    case Op::And: r = a & s; break;
+    case Op::Or: r = a | s; break;
+    case Op::Xor: r = a ^ s; break;
+    default: break;
+    }
+    f |= nz_of(r, b);
+    if ((op == Op::Addc || op == Op::Subc) && !(psw & Z)) f &= static_cast<std::uint16_t>(~Z);
+    return static_cast<std::uint16_t>(r & mask);
+}
+
+// SHL..ROR of a word by n (0..15): the result, and the flags in 'f'.
+inline std::uint16_t shift_of(Op op, std::uint32_t a, int n, std::uint16_t& f) {
+    std::uint32_t r = a;
+    f = 0;
+    if (n > 0) {
+        switch (op) {
+        case Op::Shl:
+            r = a << n;
+            if ((a >> (16 - n)) & 1) f |= C;
+            break;
+        case Op::Rol:
+            r = (a << n) | (a >> (16 - n));
+            if ((a >> (16 - n)) & 1) f |= C;
+            break;
+        case Op::Shr:
+        case Op::Ashr:
+        case Op::Ror:
+            if (op == Op::Shr) r = a >> n;
+            if (op == Op::Ashr) r = static_cast<std::uint32_t>(static_cast<std::int16_t>(a) >> n);
+            if (op == Op::Ror) r = (a >> n) | (a << (16 - n));
+            if ((a >> (n - 1)) & 1) f |= C;
+            if (n > 1 && (a & ((1u << (n - 1)) - 1))) f |= V;
+            break;
+        default: break;
+        }
+    }
+    f |= nz_of(r, false);
+    return static_cast<std::uint16_t>(r);
+}
 
 }  // namespace
 
@@ -226,72 +329,18 @@ struct Exec {
     }
     bool flag(std::uint16_t f) const { return m.psw() & f; }
 
-    bool cond(int cc) const {
-        const std::uint16_t p = m.psw();
-        const bool n = p & N, c = p & C, v = p & V, z = p & Z, e = p & E;
-        switch (cc & 15) {
-        case 0x0: return true;
-        case 0x1: return !z && !e;
-        case 0x2: return z;
-        case 0x3: return !z;
-        case 0x4: return v;
-        case 0x5: return !v;
-        case 0x6: return n;
-        case 0x7: return !n;
-        case 0x8: return c;
-        case 0x9: return !c;
-        case 0xA: return !(z || (n != v));
-        case 0xB: return z || (n != v);
-        case 0xC: return n != v;
-        case 0xD: return n == v;
-        case 0xE: return !(z || c);
-        case 0xF: return z || c;
-        }
-        return false;
-    }
+    bool cond(int cc) const { return cond_of(cc, m.psw()); }
 
     // Flag results for a value of the operation width.
-    std::uint16_t nz(std::uint32_t r, bool b) const {
-        const std::uint32_t mask = b ? 0xFF : 0xFFFF, sign = b ? 0x80 : 0x8000;
-        std::uint16_t f = 0;
-        if ((r & mask) == 0) f |= Z;
-        if (r & sign) f |= N;
-        return f;
-    }
-    std::uint16_t e_of(std::uint32_t v, bool b) const { return (v & (b ? 0xFF : 0xFFFF)) == (b ? 0x80u : 0x8000u) ? E : 0; }
+    std::uint16_t nz(std::uint32_t r, bool b) const { return nz_of(r, b); }
+    std::uint16_t e_of(std::uint32_t v, bool b) const { return e_flag(v, b); }
 
     // Arithmetic with flags; returns the result.
     std::uint16_t arith(Op op, std::uint32_t a, std::uint32_t s, bool b) {
-        const std::uint32_t mask = b ? 0xFF : 0xFFFF, sign = b ? 0x80 : 0x8000;
-        std::uint32_t r = 0;
-        std::uint16_t f = e_of(s, b);
-        switch (op) {
-        case Op::Add:
-        case Op::Addc: {
-            const std::uint32_t cin = op == Op::Addc && flag(C) ? 1 : 0;
-            r = a + s + cin;
-            if (r > mask) f |= C;
-            if ((~(a ^ s) & (a ^ r)) & sign) f |= V;
-            break;
-        }
-        case Op::Sub:
-        case Op::Subc:
-        case Op::Cmp: {
-            const std::uint32_t bin = op == Op::Subc && flag(C) ? 1 : 0;
-            r = a - s - bin;
-            if (a < s + bin) f |= C;
-            if (((a ^ s) & (a ^ r)) & sign) f |= V;
-            break;
-        }
-        case Op::And: r = a & s; break;
-        case Op::Or: r = a | s; break;
-        case Op::Xor: r = a ^ s; break;
-        default: break;
-        }
-        f |= nz(r, b);
-        if ((op == Op::Addc || op == Op::Subc) && !flag(Z)) f &= static_cast<std::uint16_t>(~Z);
+        std::uint16_t f;
+        const std::uint16_t r = alu_of(op, a, s, b, m.psw(), f);
         flags(f, kFlags);
-        return static_cast<std::uint16_t>(r & mask);
+        return r;
     }
 
     void jump(std::uint16_t ip) {
@@ -458,33 +507,10 @@ struct Exec {
     case Op::Ashr: {
         const int n = (o[1].cls == Cls::Rw ? rw(o[1].value) : static_cast<std::uint16_t>(o[1].value)) & 15;
         const std::uint32_t a = rw(o[0].value);
-        std::uint32_t r = a;
-        std::uint16_t f = 0;
-        if (n > 0) {
-            switch (code) {
-            case Op::Shl:
-                r = a << n;
-                if ((a >> (16 - n)) & 1) f |= C;
-                break;
-            case Op::Rol:
-                r = (a << n) | (a >> (16 - n));
-                if ((a >> (16 - n)) & 1) f |= C;
-                break;
-            case Op::Shr:
-            case Op::Ashr:
-            case Op::Ror:
-                if (code == Op::Shr) r = a >> n;
-                if (code == Op::Ashr) r = static_cast<std::uint32_t>(static_cast<std::int16_t>(a) >> n);
-                if (code == Op::Ror) r = (a >> n) | (a << (16 - n));
-                if ((a >> (n - 1)) & 1) f |= C;
-                if (n > 1 && (a & ((1u << (n - 1)) - 1))) f |= V;
-                break;
-            default: break;
-            }
-        }
-        f |= nz(r, false);
+        std::uint16_t f;
+        const std::uint16_t r = shift_of(code, a, n, f);
         flags(f, kFlags);
-        set_rw(o[0].value, static_cast<std::uint16_t>(r));
+        set_rw(o[0].value, r);
         break;
     }
     case Op::Bclr:
@@ -700,7 +726,474 @@ struct Exec {
     }
 }
 
-Stop Machine::step() {
+
+// ---- The fast path -----------------------------------------------------------
+
+namespace {
+
+enum : std::uint8_t {
+    kFastNone, kFastAlu, kFastMov, kFastMovbz, kFastMovbs, kFastShift, kFastJmpr, kFastJmpa,
+    kFastCalls, kFastCalla, kFastCallr, kFastRets, kFastRet, kFastPush, kFastPop, kFastJb, kFastJnb,
+};
+// Operand kinds.
+enum : std::uint8_t { kOpdNone, kOpdGw, kOpdGb, kOpdImm, kOpdMem, kOpdInd, kOpdPostInc, kOpdPreDec, kOpdDisp };
+
+}  // namespace
+
+constexpr int kOpdKinds = kOpdDisp + 1;
+
+template <std::size_t... I>
+constexpr auto make_fast_two_table(std::index_sequence<I...>) {
+    return std::array<Machine::FastFn, sizeof...(I)>{
+        &Machine::fast_two<kFastAlu + static_cast<int>(I / (kOpdKinds * kOpdKinds)),
+                           static_cast<int>(I / kOpdKinds % kOpdKinds), static_cast<int>(I % kOpdKinds)>...};
+}
+
+template <std::size_t... I>
+constexpr auto make_fast_one_table(std::index_sequence<I...>) {
+    return std::array<Machine::FastFn, sizeof...(I)>{&Machine::fast_one<static_cast<int>(I)>...};
+}
+
+const Machine::FastFn* Machine::fast_one_table() {
+    static constexpr auto table = make_fast_one_table(std::make_index_sequence<kFastJnb + 1>{});
+    return table.data();
+}
+
+const Machine::FastFn* Machine::fast_two_table() {
+    static constexpr auto table = make_fast_two_table(std::make_index_sequence<4 * kOpdKinds * kOpdKinds>{});
+    return table.data();
+}
+
+void Machine::classify_fast(CachedInsn& c) {
+    c.fast = kFastNone;
+    c.fn = nullptr;
+    const dis::Insn& in = c.insn;
+    if (!in.form) return;
+    static const OpInfo* const ops = op_table().data();
+    static const isa::Form* const forms = isa::all_forms().data();
+    const OpInfo info = ops[static_cast<std::size_t>(in.form - forms)];
+    auto opd = [](const dis::Operand& o, CachedInsn::Opd& d) {
+        d = {};
+        switch (o.cls) {
+        case Cls::Rw: d = {kOpdGw, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
+        case Cls::Rb: d = {kOpdGb, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
+        case Cls::Reg:
+            if (o.value < 0xF0) return false;  // an SFR
+            d = {kOpdGw, static_cast<std::uint8_t>(o.value & 15), 0};
+            return true;
+        case Cls::RegB:
+            if (o.value < 0xF0) return false;
+            d = {kOpdGb, static_cast<std::uint8_t>(o.value & 15), 0};
+            return true;
+        case Cls::Ind:
+        case Cls::IndI: d = {kOpdInd, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
+        case Cls::PostInc:
+        case Cls::PostIncI: d = {kOpdPostInc, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
+        case Cls::PreDec: d = {kOpdPreDec, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
+        case Cls::IndDisp:
+            d = {kOpdDisp, static_cast<std::uint8_t>(o.aux & 15), static_cast<std::uint16_t>(o.value)};
+            return true;
+        case Cls::Mem: d = {kOpdMem, 0, static_cast<std::uint16_t>(o.value)}; return true;
+        case Cls::D3:
+        case Cls::D4:
+        case Cls::D8:
+        case Cls::D16: d = {kOpdImm, 0, static_cast<std::uint16_t>(o.value)}; return true;
+        default: return false;
+        }
+    };
+    std::uint8_t kind = kFastNone;
+    switch (info.op) {
+    case Op::Add:
+    case Op::Addc:
+    case Op::Sub:
+    case Op::Subc:
+    case Op::And:
+    case Op::Or:
+    case Op::Xor:
+    case Op::Cmp: kind = kFastAlu; break;
+    case Op::Mov: kind = kFastMov; break;
+    case Op::Movbz: kind = kFastMovbz; break;
+    case Op::Movbs: kind = kFastMovbs; break;
+    case Op::Shl:
+    case Op::Shr:
+    case Op::Ashr:
+    case Op::Rol:
+    case Op::Ror: kind = kFastShift; break;
+    case Op::Jmpr: kind = kFastJmpr; break;
+    case Op::Jmpa: kind = kFastJmpa; break;
+    case Op::Calls: kind = kFastCalls; break;
+    case Op::Calla: kind = kFastCalla; break;
+    case Op::Callr: kind = kFastCallr; break;
+    case Op::Rets: kind = kFastRets; break;
+    case Op::Ret: kind = kFastRet; break;
+    case Op::Push: kind = kFastPush; break;
+    case Op::Pop: kind = kFastPop; break;
+    case Op::Jb: kind = kFastJb; break;
+    case Op::Jnb: kind = kFastJnb; break;
+    default: return;
+    }
+    c.fop = static_cast<std::uint8_t>(info.op);
+    c.fbyte = info.byte;
+    switch (kind) {
+    case kFastAlu:
+    case kFastMov:
+    case kFastMovbz:
+    case kFastMovbs:
+        if (in.nops != 2 || !opd(in.ops[0], c.fo[0]) || !opd(in.ops[1], c.fo[1])) return;
+        if (c.fo[0].kind == kOpdImm) return;
+        // A source pre-decrement changes a register before the destination
+        // is resolved: the generic order is kept there.
+        if (c.fo[1].kind == kOpdPreDec) return;
+        break;
+    case kFastShift:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Rw) return;
+        c.fo[0] = {kOpdGw, static_cast<std::uint8_t>(in.ops[0].value & 15), 0};
+        if (in.ops[1].cls == Cls::Rw)
+            c.fo[1] = {kOpdGw, static_cast<std::uint8_t>(in.ops[1].value & 15), 0};
+        else if (in.ops[1].cls == Cls::D4)
+            c.fo[1] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[1].value)};
+        else
+            return;
+        break;
+    case kFastJmpr:
+        if (in.nops == 1 && in.ops[0].cls == Cls::Rel) {
+            c.fcc = 0;
+            c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(2 * in.ops[0].value)};
+        } else if (in.nops == 2 && in.ops[0].cls == Cls::Cc && in.ops[1].cls == Cls::Rel) {
+            c.fcc = static_cast<std::uint8_t>(in.ops[0].value);
+            c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(2 * in.ops[1].value)};
+        } else {
+            return;
+        }
+        break;
+    case kFastJmpa:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Cc || in.ops[1].cls != Cls::Caddr) return;
+        c.fcc = static_cast<std::uint8_t>(in.ops[0].value);
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[1].value)};
+        break;
+    case kFastCalla:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Cc || in.ops[1].cls != Cls::Caddr) return;
+        c.fcc = static_cast<std::uint8_t>(in.ops[0].value);
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[1].value)};
+        break;
+    case kFastCalls:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Seg || in.ops[1].cls != Cls::Caddr) return;
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[1].value)};
+        c.fo[1] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[0].value)};
+        break;
+    case kFastCallr:
+        if (in.nops != 1 || in.ops[0].cls != Cls::Rel) return;
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(2 * in.ops[0].value)};
+        break;
+    case kFastRets:
+    case kFastRet:
+        if (in.nops != 0) return;
+        break;
+    case kFastPush:
+    case kFastPop:
+        if (in.nops != 1 || in.ops[0].cls != Cls::Reg || in.ops[0].value < 0xF0) return;
+        c.fo[0] = {kOpdGw, static_cast<std::uint8_t>(in.ops[0].value & 15), 0};
+        break;
+    case kFastJb:
+    case kFastJnb:
+        if (in.nops != 2 || in.ops[0].cls != Cls::BitAddr || in.ops[1].cls != Cls::Rel) return;
+        c.fcc = in.ops[0].aux;  // the bit
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[0].value)};  // bitoff
+        c.fo[1] = {kOpdImm, 0, static_cast<std::uint16_t>(2 * in.ops[1].value)};
+        break;
+    default: return;
+    }
+    c.fast = kind;
+    if (kind >= kFastAlu && kind <= kFastMovbs)
+        c.fn = fast_two_table()[static_cast<std::size_t>(((kind - kFastAlu) * kOpdKinds + c.fo[0].kind) * kOpdKinds + c.fo[1].kind)];
+    else
+        c.fn = fast_one_table()[kind];
+}
+
+template <int K>
+int Machine::fast_one(Machine& m, const CachedInsn& c) {
+    return m.fast_one_impl<K>(c);
+}
+
+// The one-operand and branch forms (K: the fast kind).
+template <int K>
+[[gnu::always_inline]] inline int Machine::fast_one_impl(const CachedInsn& c) {
+    const Op op = static_cast<Op>(c.fop);
+    const std::uint16_t next = static_cast<std::uint16_t>(ip_ + c.insn.size);
+    const std::uint16_t cp = sfr_get(reg::CP);
+
+    // GPR word n in internal RAM, or nullptr.
+    auto gw = [&](int n) -> std::uint8_t* {
+        const Addr a = static_cast<Addr>(cp + 2 * n) & 0xFFFF;
+        return (a >= iram_lo_ && a < 0xFE00 && !(a & 1)) ? &iram_[a - 0xF000] : nullptr;
+    };
+    auto get16 = [](const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); };
+    auto put16 = [](std::uint8_t* p, std::uint16_t v) {
+        p[0] = static_cast<std::uint8_t>(v);
+        p[1] = static_cast<std::uint8_t>(v >> 8);
+    };
+
+    switch (K) {
+    case kFastJmpr:
+    case kFastJmpa: {
+        if (cond_of(c.fcc, sfr_get(reg::PSW))) {
+            ip_ = K == kFastJmpr ? static_cast<std::uint16_t>(next + c.fo[0].v) : c.fo[0].v;
+            return 2;
+        }
+        ip_ = next;
+        return 0;
+    }
+    case kFastShift: {
+        std::uint8_t* d = gw(c.fo[0].r);
+        if (!d) return -1;
+        int n;
+        if (c.fo[1].kind == kOpdGw) {
+            const std::uint8_t* sp = gw(c.fo[1].r);
+            if (!sp) return -1;
+            n = get16(sp) & 15;
+        } else {
+            n = c.fo[1].v & 15;
+        }
+        std::uint16_t f;
+        const std::uint16_t r = shift_of(op, get16(d), n, f);
+        put16(d, r);
+        const std::uint16_t p = sfr_get(reg::PSW);
+        sfr_set(reg::PSW, static_cast<std::uint16_t>((p & ~kFlags) | (f & kFlags)));
+        ip_ = next;
+        return 0;
+    }
+    case kFastCalls:
+        push(csp());
+        push(next);
+        set_csp(c.fo[1].v);
+        ip_ = c.fo[0].v;
+        return 2;
+    case kFastCalla:
+        if (!cond_of(c.fcc, sfr_get(reg::PSW))) {
+            ip_ = next;
+            return 0;
+        }
+        push(next);
+        ip_ = c.fo[0].v;
+        return 2;
+    case kFastCallr:
+        push(next);
+        ip_ = static_cast<std::uint16_t>(next + c.fo[0].v);
+        return 2;
+    case kFastRets: {
+        const std::uint16_t ip = pop();
+        set_csp(pop());
+        ip_ = ip;
+        return 2;
+    }
+    case kFastRet:
+        ip_ = pop();
+        return 2;
+    case kFastPush:
+    case kFastPop: {
+        std::uint8_t* r = gw(c.fo[0].r);
+        if (!r) return -1;
+        std::uint16_t v;
+        if (K == kFastPush) {
+            v = get16(r);
+            push(v);
+        } else {
+            v = pop();
+            // pop() may have written the register's own word (SP onto CP):
+            // the register is resolved again, as the generic order does.
+            r = gw(c.fo[0].r);
+            put16(r, v);
+        }
+        const std::uint16_t p = sfr_get(reg::PSW);
+        const std::uint16_t mask = N | Z | E;
+        sfr_set(reg::PSW, static_cast<std::uint16_t>((p & ~mask) | ((nz_of(v, false) | e_flag(v, false)) & mask)));
+        ip_ = next;
+        return 0;
+    }
+    case kFastJb:
+    case kFastJnb: {
+        // The bit-addressable word as Exec::bitoff_loc finds it; read like
+        // the generic path (read16, also for SFRs).
+        const std::uint8_t q = static_cast<std::uint8_t>(c.fo[0].v);
+        Addr a;
+        if (q >= 0xF0) {
+            a = static_cast<Addr>(cp + 2 * (q & 15)) & 0xFFFF;
+        } else {
+            a = dis::bitoff_address(q, ext_.esfr);
+        }
+        const bool bit = (read16(a) >> c.fcc) & 1;
+        if (bit == (K == kFastJb)) {
+            ip_ = static_cast<std::uint16_t>(next + c.fo[1].v);
+            return 2;
+        }
+        ip_ = next;
+        return 0;
+    }
+    default: return -1;
+    }
+}
+
+template <int K, int D, int S>
+int Machine::fast_two(Machine& m, const CachedInsn& c) {
+    return m.fast_two_impl<K, D, S>(c);
+}
+
+template <int K, int D, int S>
+[[gnu::always_inline]] inline int Machine::fast_two_impl(const CachedInsn& c) {
+    const bool b = c.fbyte;
+    const Op op = static_cast<Op>(c.fop);
+    const std::uint16_t next = static_cast<std::uint16_t>(ip_ + c.insn.size);
+    const std::uint16_t cp = sfr_get(reg::CP);
+    auto gw = [&](int n) -> std::uint8_t* {
+        const Addr a = static_cast<Addr>(cp + 2 * n) & 0xFFFF;
+        return (a >= iram_lo_ && a < 0xFE00 && !(a & 1)) ? &iram_[a - 0xF000] : nullptr;
+    };
+    auto get16 = [](const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); };
+    auto put16 = [](std::uint8_t* p, std::uint16_t v) {
+        p[0] = static_cast<std::uint8_t>(v);
+        p[1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    // Two operands: resolve both before any access, so that a fallback has
+    // no effect. A reference is internal RAM (p), the bus (a), or an
+    // immediate.
+    struct Ref {
+        std::uint8_t* p = nullptr;
+        Addr a = 0;
+        bool imm = false;
+        std::uint16_t v = 0;
+    };
+    const bool src_byte = K == kFastMovbz || K == kFastMovbs ? true : b;
+    const bool dst_byte = K == kFastMovbz || K == kFastMovbs ? false : b;
+    int post_reg[2], post_by[2], npost = 0;
+    int predec_reg = -1;
+    std::uint16_t predec_value = 0;
+
+    auto memory = [&](std::uint16_t ea, bool byte, Ref& r) {
+        const Addr a = data_address(ea);
+        if (!byte && (a & 1)) return false;  // the generic path raises the trap
+        if (a >= iram_lo_ && a < 0xFE00) {
+            r.p = &iram_[a - 0xF000];
+            return true;
+        }
+        if (a >= 0xF000 && a <= 0xFFFF) return false;  // SFRs and reserved space
+        // Plain RAM directly, where no decoded instruction can start that
+        // a write would have to drop.
+        if (std::uint8_t* blk = direct_block(a)) {
+            if (code_blocks_[a >> 8] != code_gen_ && code_blocks_[((a - 3) & 0xFFFFFF) >> 8] != code_gen_) {
+                r.p = blk + (a & 0xFF);
+                return true;
+            }
+        }
+        r.a = a;
+        return true;
+    };
+    auto resolve = [&]<int KIND>(const CachedInsn::Opd& o, bool byte, Ref& r) {
+        const int step = byte ? 1 : 2;
+        switch (KIND) {
+        case kOpdGw: {
+            // A word register: CP + 2n, also for a byte access (its low byte).
+            const Addr a = static_cast<Addr>(cp + 2 * o.r) & 0xFFFF;
+            if (a < iram_lo_ || a >= 0xFE00 || (!byte && (a & 1))) return false;
+            r.p = &iram_[a - 0xF000];
+            return true;
+        }
+        case kOpdGb: {
+            const Addr a = static_cast<Addr>(cp + o.r) & 0xFFFF;
+            if (a < iram_lo_ || a >= 0xFE00) return false;
+            r.p = &iram_[a - 0xF000];
+            return true;
+        }
+        case kOpdImm:
+            r.imm = true;
+            r.v = byte ? static_cast<std::uint16_t>(o.v & 0xFF) : o.v;
+            return true;
+        case kOpdMem: return memory(o.v, byte, r);
+        case kOpdInd:
+        case kOpdPostInc:
+        case kOpdDisp:
+        case kOpdPreDec: {
+            const std::uint8_t* base = gw(o.r);
+            if (!base) return false;
+            std::uint16_t ea = get16(base);
+            if (o.kind == kOpdDisp) ea = static_cast<std::uint16_t>(ea + o.v);
+            if (o.kind == kOpdPreDec) {
+                ea = static_cast<std::uint16_t>(ea - step);
+                predec_reg = o.r;
+                predec_value = ea;
+            }
+            if (o.kind == kOpdPostInc) {
+                post_reg[npost] = o.r;
+                post_by[npost++] = step;
+            }
+            return memory(ea, byte, r);
+        }
+        default: return false;
+        }
+    };
+    Ref src, dst;
+    // The generic order: the source, then the destination (a source
+    // post-increment is applied at the end).
+    if (!resolve.template operator()<S>(c.fo[1], src_byte, src) || !resolve.template operator()<D>(c.fo[0], dst_byte, dst))
+        return -1;
+
+    auto read = [&](const Ref& r, bool byte) -> std::uint16_t {
+        if (r.imm) return r.v;
+        if (r.p) return byte ? r.p[0] : get16(r.p);
+        return byte ? read8_bus(r.a) : read16_bus(r.a);
+    };
+    auto write = [&](const Ref& r, bool byte, std::uint16_t v) {
+        if (r.p) {
+            if (byte)
+                r.p[0] = static_cast<std::uint8_t>(v);
+            else
+                put16(r.p, v);
+        } else if (byte) {
+            write8_bus(r.a, static_cast<std::uint8_t>(v));
+        } else {
+            write16_bus(r.a, v);
+        }
+    };
+
+    const std::uint16_t s = read(src, src_byte);
+    if (predec_reg >= 0) put16(gw(predec_reg), predec_value);  // the destination's [-Rw]
+    std::uint16_t f = 0, mask = 0;
+    switch (K) {
+    case kFastAlu: {
+        const std::uint16_t a = read(dst, b);
+        const std::uint16_t r = alu_of(op, a, s, b, sfr_get(reg::PSW), f);
+        mask = kFlags;
+        if (op != Op::Cmp) write(dst, b, r);
+        break;
+    }
+    case kFastMov:
+        f = static_cast<std::uint16_t>(nz_of(s, b) | e_flag(s, b));
+        mask = N | Z | E;
+        write(dst, b, s);
+        break;
+    default: {  // MOVBZ, MOVBS
+        const std::uint8_t v = static_cast<std::uint8_t>(s);
+        const std::uint16_t r = K == kFastMovbz ? v : static_cast<std::uint16_t>(static_cast<std::int8_t>(v));
+        f = v == 0 ? Z : 0;
+        if (v == 0x80) f |= E;
+        if (K == kFastMovbs && (v & 0x80)) f |= N;
+        mask = N | Z | E;
+        write(dst, false, r);
+        break;
+    }
+    }
+    for (int i = 0; i < npost; ++i) {
+        std::uint8_t* p = gw(post_reg[i]);
+        put16(p, static_cast<std::uint16_t>(get16(p) + post_by[i]));
+    }
+    const std::uint16_t p = sfr_get(reg::PSW);
+    sfr_set(reg::PSW, static_cast<std::uint16_t>((p & ~mask) | (f & mask)));
+    ip_ = next;
+    return 0;
+}
+
+Stop Machine::step() { return step_inline(); }
+
+[[gnu::always_inline]] inline Stop Machine::step_inline() {
     if (stop_requested_) {
         stop_requested_ = false;
         return Stop::Halted;
@@ -746,14 +1239,33 @@ Stop Machine::step() {
         return Stop::None;
     }
     const dis::Insn* insn;
-    {
-        // The decode cache's hit, inline; fetch_insn for the rest.
-        const CachedInsn& c = decode_cache_[(cur_pc_ >> 1) & (decode_cache_.size() - 1)];
-        if (c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)
-            insn = &c.insn;
-        else
-            insn = fetch_insn(cur_pc_, fetch_scratch_);
+    // The decode cache's hit, inline; fetch_insn for the rest.
+    const CachedInsn& c = decode_cache_[(cur_pc_ >> 1) & (decode_cache_.size() - 1)];
+    if (c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)
+        insn = &c.insn;
+    else
+        insn = fetch_insn(cur_pc_, fetch_scratch_);
+    // Pre-resolved forms on the simple path: no watchpoint to tell. In an
+    // EXT sequence data_address() applies the page or segment, and the fast
+    // forms touch no SFR through a short register address.
+    if (insn == &c.insn && c.fn && fast_path && !on_access) {
+        const int extra = c.fn(*this, c);
+        if (extra >= 0) {
+            // In an EXT or ATOMIC sequence: one instruction less (as
+            // ExtState::advance does for an instruction in it).
+            if (ext_.left > 0 && --ext_.left == 0) ext_ = {};
+            ++instructions_;
+            cycles_ += static_cast<std::uint64_t>(insn->size + extra);
+            run_events();
+            return stop_pending_;
+        }
     }
+    return step_generic(insn);
+}
+
+// The rest of step(): undefined instructions, SRST and the generic
+// execution (out of line, to keep the common path small).
+[[gnu::noinline]] Stop Machine::step_generic(const dis::Insn* insn) {
     if (!insn) {
         const std::uint8_t b0 = peek8(cur_pc_);
         const bool protected_op = b0 == 0xA5 || b0 == 0xA7 || b0 == 0x87 || b0 == 0x97 || b0 == 0xB5 || b0 == 0xB7;
@@ -798,6 +1310,14 @@ Stop Machine::step() {
     cycles_ += static_cast<std::uint64_t>(insn->size + ex.extra_cycles);
     run_events();
     return stop_pending_;
+}
+
+Stop Machine::run_until(std::uint64_t limit) {
+    while (instructions_ < limit) {
+        const Stop s = step_inline();
+        if (s != Stop::None) return s;
+    }
+    return Stop::None;
 }
 
 Stop Machine::run(std::uint64_t max_instructions) {

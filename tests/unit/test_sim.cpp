@@ -10,6 +10,9 @@
 #include "disasm.hpp"
 
 #include <memory>
+#include <random>
+#include <array>
+#include <algorithm>
 
 using namespace oc166::sim;
 
@@ -435,3 +438,114 @@ TEST_CASE("sim: the ignored 4th byte of reg,#data8 forms (\"xx\")") {
         }
     }
 }
+
+TEST_CASE("sim: the fast path executes like the generic one") {
+    // Random instances of the forms the fast path handles (and others), run
+    // with and without it from the same random state; everything compared.
+    std::mt19937 rng(166);
+    auto rnd = [&](std::uint32_t n) { return static_cast<std::uint32_t>(rng() % n); };
+    auto make = [] {
+        Board b = simple_board(std::vector<std::uint8_t>(0x100, 0));
+        b.chip_selects[0] = std::make_shared<Ram>("ram", 0x20000, 0x1FFFF);
+        return std::make_unique<Machine>(std::move(b));
+    };
+    auto fast = make(), slow = make();
+    slow->fast_path = false;
+    const std::vector<std::string> wanted = {"ADD", "ADDB", "ADDC", "ADDCB", "SUB", "SUBB", "SUBC", "SUBCB",
+                                             "CMP", "CMPB", "AND", "ANDB", "OR", "ORB", "XOR", "XORB",
+                                             "MOV", "MOVB", "MOVBZ", "MOVBS", "SHL", "SHR", "ASHR", "ROL",
+                                             "ROR", "JMPR", "JMPA", "CALLS", "CALLA", "CALLR", "RETS",
+                                             "RET", "PUSH", "POP", "JB", "JNB"};
+    // EXT instructions to put before some of them.
+    std::vector<std::array<std::uint8_t, 4>> exts;
+    while (exts.size() < 64) {
+        std::array<std::uint8_t, 4> e;
+        for (auto& x : e) x = static_cast<std::uint8_t>(rnd(256));
+        auto d = oc166::dis::decode(e.data(), 4);
+        if (d && std::string(d->mnemonic()).rfind("EXT", 0) == 0) exts.push_back(e);
+    }
+    int ran = 0;
+    for (int sample = 0; sample < 200000 && ran < 30000; ++sample) {
+        std::uint8_t code[4];
+        for (auto& x : code) x = static_cast<std::uint8_t>(rnd(256));
+        // Fixed encodings that random bytes rarely hit: RETS, RET, CALLS,
+        // CALLR, CALLA, PUSH, POP (other fields random).
+        static const std::uint8_t firsts[] = {0xDB, 0xCB, 0xDA, 0xBB, 0xCA, 0xEC, 0xFC};
+        if (rnd(4) == 0) {
+            code[0] = firsts[rnd(7)];
+            if (code[0] == 0xDB || code[0] == 0xCB) code[1] = 0;
+            if (code[0] == 0xEC || code[0] == 0xFC) code[1] = static_cast<std::uint8_t>(0xF0 | rnd(16));
+            if (code[0] == 0xCA) code[1] = static_cast<std::uint8_t>(rnd(16) << 4);
+        }
+        auto insn = oc166::dis::decode(code, 4);
+        if (!insn || std::find(wanted.begin(), wanted.end(), std::string(insn->mnemonic())) == wanted.end()) continue;
+        ++ran;
+        // The same random state in both: RAM, internal RAM, CP, DPPs, PSW.
+        std::vector<std::uint8_t> ram(0x2000), iram(0xFE00 - 0xF600);
+        for (auto& x : ram) x = static_cast<std::uint8_t>(rnd(256));
+        for (auto& x : iram) x = static_cast<std::uint8_t>(rnd(256));
+        const std::uint16_t cp = static_cast<std::uint16_t>(0xF600 + 2 * rnd((0xFDE0 - 0xF600) / 2));
+        std::uint16_t dpp[4];
+        for (auto& d : dpp) d = static_cast<std::uint16_t>(rnd(4) == 0 ? 3 : rnd(8));
+        const std::uint16_t psw = static_cast<std::uint16_t>(rnd(32));
+        const std::uint16_t sp = static_cast<std::uint16_t>(rnd(2) ? 0xFC00 : 0xF700 + 2 * rnd(0x300));
+        const bool with_ext = rnd(3) == 0;
+        const auto& ext = exts[rnd(static_cast<std::uint32_t>(exts.size()))];
+        // Registers often point at word-aligned RAM through a DPP.
+        std::uint16_t regs[16];
+        static const std::uint16_t edges[] = {0, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF};
+        for (auto& r : regs) {
+            const std::uint32_t k = rnd(8);
+            r = static_cast<std::uint16_t>(k < 4   ? (rnd(4) << 14) | (rnd(0x2000) & ~1u)
+                                           : k < 6 ? edges[rnd(8)]
+                                                   : rnd(0x10000));
+        }
+        // Edge values in RAM and internal RAM words too.
+        for (int i = 0; i < 64; ++i) {
+            const std::uint16_t e = edges[rnd(8)];
+            const std::size_t at = rnd(static_cast<std::uint32_t>(ram.size() / 2)) * 2;
+            ram[at] = static_cast<std::uint8_t>(e);
+            ram[at + 1] = static_cast<std::uint8_t>(e >> 8);
+            const std::size_t ai = rnd(static_cast<std::uint32_t>(iram.size() / 2)) * 2;
+            iram[ai] = static_cast<std::uint8_t>(e);
+            iram[ai + 1] = static_cast<std::uint8_t>(e >> 8);
+        }
+        for (Machine* m : {fast.get(), slow.get()}) {
+            m->reset(Machine::ResetKind::PowerOn);
+            m->poke(0x4000, ram.data(), ram.size());
+            m->poke(0xF600, iram.data(), iram.size());
+            m->sfr_set(reg::CP, cp);
+            for (int i = 0; i < 4; ++i) m->sfr_set(reg::DPP0 + 2 * i, dpp[i]);
+            for (int i = 0; i < 16; ++i) m->set_gpr(i, regs[i]);
+            m->set_psw(psw);
+            m->sfr_set(reg::SP, sp);
+            m->set_csp(0);
+            if (with_ext) {
+                m->poke(0x00FC, ext.data(), 4);
+                m->poke(0x0100, code, 4);
+                m->set_ip(0x00FC);
+                m->step();
+            } else {
+                m->poke(0x0100, code, 4);
+                m->set_ip(0x0100);
+            }
+            m->step();
+            m->step();  // the next instruction from the cache too
+        }
+        CAPTURE(std::string(insn->mnemonic()));
+        CAPTURE((code[0] | code[1] << 8 | code[2] << 16 | static_cast<std::uint32_t>(code[3]) << 24));
+        CHECK(fast->pc() == slow->pc());
+        CHECK(fast->cycles() == slow->cycles());
+        CHECK(fast->instructions() == slow->instructions());
+        CHECK(fast->psw() == slow->psw());
+        const Snapshot a = fast->save(), b = slow->save();
+        if (a.data != b.data) {
+            std::size_t i = 0;
+            while (i < a.data.size() && i < b.data.size() && a.data[i] == b.data[i]) ++i;
+            MESSAGE("first difference at ", i, " of ", a.data.size(), "/", b.data.size());
+        }
+        CHECK(a.data == b.data);
+    }
+    CHECK(ran >= 30000);
+}
+

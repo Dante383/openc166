@@ -140,6 +140,12 @@ public:
     virtual std::uint8_t peek8(Addr a) { return read8(a); }
     // Loads bytes without side effects (a debugger or loader write).
     virtual void poke8(Addr a, std::uint8_t v) { write8(a, v); }
+    // The 256-byte block of memory at 'a' (a multiple of 256) if reads
+    // and writes there are plain loads and stores into it, else nullptr.
+    virtual std::uint8_t* direct_block(Addr a) {
+        (void)a;
+        return nullptr;
+    }
     // peek8/poke8 over n bytes from 'a', all on this device.
     virtual void peek_block(Addr a, std::uint8_t* out, std::size_t n) {
         for (std::size_t i = 0; i < n; ++i) out[i] = peek8(a + static_cast<Addr>(i));
@@ -172,6 +178,10 @@ public:
     std::string name() const override { return name_; }
     std::uint8_t read8(Addr a) override { return mem_[(a & mask_) % mem_.size()]; }
     void write8(Addr a, std::uint8_t v) override { mem_[(a & mask_) % mem_.size()] = v; }
+    std::uint8_t* direct_block(Addr a) override {
+        if (mask_ < 0xFF || ((static_cast<std::size_t>(mask_) + 1) & mask_) || mem_.size() % 256) return nullptr;
+        return &mem_[(a & mask_) % mem_.size()];
+    }
     // As two byte accesses, without two virtual calls.
     std::uint16_t read16(Addr a) override {
         return static_cast<std::uint16_t>(mem_[(a & mask_) % mem_.size()] | (mem_[((a + 1) & mask_) % mem_.size()] << 8));
@@ -404,6 +414,8 @@ public:
     // tick). An EXT or ATOMIC sequence is not split by interrupts, but each
     // of its instructions is a step.
     Stop step();
+    // Steps until 'limit' instructions have run in all, or a step stops.
+    Stop run_until(std::uint64_t limit);
     // Runs up to 'max_instructions' (0: no limit) until a stop.
     Stop run(std::uint64_t max_instructions);
     void request_stop() { stop_requested_ = true; }
@@ -506,7 +518,15 @@ public:
     std::string describe(Addr a);
     // The 16-bit data address 'a' as the CPU would map it now (DPPs, or the
     // page or segment of an active EXTP/EXTS).
-    Addr data_address(std::uint16_t a) const;
+    Addr data_address(std::uint16_t a) const {
+        switch (ext_.kind) {
+        case dis::ExtState::Kind::Page: return ((ext_.value & 0x3FF) << 14) | (a & 0x3FFFu);
+        case dis::ExtState::Kind::Seg: return ((ext_.value & 0xFF) << 16) | a;
+        case dis::ExtState::Kind::None: break;
+        }
+        const std::uint16_t dpp = sfr_get(reg::DPP0 + 2 * (a >> 14));
+        return (static_cast<Addr>(dpp & 0x3FF) << 14) | (a & 0x3FFFu);
+    }
 
     // ---- Clock and events
     // Schedules 'tag' on 'device' 'delay' cycles from now.
@@ -530,6 +550,9 @@ public:
     // (breakpoints). Keep it cheap.
     std::function<bool(Addr pc)> on_fetch;
     bool stop_on_unmodelled = false;
+    // Pre-resolved execution of the common instruction forms (step());
+    // off: every instruction through the generic executor (tests compare).
+    bool fast_path = true;
     bool stop_on_undefined = false;
     // Unmodelled accesses, each address reported once.
     const std::vector<UnmodelledAccess>& unmodelled() const { return unmodelled_; }
@@ -585,7 +608,18 @@ private:
         std::uint32_t gen = 0;
         int cs = 0;
         Device* device = nullptr;
+        std::uint8_t* direct = nullptr;  // the device's direct_block()
     };
+    // The block at 'a' as plain memory (see Device::direct_block), or nullptr.
+    std::uint8_t* direct_block(Addr a) {
+        MapEntry* e = map_cacheable_ ? &map_cache_[a >> 8] : nullptr;
+        if (!e) return nullptr;
+        if (e->gen != map_gen_) {
+            int cs;
+            map_device(a, &cs);
+        }
+        return e->direct;
+    }
     std::vector<MapEntry> map_cache_;
     std::uint32_t map_gen_ = 1;
     bool map_cacheable_ = false;  // every internal region is 256-byte aligned
@@ -685,7 +719,42 @@ private:
         bool valid = false;
         std::uint32_t gen = 0;    // valid only while it is code_gen_
         std::uint32_t epoch = 0;  // checked against memory since the load of this epoch
+        // The instruction pre-resolved for step()'s fast path (cpu.cpp);
+        // fast == 0: always the generic execution.
+        struct Opd {
+            std::uint8_t kind = 0;
+            std::uint8_t r = 0;
+            std::uint16_t v = 0;
+        };
+        std::uint8_t fast = 0;
+        std::uint8_t fop = 0;   // cpu.cpp's Op
+        bool fbyte = false;
+        std::uint8_t fcc = 0;
+        Opd fo[2];
+        int (*fn)(Machine&, const CachedInsn&) = nullptr;  // the fast form's handler
     };
+    void classify_fast(CachedInsn& c);
+    Stop step_inline();
+    Stop step_generic(const dis::Insn* insn);
+    // The handlers (CachedInsn::fn) run c's instruction if every operand is
+    // on the simple path (internal RAM registers, memory outside the SFRs,
+    // aligned words): they set IP and return the extra cycles. Otherwise
+    // they return -1 before any effect.
+
+public:
+    using FastFn = int (*)(Machine&, const CachedInsn&);
+    template <int K, int D, int S>
+    static int fast_two(Machine& m, const CachedInsn& c);
+    template <int K>
+    static int fast_one(Machine& m, const CachedInsn& c);
+
+private:
+    template <int K, int D, int S>
+    int fast_two_impl(const CachedInsn& c);
+    static const FastFn* fast_two_table();
+    template <int K>
+    int fast_one_impl(const CachedInsn& c);
+    static const FastFn* fast_one_table();
     // Bumped by each snapshot load: entries of older epochs are kept, but
     // their bytes are compared with memory before their first use.
     std::uint32_t load_epoch_ = 1;

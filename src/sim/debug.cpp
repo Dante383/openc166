@@ -210,11 +210,18 @@ StopInfo Debugger::cont(std::uint64_t max_instructions) {
     if (m_.instructions() >= end) return {};
     // The first step skips a breakpoint at the PC.
     if (const Stop s = raw_step(true, true); s != Stop::None) return stopped(s);
-    // Then what raw_step(true, false) does, inline: the machine's steps,
-    // and the history's checkpoints after each instruction.
+    // Then what raw_step(true, false) does, in batches: the machine runs
+    // up to the instruction where the next checkpoint is due (or a stop),
+    // so the checkpoints fall where checking after every instruction puts
+    // them.
     while (m_.instructions() < end) {
         const std::uint64_t before = m_.instructions();
-        const Stop s = m_.step();
+        std::uint64_t limit = before + 1;
+        if (!replaying_ && cp_known_ && cp_last_ <= before && before - cp_last_ < interval_)
+            limit = std::min(end, cp_last_ + interval_);
+        else if (replaying_)
+            limit = end;
+        const Stop s = m_.run_until(limit);
         if (!replaying_ && m_.instructions() > before) after_instruction();
         if (s != Stop::None) return stopped(s);
     }
