@@ -2003,6 +2003,74 @@ int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class NarrowDivisionTest(unittest.TestCase):
+    """Issue 43: _divu32/_div32 by a byte (unsigned or signed char) and by
+    a constant that is not a power of two are one DIVLU/DIVL, not the C
+    runtime's 32-bit division; _modu32/_mod32 by a constant is MDH."""
+
+    SRC = r"""
+#include <c166.h>
+unsigned bq(unsigned long x, unsigned char c) { return _divu32(x, c); }
+int sbq(long x, signed char c) { return _div32(x, c); }
+unsigned bqr(unsigned long x, unsigned char c) { return _divu32(x, c) ^ (_modu32(x, c) << 3); }
+int by3(int a, int b) { return _div32(_mul32(a, b), 3); }
+int sr7(int a, int b) { return _mod32(_mul32(a, b), -7); }
+unsigned ubyc(unsigned a, unsigned b) { return _divu32(_mulu32(a, b), 3); }
+unsigned ur10(unsigned a, unsigned b, unsigned z) { return _modu32(_mulu32(a, b), 10) + z; }
+"""
+
+    def check(self, opt):
+        import random
+        rnd = random.Random(43)
+        p = Program([self.SRC], opt=opt)
+        M = 0xFFFF
+        def s16(v):
+            return v - 0x10000 if v & 0x8000 else v
+        def tdiv(a, b):  # C: towards zero
+            q = abs(a) // abs(b)
+            return q if (a < 0) == (b < 0) else -q
+        def call32(name, x, c):
+            regs, stack = place([[x & 0xFFFF, (x >> 16) & 0xFFFF], [c & 0xFFFF]])
+            return p.call_placed(name, regs, stack)[0]
+        for _ in range(120):
+            c = rnd.choice([1, 3, 127, 128, 200, 255, rnd.randrange(1, 256)])
+            x = rnd.randrange(c << 16)
+            q, r = divmod(x, c)
+            self.assertEqual(call32("bq", x, c), q, f"bq({x:#x}, {c})")
+            self.assertEqual(call32("bqr", x, c), (q ^ (r << 3)) & M, f"bqr({x:#x}, {c})")
+            sc = rnd.choice([1, -1, 3, -3, 127, -128, rnd.randrange(-128, 128) or 5])
+            sx = rnd.randrange(-0x8000 * abs(sc) + 1, 0x8000 * abs(sc))
+            self.assertEqual(s16(call32("sbq", sx, sc)), tdiv(sx, sc), f"sbq({sx}, {sc})")
+        for _ in range(120):
+            # Quotients that fit: |a * b| / 3 below 8000H, a * b < 98304.
+            a, b = rnd.randrange(-767, 768), rnd.randrange(-0x80, 0x81)
+            self.assertEqual(s16(p.call("by3", a, b)[0]), tdiv(a * b, 3), f"by3({a}, {b})")
+            self.assertEqual(s16(p.call("sr7", a, b)[0]), a * b - tdiv(a * b, -7) * -7, f"sr7({a}, {b})")
+            ua, ub = rnd.randrange(0x10000), rnd.randrange(3)
+            self.assertEqual(p.call("ubyc", ua, ub)[0], ua * ub // 3, f"ubyc({ua}, {ub})")
+            ua, ub, z = rnd.randrange(0x10000), rnd.randrange(10), rnd.randrange(0x10000)
+            self.assertEqual(p.call("ur10", ua, ub, z)[0], (ua * ub % 10 + z) & M)
+        return p.asm[-1][1]
+
+    def test_O0(self):
+        self.check("-O0")
+
+    def test_Os(self):
+        asm = self.check("-Os")
+        def body(name):
+            return asm.split(f"_{name}?F")[1].split("ENDP")[0]
+        self.assertNotIn("CALLS", asm)
+        self.assertNotIn("JMPS", asm)
+        for f in ("bq", "sbq", "bqr", "by3", "sr7", "ubyc", "ur10"):
+            self.assertEqual(len(re.findall(r"\tDIVLU?\t", body(f))), 1, f)
+        for f in ("by3", "ubyc"):
+            self.assertRegex(body(f), r"MULU?\tR\d+, R\d+\n\tDIVLU?\tR\d+", f)
+        for f in ("sr7", "ur10"):
+            self.assertRegex(body(f), r"DIVLU?\tR\d+\n\tMOV\tR\d+, MDH", f)
+            self.assertEqual(len(re.findall(r"\tMULU?\t", body(f))), 1, f)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class WordCompareTest(unittest.TestCase):
     """32-bit compares as branches on the words (or the high word alone),
     |a - b| as SUB and NEG, a difference and its sign from one SUB, and
