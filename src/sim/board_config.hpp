@@ -28,6 +28,7 @@ struct BoardConfig {
     std::optional<std::uint16_t> ssc_reply;
     std::optional<bool> watchdog_frozen;
     std::optional<bool> serial_echo;
+    std::optional<bool> bus_timing;
 };
 
 struct BoardSource {

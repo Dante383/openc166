@@ -297,9 +297,10 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
             if (const Value* r = ssc->find("default_reply")) cfg.ssc_reply = static_cast<std::uint16_t>(number(*r));
         }
         if (const Value* opt = root.find("options")) {
-            allow(*opt, {"watchdog_frozen", "serial_echo"});
+            allow(*opt, {"watchdog_frozen", "serial_echo", "bus_timing"});
             if (const Value* v = opt->find("watchdog_frozen")) cfg.watchdog_frozen = v->as_bool();
             if (const Value* v = opt->find("serial_echo")) cfg.serial_echo = v->as_bool();
+            if (const Value* v = opt->find("bus_timing")) cfg.bus_timing = v->as_bool();
         }
         return cfg;
     } catch (const json::Error& e) {
@@ -344,6 +345,7 @@ void apply_board(Machine& m, const BoardConfig& cfg) {
             ssc->reply = [r](std::uint16_t, std::uint16_t) { return r; };
         }
     if (cfg.watchdog_frozen) m.watchdog_frozen = *cfg.watchdog_frozen;
+    if (cfg.bus_timing) m.bus_timing = *cfg.bus_timing;
     if (cfg.serial_echo)
         if (auto* asc = m.find_device<Asc0>()) asc->echo = *cfg.serial_echo;
 }

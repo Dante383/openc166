@@ -204,7 +204,8 @@ shows what the firmware expects there.
 "ssc":     { "default_reply": "0xFFFF" },           // what an SSC transfer reads back
 "options": {
   "serial_echo": true,       // ASC0 hears its own output, as on a K-line
-  "watchdog_frozen": false   // the watchdog never times out
+  "watchdog_frozen": false,  // the watchdog never times out
+  "bus_timing": true         // external accesses cost bus cycles by BUSCONx
 }
 ```
 

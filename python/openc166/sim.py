@@ -920,6 +920,17 @@ class Simulator:
         self._option("watchdog_frozen", v)
 
     @property
+    def bus_timing(self) -> bool:
+        """External bus timing (as set from here; a board file can also turn it on)."""
+        return getattr(self, "_bt", False)
+
+    @bus_timing.setter
+    def bus_timing(self, v: bool) -> None:
+        """Charge external data accesses and code wait states by BUSCONx."""
+        self._bt = v
+        self._option("bus_timing", v)
+
+    @property
     def unmodelled(self) -> List[Unmodelled]:
         """Accesses to registers and addresses nothing models, each once."""
         out = []

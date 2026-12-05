@@ -549,3 +549,29 @@ TEST_CASE("sim: the fast path executes like the generic one") {
     CHECK(ran >= 30000);
 }
 
+TEST_CASE("sim: bus timing charges external accesses by BUSCONx") {
+    // Word read, word write and byte read on CS3 (4 KB at 0A000H, DPP2 = 2).
+    const std::string prog = "MOV R4, 0A000H\nMOV 0A002H, R4\nMOVB RL4, 0A004H";
+    auto run = [&](bool timing, std::uint16_t buscon0, std::uint16_t buscon3) {
+        auto m = load(prog);
+        m->set_chip_select(3, std::make_shared<Ram>("ram", 0x1000, 0xFFF));
+        m->sfr_set(reg::ADDRSEL1 + 4, 0x00A0);
+        m->sfr_set(reg::BUSCON0, buscon0);
+        m->sfr_set(reg::BUSCON1 + 4, buscon3);
+        m->bus_timing = timing;
+        finish(*m);
+        return m->cycles();
+    };
+    // BUSCON: BUSACT 0400H, BTYP 16-bit demux 0080H, MTTC (no tri-state state) 0020H, MCTC in bits 0-3.
+    const std::uint16_t fast16 = 0x04AF;      // 2 states per cycle
+    const std::uint64_t base = run(false, fast16, fast16);
+    CHECK(run(false, 0x0000, 0x0400) == base);  // off: BUSCON makes no difference
+    CHECK(run(true, fast16, fast16) == base + 3 * 2);
+    // 2 wait states (MCTC 0DH) + tri-state state (MTTC 0): 5 states per access.
+    CHECK(run(true, fast16, 0x048D) == base + 3 * 5);
+    // 8-bit bus (BTYP 00): a word takes two cycles of 2 states.
+    CHECK(run(true, fast16, 0x042F) == base + 2 * 2 + 2 * 2 + 2);
+    // Code on CS0 with one wait state: +1 per instruction word fetched
+    // (3 two-word instructions and the JMPR of DONE once = 7 words).
+    CHECK(run(true, 0x04AE, fast16) == base + 3 * 2 + 7);
+}

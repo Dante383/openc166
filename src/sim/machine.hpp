@@ -541,6 +541,13 @@ public:
 
     // ---- Watchdog
     bool watchdog_frozen = false;  // the debugger can stop it from resetting the CPU
+    // External bus timing (off by default): data accesses through a chip
+    // select cost a bus cycle by its BUSCONx (bus type, MCTC wait states,
+    // MTTC tri-state state, ALECTL), and code fetched from the external bus
+    // pays the wait states beyond the base 2 states per instruction word.
+    // While set, every instruction takes the generic executor (fast_path
+    // does not count bus cycles).
+    bool bus_timing = false;
     bool watchdog_enabled() const { return wdt_enabled_; }
 
     // ---- Debug support
@@ -601,7 +608,8 @@ private:
     Device* external_device(Addr a, int* cs);
     bool internal(Addr a, Region** region);
     // The device at 'a' outside 0F000H-0FFFFH (internal region first, then
-    // chip selects), or nullptr with the chip select in *cs. Cached per
+    // chip selects), or nullptr with the chip select in *cs (-1 for an
+    // internal region). Cached per
     // 256-byte block until the memory map changes (map_changed()).
     Device* map_device(Addr a, int* cs);
     struct MapEntry {
@@ -649,6 +657,11 @@ private:
     SfrHook* hook(Addr a);
 
     void install_core_hooks();
+    // Bus timing: states of one bus cycle on chip select 'cs' (BUSCONx), and
+    // the cost of an external access ('word' = 16-bit transfer).
+    int bus_cycle_states(int cs) const;
+    void charge_bus(int cs, bool word);
+    int fetch_extra_states(Addr pc, int words);
     void enter_trap(std::uint8_t trap, bool hardware);
     bool take_interrupt();
     void raise_trap(std::uint16_t tfr_bit);
@@ -670,6 +683,7 @@ private:
     std::uint16_t ip_ = 0;
     std::uint64_t cycles_ = 0;
     std::uint64_t instructions_ = 0;
+    std::uint64_t bus_states_ = 0;  // external bus states of the current instruction
     dis::ExtState ext_;
     bool einit_ = false;
     bool idle_ = false;

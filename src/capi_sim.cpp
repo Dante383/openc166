@@ -460,6 +460,8 @@ int oc166_sim_set_option(oc166_sim* s, const char* name, int value) {
         s->machine->stop_on_undefined = value != 0;
     else if (n == "watchdog_frozen")
         s->machine->watchdog_frozen = value != 0;
+    else if (n == "bus_timing")
+        s->machine->bus_timing = value != 0;
     else if (n == "serial_echo") {
         auto* asc = s->machine->find_device<Asc0>();
         if (!asc) return -1;
