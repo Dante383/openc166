@@ -356,6 +356,16 @@ int oc166_sim_serial_line_low(oc166_sim* s, uint64_t cycles) {
     });
 }
 
+int oc166_sim_serial_hold_low(oc166_sim* s, uint64_t cycles) {
+    return guarded([&] {
+        if (!s) return -1;
+        auto* asc = s->machine->find_device<Asc0>();
+        if (!asc) return -1;
+        asc->hold_low(*s->machine, cycles);
+        return 0;
+    });
+}
+
 size_t oc166_sim_serial_receive_baud(oc166_sim* s, uint8_t* out, uint32_t* baud, size_t size) {
     try {
         if (!s || !out) return 0;

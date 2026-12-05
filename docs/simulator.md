@@ -243,7 +243,11 @@ functions for both, and code runs from it only with a `peek`.
   receive (`S0RIR`) with overrun and framing errors, loopback. Input from
   the host is a byte stream or a low pulse of a given length (a break),
   which the UART frames at its current baud rate when it samples the stop
-  bit. Parity is not checked.
+  bit. A low pulse is either reported after it ended (`serial_break`)
+  or held from now (`serial_hold_low`); while a held pulse lasts, RXD0
+  (P3.11 as an input) reads 0, otherwise the idle line reads 1. An echo
+  (`serial_echo`, loopback) is received together with the end of its
+  transmission. Parity is not checked.
 - **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`, `T78CON`),
   with reload and overflow interrupts (counter mode holds the timer), and
   the channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
@@ -269,7 +273,8 @@ functions for both, and code runs from it only with a `peek`.
   only the first power-on sets them to 200H.
 - **Flash** on a chip select: the AMD command set, see
   [boards.md](boards.md#flash).
-- Not yet: GPT1, PWM, CAN (logged storage), ports (logged storage).
+- Not yet: GPT1, PWM, CAN (logged storage), ports (logged storage, except
+  RXD0 on P3.11).
 
 Host input to ASC0 is logged with its arrival cycle, so reverse execution
 replays it exactly. Loading a snapshot by hand, or sending new input after
