@@ -2003,6 +2003,57 @@ int sqr16(int m, int d) { return m / d ^ (m % d << 3); }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class ExtendedSfrTest(unittest.TestCase):
+    """Issue 45: bit and short-form accesses to extended SFRs (XP1IC at
+    0F18EH) reach them, under EXTR, and not the SFR at the same short
+    address (bitoff C7H without EXTR is 0FF8EH). XP1IC has 8 bits."""
+
+    SRC = r"""
+#include <c166.h>
+#include <reg167.h>
+void putb(void) { XP1IC = 0; _putbit(1, XP1IC, 6); _putbit(0, XP1IC, 6); _putbit(1, XP1IC, 3); }
+void bits(void) { XP1IC = 0; XP1IE = 1; }
+void orw(void) { XP1IC = 0x05; XP1IC |= 0x40; }
+void clr(void) { XP1IC = 0xFF; XP1IC &= ~0x40; }
+int rd(void) { XP1IC = 0x80; return XP1IR ? 3 : 5; }
+int wait(void) { XP1IC = 0x80; while (!XP1IR) ; return 7; }
+void cmpput(unsigned a, unsigned b) { XP1IC = 0; _putbit(a < b, XP1IC, 6); }
+void copy(void) { _putbit(_getbit(S0CON, 4), XP1IC, 6); }
+void bf(void) { XP1IC = 0xFF; _bfld(XP1IC, 0x3C, 0x14); }
+int tc(void) { XP1IC = 0x80; return _testclear(XP1IR); }
+void zero(void) { XP1IC = 0x55; T7 = 41; XP1IC = 0; T7++; }
+"""
+
+    def test_extended_sfrs(self):
+        p = Program([self.SRC], opt="-Os")
+        asm = p.asm[-1][1]
+        self.assertIn("EXTR", asm)
+        alias = p.simulator().read16(0xFF8E)  # what XP1IC.n would hit without EXTR
+
+        def run(name, *args):
+            r4, _, s = p.call(name, *args)
+            self.assertEqual(s.read16(0xFF8E), alias, f"{name} changed 0FF8EH")
+            return r4, s.read16(0xF18E)
+
+        self.assertEqual(run("putb")[1], 0x08)
+        self.assertEqual(run("bits")[1], 0x40)
+        self.assertEqual(run("orw")[1], 0x45)
+        self.assertEqual(run("clr")[1], 0xBF)
+        self.assertEqual(run("rd")[0], 3)
+        self.assertEqual(run("wait")[0], 7)
+        self.assertEqual(run("cmpput", 1, 2)[1], 0x40)
+        self.assertEqual(run("cmpput", 2, 1)[1], 0)
+        self.assertEqual(run("bf")[1], 0xD7)
+        r4, v = run("tc")
+        self.assertEqual((r4, v), (1, 0))
+        _, _, s = p.call("zero")
+        self.assertEqual((s.read16(0xF18E), s.read16(0xF050)), (0, 42))
+        # S0CON's bit (a plain SFR) into XP1IC's: through a register.
+        _, _, s = p.call("copy")
+        self.assertEqual(s.read16(0xF18E) >> 6 & 1, s.read16(0xFFB0) >> 4 & 1)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NarrowDivisionTest(unittest.TestCase):
     """Issue 43: _divu32/_div32 by a byte (unsigned or signed char) and by
     a constant that is not a power of two are one DIVLU/DIVL, not the C

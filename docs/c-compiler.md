@@ -202,8 +202,8 @@ openc166's `REG167.INC` by `tools/reg_h.py`.
 
 | Extension | |
 |---|---|
-| `_sfr`, `_esfr`, `_xsfr` | a register, used by its name (`MOV DP2, R4`) |
-| `_sfrbit`, `_esfrbit` | an SFR bit by name: `BSET`, `BCLR`, `BMOV` |
+| `_sfr`, `_esfr`, `_xsfr` | a register, used by its name (`MOV DP2, R4`); an `_esfr` (F000H-F1FFH) gets `EXTR` before its short forms (`EXTR #1` / `BSET XP1IC.6`) |
+| `_sfrbit`, `_esfrbit` | an SFR bit by name: `BSET`, `BCLR`, `BMOV`; an `_esfrbit` under `EXTR` |
 | `_atbit(name, n)` | bit `n` of an SFR or `_bitword` (`_sfrbit P2_3 _atbit(P2, 3);`) |
 | `_bit` | a `_Bool`; as a variable, a byte, not a bit in the bit-addressable RAM |
 | `_bitword` | a word in the bit-addressable RAM |
