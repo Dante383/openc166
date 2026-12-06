@@ -2054,6 +2054,57 @@ void zero(void) { XP1IC = 0x55; T7 = 41; XP1IC = 0; T7++; }
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class FixedAddressCallTest(unittest.TestCase):
+    """Issue 44: a call through a constant function pointer is one CALLS
+    seg, off (JMPS when it ends the function; CALLA in near code), not
+    __c166_icall."""
+
+    SRC = r"""
+typedef int (*fn)(int, int);
+typedef void (*vfn)(int, int);
+#define AT(a) ((fn)(a))
+int lo(int a, int b) { return AT(0x6000UL)(a, b) + 1; }
+int tail(int a, int b) { return AT(0x6000UL)(a, 2 * b); }
+void vtail(int a, int b) { ((vfn)0x6000UL)(a, b); }
+int hi(int a, int b) { return AT(0x12000UL)(a, b) * 3; }
+"""
+
+    @staticmethod
+    def fn(at, far):
+        sect = "FIX%X" % at
+        return f"""$CASE
+{"$SEGMENTED" if far else ""}
+{sect} SECTION CODE AT {at:X}H
+fix{at:X} PROC {"FAR" if far else "NEAR"}
+        MOV     R4, R12
+        SUB     R4, R13
+        {"RETS" if far else "RET"}
+fix{at:X} ENDP
+{sect} ENDS
+        END
+"""
+
+    def test_fixed_address_calls(self):
+        image = b"\xff" * 0x20000
+        for model, opt in (("small", "-O2"), ("small", "-Os"), ("large", "-O2"), ("tiny", "-O2")):
+            with self.subTest(model=model, opt=opt):
+                far = model != "tiny"
+                src = self.SRC if far else self.SRC.split("int hi")[0]
+                asm = [self.fn(0x6000, far)] + ([self.fn(0x12000, far)] if far else [])
+                p = Program([src], opt, model=model, asm=asm, image=image)
+                code = p.asm[1][1]
+                self.assertNotIn("icall", code)
+                self.assertIn("CALLS" if far else "CALLA", code)
+                if far:
+                    self.assertIn("JMPS", code)
+                self.assertEqual(signed16(p.call("lo", 9, 4)[0]), 6)
+                self.assertEqual(signed16(p.call("tail", 9, 4)[0]), 1)
+                p.call("vtail", 1, 2)
+                if far:
+                    self.assertEqual(signed16(p.call("hi", 2, 7)[0]), -15)
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NarrowDivisionTest(unittest.TestCase):
     """Issue 43: _divu32/_div32 by a byte (unsigned or signed char) and by
     a constant that is not a power of two are one DIVLU/DIVL, not the C
