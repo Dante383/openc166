@@ -1166,6 +1166,36 @@ int test(int a, int b) {
         # Second: ticks 7 -> t = 36, 41, 46, 51: 51*41/7 = 298.
         self.assertEqual(acc, 13 + 298)
 
+    AT = r"""
+#include <c166.h>
+volatile int ticks;
+_noinline int helper(int x) { return x * 5 + 1; }
+void _interrupt(0x22) _using(0xFC40) fixed(void) { ticks = ticks * 3 + 1; }
+void _interrupt(0x23) _using(0FC60H) fixedcall(void) { ticks = helper(ticks); }
+int test(void) {
+  ticks = 2;
+  _int166(0x22);
+  _int166(0x23);
+  return ticks;
+}
+"""
+
+    def test_bank_at_address(self):
+        """Issue 47: a bank given as an address (0xFC40, 0FC60H) is printed
+        as A166 does (0FC40H) with no REGDEF. A function without a stack
+        does not take the interrupted R0 along; one that calls does."""
+        p = Program([self.AT], reserve=[(0xFC00, 0xFC7F)])
+        asm = p.asm[1][1]
+        self.assertNotIn("REGDEF", asm)
+        self.assertNotIn("DPP3:0FC40H, R0", asm)
+        self.assertIn("SCXT\tCP, #DPP3:0FC40H", asm)
+        self.assertIn("MOV\tDPP3:0FC60H, R0\n\tSCXT\tCP, #DPP3:0FC60H", asm)
+        lo, _, s = p.call("test")
+        self.assertEqual(lo, 7 * 5 + 1)
+        self.assertEqual(s.sfr["CP"], 0xFC00)
+        self.assertEqual(s.read16(0xFC40), 0)  # R0 of the bank: not copied
+        self.assertNotEqual(s.read16(0xFC60), 0)  # the user stack pointer
+
     def test_models(self):
         for model in MODELS:
             with self.subTest(model=model):
