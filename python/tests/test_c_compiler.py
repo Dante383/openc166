@@ -2020,6 +2020,7 @@ int wait(void) { XP1IC = 0x80; while (!XP1IR) ; return 7; }
 void cmpput(unsigned a, unsigned b) { XP1IC = 0; _putbit(a < b, XP1IC, 6); }
 void copy(void) { _putbit(_getbit(S0CON, 4), XP1IC, 6); }
 void bf(void) { XP1IC = 0xFF; _bfld(XP1IC, 0x3C, 0x14); }
+void bfh(void) { DP2 = 0x1234; _bfld(DP2, 0x0F00, 0x0A00); XP1IC = 0x55; _bfld(XP1IC, 0x00F0, 0x00A0); }
 int tc(void) { XP1IC = 0x80; return _testclear(XP1IR); }
 void zero(void) { XP1IC = 0x55; T7 = 41; XP1IC = 0; T7++; }
 """
@@ -2044,6 +2045,10 @@ void zero(void) { XP1IC = 0x55; T7 = 41; XP1IC = 0; T7++; }
         self.assertEqual(run("cmpput", 1, 2)[1], 0x40)
         self.assertEqual(run("cmpput", 2, 1)[1], 0)
         self.assertEqual(run("bf")[1], 0xD7)
+        # Issue 46: only the bytes the mask has bits in.
+        self.assertNotIn("BFLDH XP1IC", asm)
+        _, _, s = p.call("bfh")
+        self.assertEqual((s.read16(0xFFC2), s.read16(0xF18E)), (0x1A34, 0xA5))
         r4, v = run("tc")
         self.assertEqual((r4, v), (1, 0))
         _, _, s = p.call("zero")
