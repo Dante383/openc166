@@ -25,6 +25,7 @@ The simulator is the C++ core in `src/sim/`, exported through the C API in
 - [What the core models](#what-the-core-models)
 - [Peripherals](#peripherals)
 - [K-line and gkflasher](#k-line-and-gkflasher)
+- [CAN and SocketCAN](#can-and-socketcan)
 - [The 5WY19](#the-5wy19)
 - [Status](#status)
 
@@ -104,6 +105,7 @@ openc166-sim serve image.bin --board 5wy19 --adc 1=0x2A0 --port 5555
 | `--raw` | a plain `socket://` stream instead of RFC 2217 |
 | `--serial` | a plain serial line, not a K-line: no bus echo and no fast-init handling |
 | `--adc CH=VALUE` | an A/D channel input, e.g. `1=0x2A0` (default 200H on every channel; may be repeated) |
+| `--can [N=]IFACE` | connect CAN controller N (default 1) to a SocketCAN interface, e.g. `--can 2=vcan1` (Linux; may be repeated); see [CAN and SocketCAN](#can-and-socketcan) |
 | `--boot-mode` | 5WY19: erase the application signature at `9FFF0H` so the boot block runs |
 | `--symbols FILE` | names exported from Ghidra |
 | `-v` | log the traffic |
@@ -169,6 +171,9 @@ it got; `einit_done` whether the firmware has run `EINIT`.
 | `serial_receive(baud=None)` | what the CPU sent since the last call; with `baud`, only bytes sent within 3 % of that rate |
 | `serial_receive_baud()` | the same as `(byte, baud)` pairs |
 | `serial_echo` | the K-line echo: the CPU hears its own bytes |
+| `can_send(id, data, controller=1, extended=False, remote=False)` | a frame from another node on the bus of CAN controller 1 or 2; also `can_send(CanFrame(...))` |
+| `can_receive(controller=1)` | the `CanFrame`s the controller sent since the last call (`str(f)` is cansend's `7E8#0441...`) |
+| `can_bitrate(controller=1)` | the bit rate BTR gives now |
 | `set_adc(channel, value)` | a 10-bit A/D input |
 | `capcom_edge(channel, rising)` | an edge on a CAPCOM input, for capture modes |
 | `capcom_output(channel)` | the level of a CAPCOM output |
@@ -205,7 +210,7 @@ built-in board, the path of a file or the JSON text:
   and 80000H, and on CS1 at 100000H, with its command set and the board's
   data line order; RAM in the CS2 window; the 74HC574
   latch in the CS3 window at 0A000H; XRAM1 (0E000H, 2 KB) and XRAM2
-  (0C000H, 6 KB) and CAN1/CAN2 (0EF00H/0EE00H, logged storage) through
+  (0C000H, 6 KB) and the CAN1/CAN2 controllers (0EF00H/0EE00H) through
   XPERCON.
 - `c167cs`, `c167cr`, `c167`, `c166`: the bare chip with the image as ROM
   on CS0, mirrored every image size.
@@ -281,7 +286,19 @@ flash chips (Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
 - **Flash** on a chip select: the AMD command set (program, erase,
   autoselect, status polling) on the virtual clock; see
   [boards.md](boards.md#flash).
-- Not yet: GPT1, PWM, CAN and the ports, which are logged storage.
+- **CAN1 and CAN2**, the 82527-style full-CAN controllers: 15 message
+  objects with the MCR flag pairs (MSGVAL, TXRQ, NEWDAT, MSGLST/CPUUPD,
+  RMTPND, INTPND, RXIE, TXIE), acceptance through `GMS`, `UGML`/`LGML`
+  and, for object 15, `UMLM`/`LMLM`; standard and extended identifiers,
+  remote frames (a transmit object answers one), `INTID` and the XP0/XP1
+  interrupt, `TXOK`/`RXOK` and the status change interrupt. A frame takes
+  its frame time at the rate `BTR` gives (a quantum is 2 (BRP + 1)
+  clocks, times 8 with DIV8X), without stuff bits. Some other node always
+  acknowledges, so there are no error frames, error counters, `EWRN` or
+  `BOFF`; object 15's double buffer and the port selection in `PCIR` are
+  not modelled. Frames from the host are logged like ASC0 input, so
+  reverse execution replays them.
+- Not yet: GPT1, PWM and the ports, which are logged storage.
 
 ## K-line and gkflasher
 
@@ -317,6 +334,37 @@ block's download loop instead of the application. `--adc 1=...` matters:
 the loop resets the CPU while A/D channel 1 (the supply, presumably) reads
 below 0C4H.
 
+## CAN and SocketCAN
+
+On Linux, `openc166-sim serve --can N=IFACE` connects CAN controller N to
+a SocketCAN interface: frames the ECU sends appear there, and frames
+other programs send there reach the ECU. A virtual interface (`vcan`)
+needs no hardware:
+
+```sh
+sudo modprobe vcan
+sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
+sudo ip link add dev vcan1 type vcan && sudo ip link set up vcan1
+openc166-sim serve ca663057.bin --board 5wy19 --adc 1=0x2A0 --can 1=vcan0 --can 2=vcan1
+```
+
+```sh
+candump vcan0                    # 316, 329, 545 and 2A0 every 10 ms
+cansend vcan1 7E0#02010C0000000000
+candump vcan1                    # 7E8 [8] 04 41 0C ...: engine speed
+```
+
+The serial port is served at the same time. `vcan` has no bit timing:
+the controller's `BTR` sets only how long the ECU's own frames take in
+simulated time. The bridge moves frames between slices of a few ms of
+simulated time, paced to real time, so on a real interface (`can0`) the
+ECU's frames go out in small bursts. From Python, the same bridge is
+`openc166.canbridge.CanBridge(sim, "vcan0", controller=1)`, polled with
+`poll()` between runs.
+
+Windows has no SocketCAN; there `can_send` and `can_receive` are the way
+in.
+
 ## The 5WY19
 
 ### The boot block on the K-line
@@ -337,6 +385,9 @@ What the stock boot block does, as the simulator shows it:
   Level 01H uses the key gkflasher computes (for this image the seed 6A79H
   gives D9D7H, which the boot block compares with a copy in flash); level
   0FDH compares with a 4-byte key stored after its seed at 3F60H.
+- It also talks KWP2000 over CAN1 at 500 kbit/s (`BTR = 2701H`):
+  ISO-TP on 7E0H/7DFH in and 7E8H out (`10 85` answers `50 85`, `1A 8C`
+  starts a multi-frame answer). CAN2 gets objects for 0E0H, 0DFH and 0E8H.
 - ReadMemoryByAddress of flash needs level 0FDH: at level 01H, which
   gkflasher uses, it answers 33H. gkflasher's automatic identification
   (reading 4 bytes at 90040H, expecting `ca66`) therefore fails in boot
@@ -356,6 +407,12 @@ application, which:
   them yet), T1 and T8 overflows, ADC, SSC, PWM and CAN2 (XP1);
 - talks to its driver chips on the SSC, about 600 words a second, with
   the chip select on P6.7;
+- broadcasts on CAN1 (500 kbit/s, `BTR = 3601H`) every 10 ms: 316H,
+  329H, 545H and 2A0H, the usual Siemens engine frames, and listens for
+  43FH, 1F0H and 153H;
+- answers OBD-II on CAN2 (500 kbit/s): requests on 7E0H and 7DFH, answers
+  on 7E8H (`01 0C` engine speed, `09 02` the VIN as an ISO-TP first
+  frame); objects for 6A0H..6A4H are set up there too;
 - answers on the K-line like the boot block (its ReadEcuIdentification
   block lacks the VIN part), and at SecurityAccess level 01H, with
   gkflasher's key, lets ReadMemoryByAddress read 90040H: `ca663057`, which
@@ -399,6 +456,6 @@ The milestones of [debugger-design.md](debugger-design.md):
 | 3 | CPU core, bus, snapshots | Done except the hardware oracle. The stock reset path passes all its self-tests: error word 0000H. |
 | 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
-| 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN not started: the controllers are logged storage. |
-| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it. GPT2 is modelled; GPT1, PWM, CAN and the ports are still logged storage. |
+| 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN done: both controllers, bridged to SocketCAN; the boot block and the application answer on CAN. gkflasher over `vcan` not yet tried. |
+| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT2 is modelled; GPT1, PWM and the ports are still logged storage. |
 | 8 | Hardware snapshot | Not started. |

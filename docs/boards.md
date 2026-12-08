@@ -83,7 +83,8 @@ Any other member is an error, so a misspelt name does not go unnoticed.
 
 Every chip has the C167 interrupt table and the modelled peripherals
 (ASC0, CAPCOM, GPT2, SSC, A/D converter, watchdog; see
-[simulator.md](simulator.md)). The CAN modules are logged storage.
+[simulator.md](simulator.md)). The CAN modules are modelled controllers
+(interrupt XP0 for CAN1, XP1 for CAN2).
 
 ## Reset configuration
 

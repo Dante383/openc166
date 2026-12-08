@@ -252,7 +252,7 @@ Then choose **openc166 simulator** in the Debugger's launch menu.
 - Conditions are Python, not Keil's expression syntax.
 - The simulator is not real hardware: see
   [simulator.md](simulator.md#what-the-core-models) for what is modelled
-  and how closely. Peripherals that are logged storage (GPT1, PWM, CAN,
-  ports) do nothing by themselves.
+  and how closely. Peripherals that are logged storage (GPT1, PWM, ports)
+  do nothing by themselves.
 - The K-line bridge (`openc166-sim serve`) runs in its own process, so you
   cannot yet stop at a breakpoint while gkflasher talks to the ECU.

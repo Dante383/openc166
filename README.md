@@ -178,10 +178,11 @@ against something real:
 - **Disassembler**: the whole 512 KB stock 5WY19 dump reassembles byte for
   byte.
 - **Simulator**: the whole instruction set, interrupts and PEC, traps, the
-  watchdog, ASC0, CAPCOM, GPT2, SSC, the A/D converter, on-chip ROM and AMD
+  watchdog, ASC0, CAPCOM, GPT2, SSC, the A/D converter, both CAN
+  controllers (bridged to SocketCAN, e.g. `vcan0`), on-chip ROM and AMD
   flash. The stock 5WY19 firmware passes its self-tests, runs its scheduler,
-  answers gkflasher's identification and runs a whole KWP programming
-  session. Not yet: GPT1, PWM, CAN and the ports,
+  answers gkflasher's identification, runs a whole KWP programming session
+  and answers OBD on CAN. Not yet: GPT1, PWM and the ports,
   which are logged storage. Instruction timing is approximate.
 - **Debugger**: breakpoints, watchpoints, stepping, reverse execution, DAP
   and Ghidra work. Conditions are Python, not Keil syntax; there is no
