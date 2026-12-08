@@ -493,6 +493,7 @@ TEST_CASE("sim: the ignored 4th byte of reg,#data8 forms (\"xx\")") {
 TEST_CASE("sim: the fast path executes like the generic one") {
     // Random instances of the forms the fast path handles (and others), run
     // with and without it from the same random state; everything compared.
+    // The fast machine runs through run() (bursts), the other step by step.
     std::mt19937 rng(166);
     auto rnd = [&](std::uint32_t n) { return static_cast<std::uint32_t>(rng() % n); };
     auto make = [] {
@@ -506,7 +507,8 @@ TEST_CASE("sim: the fast path executes like the generic one") {
                                              "CMP", "CMPB", "AND", "ANDB", "OR", "ORB", "XOR", "XORB",
                                              "MOV", "MOVB", "MOVBZ", "MOVBS", "SHL", "SHR", "ASHR", "ROL",
                                              "ROR", "JMPR", "JMPA", "CALLS", "CALLA", "CALLR", "RETS",
-                                             "RET", "PUSH", "POP", "JB", "JNB"};
+                                             "RET", "PUSH", "POP", "JB", "JNB", "NOP", "JMPS", "MUL", "MULU",
+                                             "BSET", "BCLR", "ATOMIC", "EXTR", "EXTP", "EXTPR", "EXTS", "EXTSR"};
     // EXT instructions to put before some of them.
     std::vector<std::array<std::uint8_t, 4>> exts;
     while (exts.size() < 64) {
@@ -575,13 +577,19 @@ TEST_CASE("sim: the fast path executes like the generic one") {
                 m->poke(0x00FC, ext.data(), 4);
                 m->poke(0x0100, code, 4);
                 m->set_ip(0x00FC);
-                m->step();
             } else {
                 m->poke(0x0100, code, 4);
                 m->set_ip(0x0100);
             }
-            m->step();
-            m->step();  // the next instruction from the cache too
+            // The next instruction too, from the cache. run() counts
+            // instructions, not trap entries: step to the same count.
+            const std::uint64_t n = with_ext ? 3 : 2;
+            if (m == fast.get()) {
+                m->run(n);
+            } else {
+                for (int guard = 0; guard < 16 && m->instructions() < n; ++guard)
+                    if (m->step() != Stop::None) break;
+            }
         }
         CAPTURE(std::string(insn->mnemonic()));
         CAPTURE((code[0] | code[1] << 8 | code[2] << 16 | static_cast<std::uint32_t>(code[3]) << 24));

@@ -734,13 +734,15 @@ namespace {
 enum : std::uint8_t {
     kFastNone, kFastAlu, kFastMov, kFastMovbz, kFastMovbs, kFastShift, kFastJmpr, kFastJmpa,
     kFastCalls, kFastCalla, kFastCallr, kFastRets, kFastRet, kFastPush, kFastPop, kFastJb, kFastJnb,
+    kFastNop, kFastJmps, kFastExt, kFastMul, kFastBit,
 };
-// Operand kinds.
-enum : std::uint8_t { kOpdNone, kOpdGw, kOpdGb, kOpdImm, kOpdMem, kOpdInd, kOpdPostInc, kOpdPreDec, kOpdDisp };
+// Operand kinds. kOpdSfr: a word SFR by short address (in r), taken only
+// while it is plain (a hook with no read or write function), not PSW.
+enum : std::uint8_t { kOpdNone, kOpdGw, kOpdGb, kOpdImm, kOpdMem, kOpdInd, kOpdPostInc, kOpdPreDec, kOpdDisp, kOpdSfr };
 
 }  // namespace
 
-constexpr int kOpdKinds = kOpdDisp + 1;
+constexpr int kOpdKinds = kOpdSfr + 1;
 
 template <std::size_t... I>
 constexpr auto make_fast_two_table(std::index_sequence<I...>) {
@@ -755,7 +757,7 @@ constexpr auto make_fast_one_table(std::index_sequence<I...>) {
 }
 
 const Machine::FastFn* Machine::fast_one_table() {
-    static constexpr auto table = make_fast_one_table(std::make_index_sequence<kFastJnb + 1>{});
+    static constexpr auto table = make_fast_one_table(std::make_index_sequence<kFastBit + 1>{});
     return table.data();
 }
 
@@ -778,7 +780,10 @@ void Machine::classify_fast(CachedInsn& c) {
         case Cls::Rw: d = {kOpdGw, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
         case Cls::Rb: d = {kOpdGb, static_cast<std::uint8_t>(o.value & 15), 0}; return true;
         case Cls::Reg:
-            if (o.value < 0xF0) return false;  // an SFR
+            if (o.value < 0xF0) {
+                d = {kOpdSfr, static_cast<std::uint8_t>(o.value), 0};
+                return true;
+            }
             d = {kOpdGw, static_cast<std::uint8_t>(o.value & 15), 0};
             return true;
         case Cls::RegB:
@@ -830,6 +835,18 @@ void Machine::classify_fast(CachedInsn& c) {
     case Op::Pop: kind = kFastPop; break;
     case Op::Jb: kind = kFastJb; break;
     case Op::Jnb: kind = kFastJnb; break;
+    case Op::Nop: kind = kFastNop; break;
+    case Op::Jmps: kind = kFastJmps; break;
+    case Op::Atomic:
+    case Op::Extr:
+    case Op::Extp:
+    case Op::Extpr:
+    case Op::Exts:
+    case Op::Extsr: kind = kFastExt; break;
+    case Op::Mul:
+    case Op::Mulu: kind = kFastMul; break;
+    case Op::Bset:
+    case Op::Bclr: kind = kFastBit; break;
     default: return;
     }
     c.fop = static_cast<std::uint8_t>(info.op);
@@ -901,6 +918,47 @@ void Machine::classify_fast(CachedInsn& c) {
         c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[0].value)};  // bitoff
         c.fo[1] = {kOpdImm, 0, static_cast<std::uint16_t>(2 * in.ops[1].value)};
         break;
+    case kFastNop:
+        if (in.nops != 0) return;
+        break;
+    case kFastJmps:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Seg || in.ops[1].cls != Cls::Caddr) return;
+        c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[1].value)};
+        c.fo[1] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[0].value)};
+        break;
+    case kFastExt:
+        // fcc: the count; fo[0]: the page or segment, a number or a GPR.
+        if (in.nops < 1 || in.nops > 2) return;
+        c.fcc = static_cast<std::uint8_t>(in.ops[in.nops - 1].value);
+        if (c.fcc < 1 || c.fcc > 4) return;
+        if (in.nops == 2) {
+            if (in.ops[0].cls == Cls::Rw)
+                c.fo[0] = {kOpdGw, static_cast<std::uint8_t>(in.ops[0].value & 15), 0};
+            else
+                c.fo[0] = {kOpdImm, 0, static_cast<std::uint16_t>(in.ops[0].value)};
+        } else if (info.op != Op::Atomic && info.op != Op::Extr) {
+            return;
+        }
+        break;
+    case kFastMul:
+        if (in.nops != 2 || in.ops[0].cls != Cls::Rw || in.ops[1].cls != Cls::Rw) return;
+        c.fo[0] = {kOpdGw, static_cast<std::uint8_t>(in.ops[0].value & 15), 0};
+        c.fo[1] = {kOpdGw, static_cast<std::uint8_t>(in.ops[1].value & 15), 0};
+        break;
+    case kFastBit: {
+        // A GPR or a word of bit-addressable RAM (0FD00H-0FDFEH); SFR bits
+        // go the generic way, for their hooks.
+        if (in.nops != 1 || in.ops[0].cls != Cls::BitAddr) return;
+        const auto q = static_cast<std::uint8_t>(in.ops[0].value);
+        c.fcc = in.ops[0].aux;  // the bit
+        if (q >= 0xF0)
+            c.fo[0] = {kOpdGw, static_cast<std::uint8_t>(q & 15), 0};
+        else if (q < 0x80)
+            c.fo[0] = {kOpdMem, 0, static_cast<std::uint16_t>(dis::bitoff_address(q, false))};
+        else
+            return;
+        break;
+    }
     default: return;
     }
     c.fast = kind;
@@ -1029,6 +1087,82 @@ template <int K>
         ip_ = next;
         return 0;
     }
+    case kFastNop:
+        ip_ = next;
+        return 0;
+    case kFastJmps:
+        set_csp(c.fo[1].v);
+        ip_ = c.fo[0].v;
+        return 2;
+    case kFastExt: {
+        // As ExtState::advance, with the page or segment register read now
+        // (as step_generic does).
+        dis::ExtState e;
+        e.left = c.fcc;
+        e.atomic = op == Op::Atomic;
+        e.esfr = op == Op::Extr || op == Op::Extpr || op == Op::Extsr;
+        if (op == Op::Extp || op == Op::Extpr) e.kind = dis::ExtState::Kind::Page;
+        if (op == Op::Exts || op == Op::Extsr) e.kind = dis::ExtState::Kind::Seg;
+        if (e.kind != dis::ExtState::Kind::None) {
+            if (c.fo[0].kind == kOpdGw) {
+                const std::uint8_t* r = gw(c.fo[0].r);
+                if (!r) return -1;
+                e.value = get16(r) & (e.kind == dis::ExtState::Kind::Page ? 0x3FFu : 0xFFu);
+            } else {
+                e.value = c.fo[0].v;
+            }
+        }
+        ext_ = e;
+        // The caller counts every fast instruction against an open sequence;
+        // the sequence starts after this one.
+        ++ext_.left;
+        ip_ = next;
+        return 0;
+    }
+    case kFastMul: {
+        const std::uint8_t* pa = gw(c.fo[0].r);
+        const std::uint8_t* pb = gw(c.fo[1].r);
+        if (!pa || !pb) return -1;
+        const std::uint16_t a = get16(pa), b = get16(pb);
+        std::uint32_t r;
+        bool overflow;
+        if (op == Op::Mul) {
+            const std::int32_t sr = static_cast<std::int16_t>(a) * static_cast<std::int32_t>(static_cast<std::int16_t>(b));
+            r = static_cast<std::uint32_t>(sr);
+            overflow = sr < -32768 || sr > 32767;
+        } else {
+            r = static_cast<std::uint32_t>(a) * b;
+            overflow = r > 0xFFFF;
+        }
+        sfr_set(reg::MDH, static_cast<std::uint16_t>(r >> 16));
+        sfr_set(reg::MDL, static_cast<std::uint16_t>(r));
+        sfr_set(reg::MDC, static_cast<std::uint16_t>(sfr_get(reg::MDC) | 0x10));
+        std::uint16_t f = 0;
+        if (r == 0) f |= Z;
+        if (r & 0x80000000u) f |= N;
+        if (overflow) f |= V;
+        const std::uint16_t p = sfr_get(reg::PSW);
+        sfr_set(reg::PSW, static_cast<std::uint16_t>((p & ~kFlags) | f));
+        ip_ = next;
+        return 8;
+    }
+    case kFastBit: {
+        std::uint8_t* w;
+        if (c.fo[0].kind == kOpdGw) {
+            w = gw(c.fo[0].r);
+            if (!w) return -1;
+        } else {
+            if (c.fo[0].v < iram_lo_) return -1;
+            w = &iram_[c.fo[0].v - 0xF000];
+        }
+        const std::uint16_t v = get16(w);
+        const std::uint16_t bit = static_cast<std::uint16_t>(1u << c.fcc);
+        put16(w, static_cast<std::uint16_t>(op == Op::Bset ? (v | bit) : (v & ~bit)));
+        const std::uint16_t p = sfr_get(reg::PSW);
+        sfr_set(reg::PSW, static_cast<std::uint16_t>((p & ~kFlags) | ((v & bit) ? N : Z)));
+        ip_ = next;
+        return 0;
+    }
     default: return -1;
     }
 }
@@ -1060,6 +1194,7 @@ template <int K, int D, int S>
         std::uint8_t* p = nullptr;
         Addr a = 0;
         bool imm = false;
+        bool sfr = false;  // a plain SFR at a
         std::uint16_t v = 0;
     };
     const bool src_byte = K == kFastMovbz || K == kFastMovbs ? true : b;
@@ -1108,6 +1243,16 @@ template <int K, int D, int S>
             r.v = byte ? static_cast<std::uint16_t>(o.v & 0xFF) : o.v;
             return true;
         case kOpdMem: return memory(o.v, byte, r);
+        case kOpdSfr: {
+            if (byte) return false;
+            const Addr a = dis::reg_address(o.r, ext_.esfr);
+            if (a == reg::PSW) return false;  // written with the flags' own rules
+            const SfrHook* h = hook(a);
+            if (!h || h->read || h->write) return false;
+            r.a = a;
+            r.sfr = true;
+            return true;
+        }
         case kOpdInd:
         case kOpdPostInc:
         case kOpdDisp:
@@ -1139,6 +1284,7 @@ template <int K, int D, int S>
     auto read = [&](const Ref& r, bool byte) -> std::uint16_t {
         if (r.imm) return r.v;
         if (r.p) return byte ? r.p[0] : get16(r.p);
+        if (r.sfr) return sfr_get(r.a);
         return byte ? read8_bus(r.a) : read16_bus(r.a);
     };
     auto write = [&](const Ref& r, bool byte, std::uint16_t v) {
@@ -1147,6 +1293,8 @@ template <int K, int D, int S>
                 r.p[0] = static_cast<std::uint8_t>(v);
             else
                 put16(r.p, v);
+        } else if (r.sfr) {
+            sfr_write(r.a, v, 0xFFFF);
         } else if (byte) {
             write8_bus(r.a, static_cast<std::uint8_t>(v));
         } else {
@@ -1246,8 +1394,8 @@ Stop Machine::step() { return step_inline(); }
     else
         insn = fetch_insn(cur_pc_, fetch_scratch_);
     // Pre-resolved forms on the simple path: no watchpoint to tell. In an
-    // EXT sequence data_address() applies the page or segment, and the fast
-    // forms touch no SFR through a short register address.
+    // EXT sequence data_address() applies the page or segment, and a short
+    // register address is resolved with ext_.esfr.
     if (insn == &c.insn && c.fn && fast_path && !on_access) {
         const int extra = c.fn(*this, c);
         if (extra >= 0) {
@@ -1314,11 +1462,10 @@ Stop Machine::step() { return step_inline(); }
 
 // Whether run_burst() may start: nothing that step() checks before an
 // instruction applies. A pending interrupt request may be waiting, as long
-// as it cannot be taken now for PSW (IEN, ILVL): the fast forms write no
-// IC register and only the flags of PSW, so that holds until irq_dirty_.
+// as it cannot be taken now for PSW (IEN, ILVL): the fast forms write PSW
+// only through its flags, and a write to an IC register sets irq_dirty_.
 bool Machine::burst_ready() const {
-    if (stop_requested_ || pwrdn_ || pending_traps_ || idle_ || irq_dirty_ || !fast_path || on_fetch || on_access)
-        return false;
+    if (stop_requested_ || pwrdn_ || pending_traps_ || idle_ || irq_dirty_ || !fast_path || on_access) return false;
     if (irq_best_ >= 0) {
         const std::uint16_t p = sfr_get(reg::PSW);
         if ((p & static_cast<std::uint16_t>(Psw::IEN)) && (irq_best_level_ >> 2) > (p >> 12)) return false;
@@ -1329,10 +1476,11 @@ bool Machine::burst_ready() const {
 // Runs decode-cached fast forms back to back, up to instruction 'limit',
 // as step() runs them, without its checks for what no fast form changes.
 // Returns a stop, or Stop::None when the next instruction needs step():
-// the limit, a cache miss, a form or operand off the fast path, or a
-// trap, stop request, interrupt request or hook from the last one. An
-// interrupt that only the end of an EXT or ATOMIC sequence lets through
-// (take_interrupt) ends the burst there too.
+// the limit, a cache miss, a form off the fast path, or a trap, stop
+// request, interrupt request or hook from the last one. An interrupt that
+// only the end of an EXT or ATOMIC sequence lets through (take_interrupt)
+// ends the burst there too. A fast form whose operands are off its path
+// goes on to step_generic(), as in step(): the fetch hook has been asked.
 Stop Machine::run_burst(std::uint64_t limit) {
     stop_pending_ = Stop::None;
     CachedInsn* const cache = decode_cache_.data();
@@ -1342,8 +1490,14 @@ Stop Machine::run_burst(std::uint64_t limit) {
         if (ip_ & 1) break;
         const CachedInsn& c = cache[(cur_pc_ >> 1) & (kDecodeCacheSize - 1)];
         if (!(c.fn && c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)) break;
+        if (on_fetch && on_fetch(cur_pc_)) return Stop::Breakpoint;
         const int extra = c.fn(*this, c);
-        if (extra < 0) break;
+        if (extra < 0) {
+            const Stop s = step_generic(&c.insn);
+            if (s != Stop::None) return s;
+            if (stop_requested_ || pending_traps_ || irq_dirty_ || irq_best_ >= 0 || pwrdn_ || idle_ || on_access) break;
+            continue;
+        }
         bool ext_ended = false;
         if (ext_.left > 0 && --ext_.left == 0) {
             ext_ = {};
@@ -1353,7 +1507,7 @@ Stop Machine::run_burst(std::uint64_t limit) {
         cycles_ += static_cast<std::uint64_t>(c.insn.size + extra);
         run_events();
         if (stop_pending_ != Stop::None) return stop_pending_;
-        if (stop_requested_ || pending_traps_ || irq_dirty_ || pwrdn_ || idle_ || on_fetch || on_access) break;
+        if (stop_requested_ || pending_traps_ || irq_dirty_ || pwrdn_ || idle_ || on_access) break;
         if (ext_ended && irq_waiting) break;
     }
     return Stop::None;
