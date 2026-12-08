@@ -52,7 +52,7 @@ void Asc0::attach(Machine& m) {
     // while the host holds it low (hold_low); as an output, the latch.
     auto p3_value = [this](Machine& mm, std::uint16_t stored) -> std::uint16_t {
         if (mm.sfr_get(DP3) & 0x800) return stored;
-        return rxd_level(mm) ? (stored | 0x800u) : (stored & ~0x800u);
+        return static_cast<std::uint16_t>(rxd_level(mm) ? (stored | 0x800u) : (stored & ~0x800u));
     };
     SfrHook p3;
     p3.read = [p3_value](Machine& mm, Addr, std::uint16_t stored) { return p3_value(mm, stored); };
