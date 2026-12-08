@@ -75,6 +75,7 @@ openc166-sim run image.bin --board 5wy19 --instructions 5000000 --freeze-watchdo
 | `--freeze-watchdog` | the watchdog never resets the CPU |
 | `--stop-on-reset` | stop at the first watchdog or SRST reset |
 | `--trace N` | print the last N instructions before the stop |
+| `--pin PIN=LEVEL` | an input pin's level (`P2.10=1`) or a whole port (`P2=0x0400`); may be repeated |
 
 The image is loaded as the board's `$IMAGE`, for the bare-chip boards ROM
 on CS0 from address 0. The output ends with the registers and addresses
@@ -126,6 +127,7 @@ openc166-sim serve image.bin --board 5wy19 --adc 1=0x2A0 --port 5555
 | `--raw` | a plain `socket://` stream instead of RFC 2217 |
 | `--serial` | a plain serial line, not a K-line: no bus echo and no fast-init handling |
 | `--adc CH=VALUE` | an A/D channel input, e.g. `1=0x2A0` (default 200H on every channel; may be repeated) |
+| `--pin PIN=LEVEL` | as for `run` |
 | `--can [N=]IFACE` | connect CAN controller N (default 1) to a SocketCAN interface, e.g. `--can 2=vcan1` (Linux; may be repeated); see [CAN and SocketCAN](#can-and-socketcan) |
 | `--boot-mode` | 5WY19: erase the application signature at `9FFF0H` so the boot block runs |
 | `--symbols FILE` | names exported from Ghidra |
@@ -198,6 +200,8 @@ it got; `einit_done` whether the firmware has run `EINIT`.
 | `set_adc(channel, value)` | a 10-bit A/D input |
 | `capcom_edge(channel, rising)` | an edge on a CAPCOM input, for capture modes |
 | `capcom_output(channel)` | the level of a CAPCOM output |
+| `set_pin("P2.10", level)`, `set_port("P2", value, mask=0xFFFF)` | the external level of input pins; a change on a CAPCOM pin is an edge for its capture mode |
+| `pin("P7.0")`, `pins("P7")` | the levels on the pins now: outputs as driven (PWM included), inputs as set |
 | `on_ssc(reply)` | `reply(word_sent, p6)` answers each SSC transfer; P6 holds the chip selects |
 | `interrupt("S0RIC")` | sets an interrupt request flag |
 | `nmi()` | a non-maskable interrupt |
@@ -327,7 +331,21 @@ flash chips (Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   `BOFF`; object 15's double buffer and the port selection in `PCIR` are
   not modelled. Frames from the host are logged like ASC0 input, so
   reverse execution replays them.
-- Not yet: GPT1, PWM and the ports, which are logged storage.
+- **PWM**: the four channels with `PTx`, `PPx`, `PWx` and its shadow
+  latch, counting fCPU or fCPU / 64 (`PTIx`), in edge-aligned and
+  center-aligned mode, burst mode (`PB01`) and single-shot mode (`PS2`,
+  `PS3`). Each period start loads the shadow and sets `PIRx`, which with
+  `PIEx` requests the PWM interrupt. The output is high while `PTx` is at
+  or above the shadow and goes to P7.0..P7.3 XORed with the latch.
+- **Ports** P0L..P8: an input pin (`DPx` = 0, or an open-drain output
+  holding 1) reads its external level, set by `set_pin`/`set_port`, a board
+  file or `--pin`; an output reads its latch. P5 is input only. CAPCOM
+  compare modes 1 and 3 drive their pins (P2, P8, P1H.4..7, P7.4..7)
+  through the port latch, and a level change on such a pin from outside is
+  an edge for its capture mode. External levels survive CPU resets and are
+  part of snapshots; until set they are 0. `P5DIDIS` and the alternate
+  functions of other pins (`TxD0`, the bus on P0/P1) are not modelled.
+- Not yet: GPT1, which is logged storage.
 
 ## K-line and gkflasher
 
@@ -432,8 +450,13 @@ application, which:
   T8 (fCPU / 128): the CC26 vector (0E8H) jumps to 0AB7B0H, which sets the
   main loop's flag (0FD64H.4) every fifth call;
 - enables compare interrupts on CC4, CC11, CC19, CC21, CC26 and capture
-  inputs on CC10, CC13, CC30 (crank and cam, presumably: nothing drives
-  them yet), T1 and T8 overflows, ADC, SSC, PWM and CAN2 (XP1);
+  inputs on CC10, CC13, CC30 (crank and cam, presumably: on P2.10,
+  P2.13 and P7.6, which `set_pin` drives), T1 and T8 overflows, ADC, SSC,
+  PWM and CAN2 (XP1);
+- runs all four PWM channels (`PWMCON0 = 08FFH`, burst mode on 0 and 1)
+  and takes the channel 3 period interrupt at level 9, about 300 times a
+  second: its handler (0AC034H) loads a new period and width into PP3/PW3
+  when the application asks for one;
 - talks to its driver chips on the SSC, about 600 words a second, with
   the chip select on P6.7;
 - broadcasts on CAN1 (500 kbit/s, `BTR = 3601H`) every 10 ms: 316H,
@@ -486,5 +509,5 @@ The milestones of [debugger-design.md](debugger-design.md):
 | 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
 | 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN done: both controllers, bridged to SocketCAN; the boot block and the application answer on CAN. gkflasher over `vcan` not yet tried. |
-| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT2 is modelled; GPT1, PWM and the ports are still logged storage. |
+| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT2, PWM and the ports are modelled; GPT1 is still logged storage. |
 | 8 | Hardware snapshot | Not started. |

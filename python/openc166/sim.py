@@ -937,6 +937,39 @@ class Simulator:
             raise SimulatorError("no CAPCOM channel {}".format(channel))
         return bool(v)
 
+    @staticmethod
+    def _pin_name(pin: str):
+        port, sep, bit = pin.partition(".")
+        if not sep or not bit.isdigit() or not 0 <= int(bit) <= 15:
+            raise ValueError("a pin is written port.bit, as 'P2.10'")
+        return port, int(bit)
+
+    def set_port(self, port: str, value: int, mask: int = 0xFFFF) -> None:
+        """The external level of the pins in 'mask' of port 'port' ("P2",
+        "P1H", ...): what an input pin reads. A change on a CAPCOM pin (P2,
+        P8, P1H.4..7, P7.4..7) is an edge for its capture mode. The levels
+        survive CPU resets and are part of snapshots."""
+        if _lib.oc166_sim_set_port(self._h, port.encode(), value & 0xFFFF, mask & 0xFFFF) != 0:
+            raise SimulatorError("this chip has no port {}".format(port))
+
+    def set_pin(self, pin: str, level: bool) -> None:
+        """The external level of one pin: set_pin("P2.10", True)."""
+        port, bit = self._pin_name(pin)
+        self.set_port(port, (1 << bit) if level else 0, 1 << bit)
+
+    def pins(self, port: str) -> int:
+        """The levels on the pins of 'port' now: outputs as driven (PWM on
+        P7.0..P7.3 included), inputs as set from outside."""
+        out = ctypes.c_uint16()
+        if _lib.oc166_sim_port_pins(self._h, port.encode(), ctypes.byref(out)) != 0:
+            raise SimulatorError("this chip has no port {}".format(port))
+        return out.value
+
+    def pin(self, pin: str) -> bool:
+        """The level on one pin now: pin("P7.0")."""
+        port, bit = self._pin_name(pin)
+        return bool((self.pins(port) >> bit) & 1)
+
     def on_ssc(self, reply: Optional[Callable[[int, int], int]]) -> None:
         """The device on the SSC (SPI): reply(sent, p6) returns the word it
         answers, given what the CPU shifted out and port P6 (chip selects).
@@ -1066,6 +1099,18 @@ def _int(text: str) -> int:
 BOARD_HELP = "a built-in board ({}) or a board file (.json)".format(", ".join(Simulator.BOARDS))
 
 
+def _set_pins(s: "Simulator", items: List[str]) -> None:
+    """--pin P2.10=1 or --pin P2=0x0400: input levels from the command line."""
+    for item in items:
+        name, sep, value = item.partition("=")
+        if not sep:
+            raise SystemExit("--pin takes PIN=LEVEL or PORT=VALUE, as P2.10=1")
+        if "." in name:
+            s.set_pin(name, _int(value) != 0)
+        else:
+            s.set_port(name, _int(value))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """openc166-sim: disassemble images and run firmware headless."""
     import argparse
@@ -1091,6 +1136,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     r.add_argument("--freeze-watchdog", action="store_true")
     r.add_argument("--stop-on-reset", action="store_true", help="stop at the first watchdog or SRST reset")
     r.add_argument("--trace", type=int, default=0, help="print the last N instructions")
+    r.add_argument("--pin", action="append", default=[], metavar="PIN=LEVEL",
+                   help="an input pin's level, e.g. P2.10=1 (may be repeated)")
 
     sv = sub.add_parser("serve", help="serve the ECU's serial port (ASC0) over TCP for host tools")
     sv.add_argument("image")
@@ -1107,6 +1154,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "(Linux; may be repeated)")
     sv.add_argument("--boot-mode", action="store_true",
                     help="5WY19: erase the application signature at 9FFF0H so the boot block runs")
+    sv.add_argument("--pin", action="append", default=[], metavar="PIN=LEVEL",
+                    help="an input pin's level, e.g. P2.10=1 (may be repeated)")
     sv.add_argument("--symbols", help="Ghidra export (JSON or CSV)")
     sv.add_argument("-v", "--verbose", action="store_true")
 
@@ -1148,6 +1197,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         for item in a.adc:
             ch, _, value = item.partition("=")
             s.set_adc(int(ch), _int(value))
+        _set_pins(s, a.pin)
         bridge = SerialBridge(s, port=a.port, host=a.host, rfc2217=not a.raw, kline=not a.serial)
         cans = []
         for item in a.can:
@@ -1179,6 +1229,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     s = Simulator(data, a.board, syms)
     s.watchdog_frozen = a.freeze_watchdog
     s.stop_on_reset = a.stop_on_reset
+    _set_pins(s, a.pin)
     for b in a.breaks:
         s.break_at(b)
     trace: List[Tuple[int, str]] = []

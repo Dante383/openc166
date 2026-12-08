@@ -213,7 +213,8 @@ shows what the firmware expects there.
 ## Inputs and options
 
 ```jsonc
-"inputs":  { "adc": { "1": "0x2A0", "4": 512 } },   // A/D channel: 10-bit value
+"inputs":  { "adc": { "1": "0x2A0", "4": 512 },    // A/D channel: 10-bit value
+             "pins": { "P3.11": 1, "P2": "0x0400" } },  // a pin's level, or a whole port
 "ssc":     { "default_reply": "0xFFFF" },           // what an SSC transfer reads back
 "options": {
   "serial_echo": true,       // ASC0 hears its own output, as on a K-line
@@ -224,7 +225,9 @@ shows what the firmware expects there.
 Scripts and command-line options (`--adc`, `--freeze-watchdog`) still
 change these after the board is built. The A/D inputs are voltages outside
 the chip: a reset of the CPU (watchdog, SRST, a power-on reset after the
-first) keeps them; channels not given read 200H.
+first) keeps them; channels not given read 200H. So do the pin levels,
+which are 0 unless given (applied in file order, so `"P2.10": 0` after
+`"P2"` wins); `--pin` and `set_pin` change them.
 
 ## Writing a board for another ECU
 

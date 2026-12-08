@@ -540,6 +540,16 @@ OC166_API int oc166_sim_capcom_edge(oc166_sim *s, int ch, int rising);
 /* The level of channel 'ch's compare output, or -1. */
 OC166_API int oc166_sim_capcom_output(const oc166_sim *s, int ch);
 
+/* Ports: the external level of the pins in 'mask' of port 'port' ("P0L",
+ * "P0H", "P1L", "P1H", "P2".."P8"; case ignored). A pin that is an input
+ * (or an open-drain output holding 1) reads it; a change on a CAPCOM pin
+ * is an edge for its capture mode. Inputs survive CPU resets and are part
+ * of snapshots. Returns 0, or -1 if the chip has no such port. */
+OC166_API int oc166_sim_set_port(oc166_sim *s, const char *port, uint16_t value, uint16_t mask);
+/* The levels on the pins of 'port' now (outputs, PWM, or the outside), in
+ * '*out'. Returns 0, or -1. */
+OC166_API int oc166_sim_port_pins(const oc166_sim *s, const char *port, uint16_t *out);
+
 /* SSC: the word the device on the other end answers when 'sent' is shifted
  * out, given port P6 (chip selects). Without a handler it answers 0. */
 typedef uint16_t (*oc166_ssc_fn)(void *user, uint16_t sent, uint16_t p6);

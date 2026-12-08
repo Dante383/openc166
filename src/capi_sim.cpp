@@ -455,6 +455,26 @@ int oc166_sim_capcom_output(const oc166_sim* s, int ch) {
     return cc ? (cc->output(ch) ? 1 : 0) : -1;
 }
 
+int oc166_sim_set_port(oc166_sim* s, const char* port, uint16_t value, uint16_t mask) {
+    return guarded([&] {
+        if (!s || !port) return -1;
+        auto* ports = s->machine->find_device<Ports>();
+        const int i = ports ? ports->find(port) : -1;
+        if (i < 0) return -1;
+        ports->set_input(*s->machine, i, value, mask);
+        return 0;
+    });
+}
+
+int oc166_sim_port_pins(const oc166_sim* s, const char* port, uint16_t* out) {
+    if (!s || !port || !out) return -1;
+    auto* ports = s->machine->find_device<Ports>();
+    const int i = ports ? ports->find(port) : -1;
+    if (i < 0) return -1;
+    *out = ports->pins(*s->machine, i);
+    return 0;
+}
+
 int oc166_sim_set_ssc_handler(oc166_sim* s, oc166_ssc_fn fn, void* user) {
     return guarded([&] {
         if (!s) return -1;

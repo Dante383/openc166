@@ -25,6 +25,11 @@ struct BoardConfig {
     std::string description;
     // Inputs and options the board sets on its machine (apply_board()).
     std::map<int, std::uint16_t> adc;
+    struct PortInput {
+        std::string port;
+        std::uint16_t value, mask;
+    };
+    std::vector<PortInput> pins;  // "P2.10": 1 or "P2": value, in file order
     std::optional<std::uint16_t> ssc_reply;
     std::optional<bool> watchdog_frozen;
     std::optional<bool> serial_echo;

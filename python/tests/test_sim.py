@@ -445,6 +445,38 @@ class SimulatorTest(unittest.TestCase):
         s.sfr["T6"] = 0x1234              # a count written is held
         self.assertEqual(s.sfr["T6"], 0x1234)
 
+    def test_pins_and_pwm(self):
+        # Input pins read their external level; PWM channel 0 drives P7.0.
+        s = self.s
+        s.cont(10)
+        s.set_port("P2", 0x1200)
+        s.set_pin("P2.0", True)
+        self.assertEqual(s.read16(0xFFC0), 0x1201)
+        self.assertTrue(s.pin("P2.9"))
+        self.assertEqual(s.pins("p2"), 0x1201)
+        with self.assertRaises(sim.SimulatorError):
+            s.set_pin("P9.0", True)
+        with self.assertRaises(ValueError):
+            s.pin("P2")
+        s.sfr["DP7"] = 0x0001
+        s.sfr["PP0"] = 99
+        s.sfr["PW0"] = 50
+        s.sfr["PWMCON1"] = 0x0001         # PEN0
+        s.sfr["PWMCON0"] = 0x0001         # PTR0: counts at fCPU
+        highs = 0
+        for _ in range(100):
+            s.step()
+            highs += s.pin("P7.0")
+            self.assertEqual(s.pin("P7.0"), s.sfr["PT0"] >= 50)
+        self.assertGreater(highs, 0)
+        self.assertLess(highs, 100)
+        # A CAPCOM pin's edge captures: CC10 on P2.10, rising edges, T0.
+        s.sfr["CCM2"] = 0x0100
+        s.sfr["T01CON"] = 0x0040
+        s.cont(50)
+        s.set_pin("P2.10", True)
+        self.assertTrue(s.sfr["CC10IC"] & 0x80)
+
     def test_python_device(self):
         s = self.s
         writes = []

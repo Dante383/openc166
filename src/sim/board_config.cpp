@@ -304,7 +304,7 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
             }
         }
         if (const Value* in = root.find("inputs")) {
-            allow(*in, {"adc"});
+            allow(*in, {"adc", "pins"});
             if (const Value* adc = in->find("adc")) {
                 for (const auto& [ch, v] : adc->as_object()) {
                     char* end = nullptr;
@@ -313,6 +313,27 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
                     const std::uint64_t value = number(v);
                     if (value > 0x3FF) fail(v, "A/D values are 10 bits (0..3FFH)");
                     cfg.adc[static_cast<int>(n)] = static_cast<std::uint16_t>(value);
+                }
+            }
+        }
+        if (const Value* in = root.find("inputs"); in && in->find("pins")) {
+            const Ports names(b.cpu == isa::Cpu::C166);
+            for (const auto& [key, v] : in->find("pins")->as_object()) {
+                const std::size_t dot = key.find('.');
+                const std::string port = key.substr(0, dot);
+                if (names.find(port) < 0) fail(v, "no port '" + port + "' on this chip");
+                const std::uint64_t value = number(v);
+                if (dot == std::string::npos) {
+                    if (value > 0xFFFF) fail(v, "a port is 16 bits");
+                    cfg.pins.push_back({port, static_cast<std::uint16_t>(value), 0xFFFF});
+                } else {
+                    char* end = nullptr;
+                    const long bit = std::strtol(key.c_str() + dot + 1, &end, 10);
+                    if (dot + 1 == key.size() || *end || bit < 0 || bit > 15)
+                        fail(v, "a pin is written port.bit, as \"P2.10\"");
+                    if (value > 1) fail(v, "a pin's level is 0 or 1");
+                    const auto m = static_cast<std::uint16_t>(1u << bit);
+                    cfg.pins.push_back({port, static_cast<std::uint16_t>(value ? m : 0), m});
                 }
             }
         }
@@ -362,6 +383,8 @@ BoardConfig load_board(const std::string& name_or_path, std::vector<std::uint8_t
 void apply_board(Machine& m, const BoardConfig& cfg) {
     if (auto* adc = m.find_device<Adc>())
         for (const auto& [ch, v] : cfg.adc) adc->set_input(ch, v);
+    if (auto* ports = m.find_device<Ports>())
+        for (const auto& p : cfg.pins) ports->set_input(m, ports->find(p.port), p.value, p.mask);
     if (cfg.ssc_reply)
         if (auto* ssc = m.find_device<Ssc>()) {
             const std::uint16_t r = *cfg.ssc_reply;

@@ -670,7 +670,7 @@ const int magic[2] _at(0x6000) = {0x1234, 0x5678};
 int fixedvar _at(0xFA80);
 
 int test(int v) {
-  DP2 = 0x00FF;
+  DP2 = 0xFFFF;  /* outputs: an input pin reads its level, not the latch */
   P2 = v;
   _putbit(1, P2, 12);
   P2_13 = 1;
@@ -689,7 +689,7 @@ int test(int v) {
         )
         lo, _, s = p.call("test", 0x0003)
         self.assertEqual(lo, 1 + 2 + 4 + 1000)  # _testclear saw it set; now clear
-        self.assertEqual(s.sfr["DP2"], 0x00FF)
+        self.assertEqual(s.sfr["DP2"], 0xFFFF)
         self.assertEqual(s.sfr["P2"], 0x3503)  # bits 12, 13 set; 8..11 = 5
         self.assertEqual(s.read16(0xFA80), 0x5678)
         self.assertEqual(p.address("_magic"), 0x6000)

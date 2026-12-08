@@ -361,3 +361,19 @@ TEST_CASE("boards: same_as and data_lines") {
         "data_lines": [0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}}})")
               .find("permutation") != std::string::npos);
 }
+
+TEST_CASE("boards: input pin levels") {
+    const BoardConfig cfg = load_board(
+        R"({"chip": "c167cs", "inputs": {"pins": {"P3.11": 1, "p2": "0x0400", "P2.10": 0, "P5": 3}}})",
+        BoardSource{});
+    auto m = machine(cfg);
+    auto* ports = m->find_device<Ports>();
+    REQUIRE(ports);
+    CHECK(ports->input(ports->find("P3")) == 0x0800);
+    CHECK(ports->input(ports->find("P2")) == 0x0000);  // in file order: P2.10 after P2
+    CHECK(m->read16(0xFFA2) == 0x0003);
+    CHECK(error_of(R"({"chip": "c167", "inputs": {"pins": {"P9.1": 1}}})").find("no port 'P9'") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c167", "inputs": {"pins": {"P2.16": 1}}})").find("port.bit") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c167", "inputs": {"pins": {"P2.1": 2}}})").find("0 or 1") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c166", "inputs": {"pins": {"P2.1": 1}}})").find("no port") != std::string::npos);
+}
