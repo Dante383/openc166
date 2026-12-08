@@ -1,0 +1,50 @@
+; Sends a greeting on the serial port (ASC0) and stops: a whole C167
+; program that starts from reset. Used in the README to show the
+; simulator and the debugger:
+;
+;   openc166 examples/hello.a66                  # hello.bin, from address 0
+;   openc166-sim run hello.bin --instructions 100000
+;
+; R5 and the word at SENT count the characters sent.
+
+$MOD167
+$NOLIST
+$INCLUDE(REG167.INC)
+$LIST
+
+SENT    EQU     0F600H          ; characters sent so far (internal RAM)
+
+RESET   SECTION CODE AT 0
+
+Start   PROC    NEAR
+        DISWDT                  ; no watchdog: this program does not service it
+        MOV     S0BG, #80       ; 9600 baud at 25 MHz
+        BSET    P3.10           ; TXD idles high...
+        BSET    DP3.10          ; ...and is an output
+        MOV     S0CON, #8011H   ; 8 data bits, 1 stop bit, baud generator on
+        BSET    S0TIR           ; the transmit buffer is free
+        MOV     R5, #0
+        MOV     SENT, R5
+        MOV     R2, #SOF Message
+Next:   MOVB    RL4, [R2+]      ; next character, 0 ends the text
+        JMPR    cc_Z, Finish
+        CALL    PutChar
+        JMPR    cc_UC, Next
+Finish: EINIT                   ; end of initialisation
+Forever: JMPR   cc_UC, Forever
+Start   ENDP
+
+; Sends RL4 on ASC0 and counts it.
+PutChar PROC    NEAR
+Wait:   JNB     S0TIR, Wait     ; wait until the last character has gone
+        BCLR    S0TIR
+        MOV     S0TBUF, R4
+        ADD     R5, #1
+        MOV     SENT, R5
+        RET
+PutChar ENDP
+
+Message: DB     'Hi, C167!', 13, 10, 0
+
+RESET   ENDS
+        END

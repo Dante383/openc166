@@ -216,6 +216,37 @@ class LineStepTest(unittest.TestCase):
         self.assertEqual(s.pc, self.addr["NOLINE"] + 4)
 
 
+class HelloExampleTest(unittest.TestCase):
+    """examples/hello.a66 as the README and docs/debugger.md use it."""
+
+    def setUp(self):
+        self.s = sim.Simulator.from_result(openc166.assemble_file(os.path.join(EXAMPLES, "hello.a66")))
+        self.addCleanup(self.s.close)
+
+    def test_sends_the_greeting(self):
+        s = self.s
+        s.cont(100_000)
+        self.assertEqual(s.serial_receive(), b"Hi, C167!\r\n")
+        self.assertEqual((s.read16(0xF600), s.r[5]), (11, 11))
+
+    def test_debugger_session(self):
+        s = self.s
+        bp = s.break_at("hello.a66:39")
+        self.assertEqual(s.cont().reason, "breakpoint")
+        self.assertTrue(s.where().startswith("PutChar ("))
+        self.assertEqual(s.r[4] & 0xFF, ord("H"))
+        s.delete(bp)
+        s.step_out()
+        self.assertTrue(s.where().startswith("Next+06H"))
+        s.watch(0xF600, "write")
+        s.cont()
+        s.cont()
+        self.assertEqual(s.read16(0xF600), 3)
+        self.assertEqual(s.reverse_continue().access[3], 2)
+        s.reverse_step()
+        self.assertTrue(s.where().startswith("PutChar+0CH"))
+
+
 class SimulatorTest(unittest.TestCase):
     def setUp(self):
         r = openc166.assemble(PROGRAM, file_name="prog.a66")

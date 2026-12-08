@@ -1,100 +1,296 @@
-# Simulator and debugger
+# The simulator
 
-The plan is in [debugger-design.md](debugger-design.md). This page says how
-to use what exists and where it stands.
+openc166 simulates a C167 and the board around it: the CPU core with its
+interrupts, traps and watchdog, the on-chip peripherals that firmware
+needs to boot and talk, and the external memory and devices on the chip
+selects, described by a [board file](boards.md). It runs the stock
+Siemens 5WY19 firmware through its reset self-tests and into its
+application, which answers gkflasher on a virtual K-line.
+
+Time in the simulator is a cycle count; nothing reads the host's clock.
+So every run is reproducible, a snapshot holds the whole machine, and the
+[debugger](debugger.md) can step and run backwards exactly.
+
+The simulator is the C++ core in `src/sim/`, exported through the C API in
+[openc166.h](../include/openc166/openc166.h) and the Python module
+`openc166.sim`. The plan behind it is in
+[debugger-design.md](debugger-design.md).
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Command line](#command-line)
+- [Python](#python)
+- [Boards](#boards)
+- [What the core models](#what-the-core-models)
+- [Peripherals](#peripherals)
+- [K-line and gkflasher](#k-line-and-gkflasher)
+- [The 5WY19](#the-5wy19)
+- [Status](#status)
 
 ## Quick start
 
-```python
-from openc166 import sim
-
-s = sim.Simulator.from_file("ca663057.bin", board="5wy19")
-s.symbols.load_ghidra("ca663057.symbols.json")   # optional
-s.break_at(0x882D0)
-print(s.cont())                # Stop(reason='breakpoint', id=1)
-print(s.where(), hex(s.r[15]), s.sfr["SYSCON"], s.flag("Z"))
-s.watch("PSW.Z", "change")     # bits, SFRs, symbols or addresses
-s.step(); s.step_over(); s.step_out()
-s.reverse_step()               # deterministic re-run from a snapshot
-s.watch(0xE79E, "write"); s.reverse_continue()   # who last wrote 0E79EH?
-for i in s.disassemble(count=5): print(hex(i.address), i.text)
-snap = s.save(); s.cont(100000); s.load(snap)
+```sh
+openc166 examples/hello.a66                      # hello.bin, from address 0
+openc166-sim run hello.bin --instructions 100000
 ```
-
-Your own code, at source level:
 
 ```python
 import openc166
 from openc166 import sim
 
-r = openc166.assemble_file("payload.a66")
-s = sim.Simulator.from_result(r, board="c167")
-s.break_at("payload.a66:42", condition=lambda m: m.r[4] > 3)
-s.cont()
-s.step_line(over=True)        # the next source line, over calls ("next")
-s.step_line()                 # the next source line, into calls ("step")
+s = sim.Simulator.from_result(openc166.assemble_file("examples/hello.a66"))
+s.cont(100_000)
+print(s.serial_receive())        # b'Hi, C167!\r\n'
 ```
 
-`step_line()` steps until the PC leaves the code of the current source
-line: the C line of a [line marker](compatibility.md#line-markers)
-(`# 42 "main.c"`) when the code has one, else the assembly line. A C
-line may be many instructions in several places; all of them count as the
-line. A breakpoint, watchpoint or `request_stop()` ends the step early.
-When a step returns into the middle of a caller's line, the rest of that
-line runs too, so the step ends at the start of a line, as in gdb. Without
-line information it steps one instruction. The core of it is
-`oc166_sim_step_range()`, which steps while the PC stays in given address
-ranges.
+A firmware image:
 
-Command line:
-
+```python
+s = sim.Simulator.from_file("ca663057.bin", board="5wy19")
+s.watchdog_frozen = True
+s.set_adc(1, 0x2A0)              # supply voltage, or the boot block resets
+s.run_for(0.5)                   # half a second of simulated time
+print(s.where(), s.einit_done)
 ```
-openc166-sim disasm image.bin --base 0x80000 --start 0x88046 --count 40
-openc166-sim disasm image.bin --base 0x80000 --source > image.a66   # reassembles byte for byte
+
+## Command line
+
+### `openc166-sim run`
+
+Runs an image headless and reports what it touched that the simulator does
+not model.
+
+```sh
 openc166-sim run image.bin --board 5wy19 --instructions 5000000 --freeze-watchdog
-openc166-sim serve image.bin --board 5wy19 --boot-mode --adc 1=0x2A0 --port 5555
-openc166 -g payload.json payload.a66      # debug information for the debugger
 ```
 
-`openc166-sim run` ends with the list of registers and addresses the
-firmware touched that nothing models yet, grouped by register: that list
-is the modelling to-do (design §3.5).
+| Option | Meaning |
+|---|---|
+| `--board BOARD` | a built-in board (`c166`, `c167`, `c167cr`, `c167cs`, `5wy19`) or a board file; default `c167` |
+| `--instructions N` | how many instructions to run (default 1 000 000) |
+| `--break LOC` | stop at an address or symbol (may be repeated) |
+| `--symbols FILE` | names exported from Ghidra (JSON or CSV) |
+| `--freeze-watchdog` | the watchdog never resets the CPU |
+| `--trace N` | print the last N instructions before the stop |
 
-Ghidra: `python -m openc166.ghidra` is a back-end for Ghidra's Debugger;
-see [ghidra.md](ghidra.md).
+The image is loaded as the board's `$IMAGE`, for the bare-chip boards ROM
+on CS0 from address 0. The output ends with the registers and addresses
+the firmware used that nothing models yet, grouped by register, with the
+first access to each:
 
-Editors: `python -m openc166.dap` is a Debug Adapter Protocol server;
-[editors/vscode](../editors/vscode/README.md) registers it with VS Code
-and shows a launch configuration. Step over and step into go by source
-line (`step_line()`), or by instruction in the disassembly view. Step back
-and reverse continue work from the toolbar; step back goes by instruction.
+```
+stopped: none at 028H after 100000 instructions (19.449 ms)
+4 unmodelled access(es):
+  SFR P3 (00FFC4H)               first read at 000008 (instruction 2), 2 addresses
+  SFR DP3 (00FFC6H)              first read at 00000A (instruction 3), 2 addresses
+```
 
-Ghidra symbols: run `tools/ghidra/ExportOpenc166Symbols.py` in Ghidra's
-Script Manager; load the JSON with `Symbols.load_ghidra()` or the
-`ghidraSymbols` launch argument. A CSV export of the Symbol Table window
-also works.
+That list is the modelling to-do when you bring up new firmware.
 
-## Status by milestone
+### `openc166-sim serve`
 
-| # | Milestone | State |
-|---|---|---|
-| 1 | Debug information | Done. Every byte of the examples maps to a line (python test). |
-| 2 | Disassembler | Done. The whole 512 KB stock dump reassembles byte for byte; one data word at 20010H decodes as a `JMPR` that wraps inside its segment, which A166 cannot spell, and stays `DB`. |
-| 3 | CPU core, bus, snapshots | Done except the hardware oracle (below). The stock reset path passes all its self-tests: error word 0000H. |
-| 4 | Bootloader boots | Done, see "K-line and gkflasher" below. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve` (with the application; in boot mode the boot block refuses its memory read at gkflasher's security level, as a real ECU in boot mode would). |
-| 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
-| 6 | Flash model and CAN | Flash done: the 5WY19's Am29F400BB answers the AMD command set (program, erase, autoselect, status polling) on the virtual clock. CAN not started: the controllers are logged storage. |
-| 7 | Application runs | Mostly done. With the CAPCOM unit and the SSC stub the stock application runs its scheduler, services the watchdog and answers KWP2000 on the K-line; `gkflasher --id` identifies it through `openc166-sim serve`. GPT1, PWM, CAN and the ports are still logged storage; GPT2 is modelled. |
-| 8 | Hardware snapshot | Not started. |
+Runs the ECU in real time and serves its serial port (ASC0) over TCP for
+host tools. See [K-line and gkflasher](#k-line-and-gkflasher).
+
+```sh
+openc166-sim serve image.bin --board 5wy19 --adc 1=0x2A0 --port 5555
+```
+
+| Option | Meaning |
+|---|---|
+| `--board BOARD` | as for `run`; default `5wy19` |
+| `--port N`, `--host H` | where to listen (default `127.0.0.1:5555`) |
+| `--raw` | a plain `socket://` stream instead of RFC 2217 |
+| `--serial` | a plain serial line, not a K-line: no bus echo and no fast-init handling |
+| `--adc CH=VALUE` | an A/D channel input, e.g. `1=0x2A0` (default 200H on every channel; may be repeated) |
+| `--boot-mode` | 5WY19: erase the application signature at `9FFF0H` so the boot block runs |
+| `--symbols FILE` | names exported from Ghidra |
+| `-v` | log the traffic |
+
+## Python
+
+`openc166.sim.Simulator` is the simulator and the debugger in one object.
+This section covers running and feeding it; breakpoints, stepping and
+reverse execution are in [debugger.md](debugger.md).
+
+### Creating one
+
+- `Simulator(image_bytes, board="c167", symbols=None)`
+- `Simulator.from_file(path, board="c167", symbols=None)`
+- `Simulator.from_result(result, board="c167")`: an assembled program
+  (`openc166.assemble...`) as ROM from address 0, with its debug
+  information loaded, so source lines and labels work.
+- `Simulator.BOARDS` lists the built-in boards. It is a context manager;
+  `close()` frees it.
+
+### Running
+
+| Call | Runs until |
+|---|---|
+| `cont(max_instructions=None)` | a breakpoint, watchpoint or other stop, or the limit |
+| `run_for(seconds)` | that much simulated time has passed |
+| `run_until_cycle(cycle)` | the cycle count reaches `cycle` |
+| `step()` | one instruction (an EXT or ATOMIC sequence counts as one) |
+| `reset(kind)` | resets: `"power-on"`, `"software"`, `"watchdog"` or `"hardware"` |
+
+Each returns a `Stop` with the `reason`: `"none"` (the limit ran out),
+`"breakpoint"`, `"watchpoint"`, `"unmodelled"`, `"powerdown"`, `"idle"`,
+`"halted"` or `"undefined"`. `request_stop()`, from another thread or a
+callback, ends a run early.
+
+`instructions`, `cycles` and `time` (seconds since power-on) say how far
+it got; `einit_done` whether the firmware has run `EINIT`.
+
+### State
+
+- `r[0]`..`r[15]`: the registers of the current bank (`r.all()` reads
+  all sixteen in one call); `pc`, `ip`, `csp`, `psw`, `flag("Z")`.
+- `sfr["S0BG"]` or `sfr[0xFEB4]`: SFRs and ESFRs by name or address
+  (`sfr.many([...])` reads several in one call). SFRs of modelled
+  peripherals go through the peripheral: `sfr["T6"]` is the running count,
+  and setting `T6CON` from a script starts or stops the timer.
+- `read(address, size)`, `write(address, data)`, `read16`, `write16`:
+  memory without side effects (a read of `S0RBUF` does not clear
+  anything); `write` also patches ROM and flash images.
+- `data_address(a)`: the physical address a 16-bit data address goes to
+  now, through the DPPs or an active `EXTP`/`EXTS`.
+- `describe(address)`: what answers there (`"IRAM"`, `"SFR"`,
+  `"CS0:flash"`, ...).
+- `save()` and `load(snapshot)`: the whole machine, devices included
+  (except devices written in Python).
+
+### Inputs and outputs
+
+| Call | What |
+|---|---|
+| `serial_send(data, framing_error=False)` | bytes into ASC0, framed at the current baud rate |
+| `serial_break(seconds)`, `fast_init(payload)` | a break, or a KWP2000 fast init followed by `payload` |
+| `serial_receive(baud=None)` | what the CPU sent since the last call; with `baud`, only bytes sent within 3 % of that rate |
+| `serial_receive_baud()` | the same as `(byte, baud)` pairs |
+| `serial_echo` | the K-line echo: the CPU hears its own bytes |
+| `set_adc(channel, value)` | a 10-bit A/D input |
+| `capcom_edge(channel, rising)` | an edge on a CAPCOM input, for capture modes |
+| `capcom_output(channel)` | the level of a CAPCOM output |
+| `on_ssc(reply)` | `reply(word_sent, p6)` answers each SSC transfer; P6 holds the chip selects |
+| `interrupt("S0RIC")` | sets an interrupt request flag |
+| `nmi()` | a non-maskable interrupt |
+| `attach(cs, read, write, peek=None, poke=None)` | a device written in Python on chip select 0..4: `read(address)` returns a byte, `write(address, value)` takes one |
+
+Host input is logged with its arrival cycle, so reverse execution replays
+it exactly. Devices attached from Python are not part of snapshots, so
+reverse execution does not replay them. Their `read` and `write` serve the
+CPU and PEC transfers; the accesses that must not have side effects
+(instruction fetch, PEC pointers, and `read()`/`write()` from a script or
+the debugger) go to `peek` and `poke`, and without them read 0FFH and are
+ignored. A RAM in Python passes the same functions for both, and code runs
+from it only with a `peek`.
+
+### Options and diagnostics
+
+- `watchdog_frozen`: the watchdog never resets the CPU.
+- `stop_on_unmodelled`: stop at the first access to a register nothing
+  models.
+- `unmodelled`: the list of such accesses so far (what, read or write, PC
+  and instruction number); `clear_unmodelled()`.
+
+## Boards
+
+A board file in JSON says which chip, which devices on which chip
+selects, the reset configuration and the default inputs;
+[boards.md](boards.md) describes the format. `board=` and `--board` take a
+built-in board, the path of a file or the JSON text:
+
+- `5wy19`: C167CS-LM at 24 MHz; an Am29F400BB flash on CS0, seen at 0
+  and 80000H, and on CS1 at 100000H, with its command set and the board's
+  data line order; RAM in the CS2 window; the 74HC574
+  latch in the CS3 window at 0A000H; XRAM1 (0E000H, 2 KB) and XRAM2
+  (0C000H, 6 KB) and CAN1/CAN2 (0EF00H/0EE00H, logged storage) through
+  XPERCON.
+- `c167cs`, `c167cr`, `c167`, `c166`: the bare chip with the image as ROM
+  on CS0, mirrored every image size.
+
+A board file can also give the chip's on-chip mask ROM (`irom`) and other
+flash chips (Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
+
+## What the core models
+
+- The whole instruction set, decoded from `src/isa/c166.tbl`. Flags follow
+  the instruction set manual; an instruction that writes PSW itself
+  (`POP PSW`, `BCLR PSW.3`) keeps the value written, not its flag update.
+  They are checked by unit tests, not yet against a real C167 (design §6:
+  the MiniMon oracle is the next step).
+- The ignored 4th byte of the `reg,#data8` forms (ADDB, ADDCB, SUBB, SUBCB,
+  CMPB, XORB, ANDB, ORB, MOVB: opcodes 07H..77H, E7H) is ignored as on the
+  chip: the manual writes them `op RR ## xx`, and Bosch compilers put 0FFH
+  there. The assembler writes 00H; the disassembler decodes any value and,
+  as for every instruction whose text would not reassemble to the same
+  bytes, lists a non-zero byte as `DB`.
+- Register banks in IRAM through CP; DPP paging; EXTR, EXTP(R), EXTS(R)
+  and ATOMIC, which also block interrupts. The debugger steps a sequence as
+  one unit.
+- System stack with STKOV/STKUN traps. The circular stack of
+  SYSCON.STKSZ is **not** modelled: SP moves freely.
+- Hardware traps (NMI, stack, UNDOPC, PRTFLT, ILLOPA, ILLINA) with TFR; a
+  class B trap aborts the instruction, but side effects already done stay.
+- Interrupts by ILVL and GLVL, with PEC for levels 14 and 15. The interrupt
+  table is the C167's (`c167_interrupts()`); the ESFR IC addresses of
+  CC16..CC31, T7, T8, PWM and XP0..XP3 are from memory of the data sheet
+  and should be checked against the firmware's vector use.
+- SRST, EINIT, IDLE, PWRDN, SRVWDT, DISWDT. Watchdog at fCPU/2 or /128 with
+  WDTREL, and reset flags: power-on sets LHWR, SHWR, SWR; watchdog WDTR,
+  SHWR, SWR; SRST SWR. EINIT clears SWR, SHWR, LHWR; SRVWDT clears WDTR.
+  SYSCON's configuration bits lock at EINIT.
+- Chip selects from ADDRSELx/BUSCONx (BUSACT), with ADDRSEL2 and 4 taking
+  priority over 1 and 3.
+- The on-chip mask ROM, when the board gives one (`irom`, see
+  [boards.md](boards.md#on-chip-rom)), mapped by SYSCON.ROMEN and ROMS1.
+- Time: 2 cycles per instruction word, +2 for a taken branch, MUL 10, DIV
+  20. No wait states. Peripherals schedule events on this clock.
+- Every SFR without a model is plain storage, and its first read and first
+  write are logged with the PC.
+
+## Peripherals
+
+- **ASC0** in its asynchronous modes: frame timing from `S0BG` and
+  `S0BRS`, the transmit buffer and shift register (`S0TBIR`, `S0TIR`),
+  receive (`S0RIR`) with overrun and framing errors, loopback. Input from
+  the host is a byte stream or a low pulse of a given length (a break),
+  which the UART frames at its current baud rate when it samples the stop
+  bit. Parity is not checked.
+- **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`, `T78CON`),
+  with reload and overflow interrupts (counter mode holds the timer), and
+  the channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
+  at exact match times (mode 1 toggles the channel output, mode 3 sets it
+  and the overflow clears it; modes 2 and 3 match once per period).
+  Capture modes latch the timer on an input edge from a script
+  (`capcom_edge`). Double-register compare mode is not modelled.
+- **SSC** as SPI master: transfers timed from `SSCBR`, `SSCTIR` and
+  `SSCRIR`, the reply from a script (`on_ssc`) or 0000H.
+- **GPT2**: timers T5 and T6 in timer mode (`T5CON`, `T6CON`), counting
+  fCPU / 2^(TxI + 2) up or down, with overflow/underflow interrupts
+  (`T5IR`, `T6IR`) and the T6 reload from `CAPREL` (`T6SR`), which toggles
+  `T6OTL`. Counter and gated modes and T5 clocked by T6 hold the timer;
+  the external direction input and the CAPIN capture into `CAPREL` are not
+  modelled. The Bosch EDC15 and ME7 boot ROMs run their scheduler from T6.
+- **A/D converter**: single, continuous and scan conversions of 10-bit
+  values set from scripts (`set_adc`), 250 cycles each. Setting ADST
+  while a conversion runs aborts it and starts again with the new ADCON,
+  as the C167CR User's Manual describes. The inputs survive CPU resets;
+  only the first power-on sets them to 200H.
+- **Flash** on a chip select: the AMD command set (program, erase,
+  autoselect, status polling) on the virtual clock; see
+  [boards.md](boards.md#flash).
+- Not yet: GPT1, PWM, CAN and the ports, which are logged storage.
 
 ## K-line and gkflasher
 
-`openc166-sim serve` runs the ECU and serves ASC0 at `rfc2217://localhost:5555`
-(pyserial's network serial port; `--raw` gives a plain `socket://` stream
-instead). gkbus takes that URL as a serial K-line port, unchanged, and so
-does gkflasher:
+`openc166-sim serve` runs the ECU and serves ASC0 at
+`rfc2217://localhost:5555` (pyserial's network serial port; `--raw` gives
+a plain `socket://` stream instead). gkbus takes that URL as a serial
+K-line port, unchanged, and so does gkflasher:
 
-```
+```sh
 openc166-sim serve ca663057.bin --board 5wy19 --adc 1=0x2A0 --port 5556
 python3 gkflasher.py -p kline -i rfc2217://127.0.0.1:5556 --id
 ```
@@ -121,7 +317,11 @@ block's download loop instead of the application. `--adc 1=...` matters:
 the loop resets the CPU while A/D channel 1 (the supply, presumably) reads
 below 0C4H.
 
-What the stock boot block does on the K-line, as the simulator shows it:
+## The 5WY19
+
+### The boot block on the K-line
+
+What the stock boot block does, as the simulator shows it:
 
 - It listens at 250 baud and takes the byte 0E0H as the wake-up: the 25 ms
   low of a fast init is a start bit and five zero bits at that rate. Then it
@@ -161,31 +361,7 @@ application, which:
   gkflasher's key, lets ReadMemoryByAddress read 90040H: `ca663057`, which
   gkflasher's table takes for "SIMK43 2.0 4mbit".
 
-## Boards
-
-A board file in JSON says which chip, which devices on which chip
-selects, the reset configuration and the default inputs;
-[boards.md](boards.md) describes the format. `board=` and `--board` take a
-built-in board or the path of a file:
-
-- `5wy19`: C167CS-LM at 24 MHz (the firmware's baud-rate code divides
-  24000000; the design doc said 25); an Am29F400BB flash on CS0, seen at 0
-  and 80000H, with its command set; RAM in the CS2 window; the 74HC574
-  latch in the CS3 window at 0A000H; XRAM1 (0E000H, 2 KB) and XRAM2
-  (0C000H, 6 KB) and CAN1/CAN2 (0EF00H/0EE00H, logged storage) through
-  XPERCON.
-- `c167cs`, `c167cr`, `c167`, `c166`: the bare chip with the image as ROM
-  on CS0.
-
-Devices written in Python go on a chip select with `Simulator.attach()`;
-they are not part of snapshots, so reverse execution does not replay them.
-`read` and `write` serve the CPU and PEC transfers. The accesses that must
-not have side effects (instruction fetch, PEC pointers, and `read()`/`write()`
-from a script or the debugger) go to the optional `peek` and `poke`; without
-them they read 0FFH and are ignored. A RAM in Python passes the same
-functions for both, and code runs from it only with a `peek`.
-
-### Findings on the 5WY19
+### Hardware findings
 
 - External RAM on CS2. The startup code moves the CS2 window to 90000H
   for a moment (`ADDRSEL2 = 0904H`, 64 KB), runs a data bus and march test
@@ -209,89 +385,20 @@ functions for both, and code runs from it only with a `peek`.
   session (erase, download, transfer, exit) runs on the model.
 - `ADDRSEL4 = 0FFE0H` (4 KB at 0FFE000H) is programmed but no access to it
   has been seen yet.
+- The clock is 24 MHz: the firmware's baud-rate code divides 24000000
+  (the design doc said 25).
 
-## What the core models, and how closely
+## Status
 
-- The ignored 4th byte of the `reg,#data8` forms (ADDB, ADDCB, SUBB, SUBCB,
-  CMPB, XORB, ANDB, ORB, MOVB: opcodes 07H..77H, E7H) is ignored as on the
-  chip: the manual writes them `op RR ## xx`, and Bosch compilers put 0FFH
-  there. The assembler writes 00H; the disassembler decodes any value and,
-  as for every instruction whose text would not reassemble to the same
-  bytes, lists a non-zero byte as `DB`.
-- The whole instruction set, decoded from `src/isa/c166.tbl`. Flags follow
-  the instruction set manual; an instruction that writes PSW itself
-  (`POP PSW`, `BCLR PSW.3`) keeps the value written, not its flag
-  update. They are checked by unit tests, not yet against a real C167 (design §6: the MiniMon oracle is the next step).
-- Register banks in IRAM through CP; DPP paging; EXTR, EXTP(R), EXTS(R)
-  and ATOMIC, which also block interrupts. The debugger steps a sequence as
-  one unit.
-- System stack with STKOV/STKUN traps. The circular stack of
-  SYSCON.STKSZ is **not** modelled: SP moves freely.
-- Hardware traps (NMI, stack, UNDOPC, PRTFLT, ILLOPA, ILLINA) with TFR; a
-  class B trap aborts the instruction, but side effects already done stay.
-- Interrupts by ILVL and GLVL, with PEC for levels 14 and 15. The interrupt
-  table is the C167's (`c167_interrupts()`); the ESFR IC addresses of
-  CC16..CC31, T7, T8, PWM and XP0..XP3 are from memory of the data sheet
-  and should be checked against the firmware's vector use.
-- SRST, EINIT, IDLE, PWRDN, SRVWDT, DISWDT. Watchdog at fCPU/2 or /128 with
-  WDTREL, and reset flags: power-on sets LHWR, SHWR, SWR; watchdog WDTR,
-  SHWR, SWR; SRST SWR. EINIT clears SWR, SHWR, LHWR; SRVWDT clears WDTR.
-  SYSCON's configuration bits lock at EINIT.
-- Chip selects from ADDRSELx/BUSCONx (BUSACT), with ADDRSEL2 and 4 taking
-  priority over 1 and 3.
-- The on-chip mask ROM, when the board gives one (`irom`, see
-  [boards.md](boards.md#on-chip-rom)), mapped by SYSCON.ROMEN and ROMS1.
-- Time: 2 cycles per instruction word, +2 for a taken branch, MUL 10, DIV
-  20. No wait states. Peripherals schedule events on this clock; nothing
-  reads host time, so runs are reproducible.
-- Every SFR without a model is plain storage, and its first read and first
-  write are logged with the PC. `stop_on_unmodelled` stops there.
+The milestones of [debugger-design.md](debugger-design.md):
 
-## Peripherals
-
-- **ASC0** in its asynchronous modes: frame timing from `S0BG` and
-  `S0BRS`, the transmit buffer and shift register (`S0TBIR`, `S0TIR`),
-  receive (`S0RIR`) with overrun and framing errors, loopback. Input from
-  the host is a byte stream or a low pulse of a given length (a break),
-  which the UART frames at its current baud rate when it samples the stop
-  bit. Parity is not checked.
-- **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`, `T78CON`),
-  with reload and overflow interrupts (counter mode holds the timer), and
-  the channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
-  at exact match times (mode 1 toggles the channel output, mode 3 sets it
-  and the overflow clears it; modes 2 and 3 match once per period).
-  Capture modes latch the timer on an input edge from a script
-  (`capcom_edge`). Double-register compare mode is not modelled.
-- **SSC** as SPI master: transfers timed from `SSCBR`, `SSCTIR` and
-  `SSCRIR`, the reply from a script (`on_ssc(reply)`, given the word sent
-  and port P6 for the chip selects) or 0000H.
-- **GPT2**: timers T5 and T6 in timer mode (`T5CON`, `T6CON`), counting
-  fCPU / 2^(TxI + 2) up or down, with overflow/underflow interrupts
-  (`T5IR`, `T6IR`) and the T6 reload from `CAPREL` (`T6SR`), which toggles
-  `T6OTL`. Counter and gated modes and T5 clocked by T6 hold the timer;
-  the external direction input and the CAPIN capture into `CAPREL` are not
-  modelled. The Bosch EDC15 and ME7 boot ROMs run their scheduler from T6.
-  As for the CAPCOM timers, `sfr["T6"]` shows the running count and
-  `T5CON`/`T6CON` set from the debugger start or stop the timer.
-- **A/D converter**: single, continuous and scan conversions of 10-bit
-  values set from scripts (`set_adc`), 250 cycles each. Setting ADST
-  while a conversion runs aborts it and starts again with the new ADCON,
-  as the C167CR User's Manual describes. The inputs survive CPU resets;
-  only the first power-on sets them to 200H.
-- **Flash** on a chip select: the AMD command set, see
-  [boards.md](boards.md#flash).
-- Not yet: GPT1, PWM, CAN (logged storage), ports (logged storage).
-
-Host input to ASC0 is logged with its arrival cycle, so reverse execution
-replays it exactly. Loading a snapshot by hand, or sending new input after
-going back, starts a new timeline: the input recorded after that point is
-dropped.
-
-## Reverse execution
-
-The debugger keeps a snapshot every `interval` instructions (20000 by
-default, `set_history()`), thinning out the oldest beyond `limit`.
-Reverse step restores the snapshot before the target and runs forward;
-reverse continue replays each segment backwards looking for the last
-breakpoint or watchpoint hit. Changing state by hand (registers, memory)
-clears the history, because a replay would not repeat the change.
+| # | Milestone | State |
+|---|---|---|
+| 1 | Debug information | Done. Every byte of the examples maps to a line (python test). |
+| 2 | Disassembler | Done. The whole 512 KB stock dump reassembles byte for byte; one data word at 20010H decodes as a `JMPR` that wraps inside its segment, which A166 cannot spell, and stays `DB`. |
+| 3 | CPU core, bus, snapshots | Done except the hardware oracle. The stock reset path passes all its self-tests: error word 0000H. |
+| 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
+| 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
+| 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN not started: the controllers are logged storage. |
+| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it. GPT2 is modelled; GPT1, PWM, CAN and the ports are still logged storage. |
+| 8 | Hardware snapshot | Not started. |
