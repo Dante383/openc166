@@ -69,10 +69,14 @@ private:
 // bus or AAAH/555H on an 8-bit one), program (A0H), sector and chip erase
 // (80H, then 30H at each sector or 10H), autoselect (90H: manufacturer,
 // device ID, sector protection) and reset (F0H). While the chip programs or
-// erases, reads give the status: DQ7 data polling, DQ6 toggling on every
-// read, DQ3 once the erase has started and DQ2 toggling in a sector being
-// erased. Program and erase take the times given (the datasheet's typical
+// erases (and in the time-out window after a sector erase command), reads
+// give the status: DQ7 data polling, DQ6 toggling on every read, DQ3 once
+// the erase has started and DQ2 toggling in a sector being erased. Program and erase take the times given (the datasheet's typical
 // values by default), on the machine's clock. Programming only clears bits.
+// A board may wire the data lines to the chip in another order
+// (set_data_lines): the commands and the status bits then go through that
+// map, while data, written and read through the same lines, reads back as
+// written.
 class Flash final : public Device {
 public:
     struct Geometry {
@@ -105,6 +109,10 @@ public:
     double sector_erase_ms = 1000;
     double chip_erase_ms = 8000;
 
+    // CPU data line i goes to the chip's DQ lines[i] (a permutation of
+    // 0..bus width - 1). Throws std::invalid_argument otherwise.
+    void set_data_lines(const std::vector<int>& lines);
+
     std::vector<std::uint8_t> image() const { return image_->flat(); }
     bool busy() const { return state_ == State::Busy; }
 
@@ -118,6 +126,8 @@ private:
         return o < size_ ? o : o % size_;
     }
     std::uint32_t command_address(Addr a) const;
+    std::uint16_t to_chip(std::uint16_t v) const;
+    std::uint16_t from_chip(std::uint16_t v) const;
     int sector_of(std::uint32_t offset) const;
     std::uint16_t array16(std::uint32_t off) const;
     std::uint16_t status(std::uint32_t off);
@@ -132,6 +142,7 @@ private:
     Addr mask_;
     Geometry geometry_;
     int bus_width_;
+    std::vector<int> lines_;  // CPU data line -> DQ; empty: straight through
     Machine* m_ = nullptr;
 
     // Snapshot state.

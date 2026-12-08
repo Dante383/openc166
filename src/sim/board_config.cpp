@@ -183,7 +183,7 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
     }
     if (kind == "flash") {
         allow(dev, {"device", "name", "model", "image", "offset", "fill", "mask", "bus_width", "program_us",
-                    "sector_erase_ms", "chip_erase_ms"});
+                    "sector_erase_ms", "chip_erase_ms", "data_lines"});
         const Value* model = dev.find("model");
         if (!model) fail(dev, "a flash needs \"model\" (am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
         auto geometry = Flash::model(lower(model->as_string()));
@@ -200,6 +200,15 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
         if (const Value* t = dev.find("program_us")) flash->program_us = t->as_number();
         if (const Value* t = dev.find("sector_erase_ms")) flash->sector_erase_ms = t->as_number();
         if (const Value* t = dev.find("chip_erase_ms")) flash->chip_erase_ms = t->as_number();
+        if (const Value* dl = dev.find("data_lines")) {
+            std::vector<int> lines;
+            for (const Value& x : dl->as_array()) lines.push_back(static_cast<int>(number(x)));
+            try {
+                flash->set_data_lines(lines);
+            } catch (const std::invalid_argument& e) {
+                fail(*dl, e.what());
+            }
+        }
         return flash;
     }
     if (kind == "latch") {
@@ -275,8 +284,22 @@ BoardConfig load_board(std::string_view text, const BoardSource& src, const std:
             allow(*css, {"cs0", "cs1", "cs2", "cs3", "cs4"});
             for (const auto& [key, dev] : css->as_object()) {
                 const int cs = key[2] - '0';
-                if (dev.is_null()) continue;
+                if (dev.is_null() || dev.find("same_as")) continue;
                 b.chip_selects[static_cast<std::size_t>(cs)] = make_device(key, dev, src);
+            }
+            // {"same_as": "cs0"}: the device of another chip select, reached
+            // through this one as well (one chip, two address windows).
+            for (const auto& [key, dev] : css->as_object()) {
+                const Value* same = dev.is_null() ? nullptr : dev.find("same_as");
+                if (!same) continue;
+                allow(dev, {"same_as"});
+                const std::string other = lower(same->as_string());
+                if (other.size() != 3 || other.compare(0, 2, "cs") != 0 || other[2] < '0' || other[2] > '4' ||
+                    other == key)
+                    fail(*same, "same_as names another chip select (cs0..cs4)");
+                const auto& target = b.chip_selects[static_cast<std::size_t>(other[2] - '0')];
+                if (!target) fail(*same, other + " has no device of its own");
+                b.chip_selects[static_cast<std::size_t>(key[2] - '0')] = target;
             }
         }
         if (const Value* in = root.find("inputs")) {

@@ -87,6 +87,34 @@ std::uint32_t Flash::command_address(Addr a) const {
     return (bus_width_ == 16 ? off >> 1 : off) & 0x7FF;
 }
 
+void Flash::set_data_lines(const std::vector<int>& lines) {
+    if (static_cast<int>(lines.size()) != bus_width_)
+        throw std::invalid_argument("data_lines needs one entry per data line (" + std::to_string(bus_width_) + ")");
+    std::uint32_t seen = 0;
+    for (int dq : lines) {
+        if (dq < 0 || dq >= bus_width_ || ((seen >> dq) & 1))
+            throw std::invalid_argument("data_lines must be a permutation of 0.." + std::to_string(bus_width_ - 1));
+        seen |= 1u << dq;
+    }
+    lines_ = lines;
+}
+
+std::uint16_t Flash::to_chip(std::uint16_t v) const {
+    if (lines_.empty()) return v;
+    std::uint16_t r = 0;
+    for (std::size_t i = 0; i < lines_.size(); ++i)
+        if ((v >> i) & 1) r = static_cast<std::uint16_t>(r | (1u << lines_[i]));
+    return r;
+}
+
+std::uint16_t Flash::from_chip(std::uint16_t v) const {
+    if (lines_.empty()) return v;
+    std::uint16_t r = 0;
+    for (std::size_t i = 0; i < lines_.size(); ++i)
+        if ((v >> lines_[i]) & 1) r = static_cast<std::uint16_t>(r | (1u << i));
+    return r;
+}
+
 int Flash::sector_of(std::uint32_t off) const {
     for (std::size_t i = 0; i < geometry_.sectors.size(); ++i)
         if (off >= geometry_.sectors[i].first && off < geometry_.sectors[i].first + geometry_.sectors[i].second)
@@ -105,24 +133,29 @@ std::uint16_t Flash::status(std::uint32_t off) {
     toggle_ ^= 1;
     std::uint16_t s = 0;
     if (op_ == Op::Program) {
-        s = static_cast<std::uint16_t>(~op_data_ & 0x80);  // DQ7: the complement of the data
+        // DQ7: the complement of the data (as the chip sees it).
+        s = static_cast<std::uint16_t>(~to_chip(op_data_) & 0x80);
     } else {
-        s = 0x08;  // DQ7 = 0, DQ3: the erase has started
+        // DQ7 = 0; DQ3: the erase has started (0 in the window for more
+        // sectors after a sector erase command).
+        s = state_ == State::Busy ? 0x08 : 0x00;
         const int sec = sector_of(off);
         const bool erasing = op_ == Op::EraseChip || (sec >= 0 && ((erase_mask_ >> sec) & 1));
         if (erasing && toggle_) s |= 0x04;  // DQ2 toggles in a sector being erased
     }
     if (toggle_) s |= 0x40;  // DQ6
-    return s;
+    return from_chip(s);
 }
 
 std::uint16_t Flash::read16(Addr a) {
     const std::uint32_t off = offset(a);
-    if (state_ == State::Busy) return status(off);
+    // The status from the first erase command on: in the time-out window
+    // for more sectors as well as while the chip works.
+    if (state_ == State::Busy || state_ == State::EraseSectors) return status(off);
     if (state_ == State::Autoselect) {
         switch (command_address(a) & 0xFF) {
-        case 0x00: return geometry_.manufacturer;
-        case 0x01: return geometry_.device;
+        case 0x00: return from_chip(geometry_.manufacturer);
+        case 0x01: return from_chip(geometry_.device);
         case 0x02: return 0;  // sector not protected
         default: return 0;
         }
@@ -163,7 +196,8 @@ void Flash::write16(Addr a, std::uint16_t v) { command(a, v); }
 
 void Flash::command(Addr a, std::uint16_t v) {
     const std::uint32_t ca = command_address(a);
-    const std::uint8_t c = static_cast<std::uint8_t>(v);
+    // The command as the chip sees it; program data (v) stays as written.
+    const std::uint8_t c = static_cast<std::uint8_t>(to_chip(v));
     const bool unlock1 = ca == (bus_width_ == 16 ? 0x555u : 0xAAAu) && c == 0xAA;
     const bool unlock2 = ca == (bus_width_ == 16 ? 0x2AAu : 0x555u) && c == 0x55;
     const bool cmd_addr = ca == (bus_width_ == 16 ? 0x555u : 0xAAAu);
@@ -202,7 +236,7 @@ void Flash::command(Addr a, std::uint16_t v) {
         const std::uint32_t off = offset(a) & (bus_width_ == 16 ? ~1u : ~0u);
         op_ = Op::Program;
         op_offset_ = off;
-        op_data_ = bus_width_ == 16 ? v : c;
+        op_data_ = bus_width_ == 16 ? v : static_cast<std::uint8_t>(v);
         state_ = State::Busy;
         resume_ = State::Read;
         m_->schedule(*this, cycles(program_us * 1e-6), 0);

@@ -6,6 +6,7 @@
 #include "sim/boards.hpp"
 #include "sim/peripherals.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -41,7 +42,7 @@ TEST_CASE("boards: the built-in 5WY19 file") {
     CHECK(dynamic_cast<Flash*>(cfg.board.chip_selects[0].get()) != nullptr);
     CHECK(dynamic_cast<Ram*>(cfg.board.chip_selects[2].get()) != nullptr);
     CHECK(dynamic_cast<Latch*>(cfg.board.chip_selects[3].get()) != nullptr);
-    CHECK(cfg.board.chip_selects[1] == nullptr);
+    CHECK(cfg.board.chip_selects[1] == cfg.board.chip_selects[0]);  // the flash again
     CHECK(cfg.adc.at(1) == 0x2A0);
     CHECK(cfg.serial_echo == true);
     auto m = machine(cfg);
@@ -114,6 +115,9 @@ TEST_CASE("flash: autoselect, program and status polling") {
     auto m = machine(cfg);
     auto* flash = dynamic_cast<Flash*>(m->board().chip_selects[0].get());
     REQUIRE(flash);
+    // The commands as the chip sees them (the 5WY19's data line map is
+    // tested on its own).
+    flash->set_data_lines({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     // The unlock cycles are word addresses 555H and 2AAH: bytes 0AAAH, 0554H.
     auto unlock = [&](std::uint16_t cmd) {
         m->write16(0xAAA, 0xAA);
@@ -157,6 +161,9 @@ TEST_CASE("flash: sector and chip erase, snapshots") {
     auto m = machine(cfg);
     auto* flash = dynamic_cast<Flash*>(m->board().chip_selects[0].get());
     flash->sector_erase_ms = 1;  // keep the test quick
+    // The commands as the chip sees them (the 5WY19's data line map is
+    // tested on its own).
+    flash->set_data_lines({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
     const Snapshot before = m->save();
     auto erase_setup = [&] {
         m->write16(0xAAA, 0xAA);
@@ -170,6 +177,13 @@ TEST_CASE("flash: sector and chip erase, snapshots") {
     m->write16(0x4000, 0x30);
     m->write16(0x8000, 0x30);
     CHECK(!flash->busy());  // within the 50 us window more sectors may follow
+    // Reads give the status already: DQ7 = 0, DQ3 = 0 (not started), DQ2
+    // toggling in the sectors to erase.
+    {
+        const std::uint16_t a = m->read16(0x4000), b = m->read16(0x4000);
+        CHECK((a & 0x88) == 0);
+        CHECK(((a ^ b) & 0x44) == 0x44);
+    }
     for (int i = 0; i < 10000 && !flash->busy(); ++i) m->run(10);
     CHECK(flash->busy());
     CHECK((m->read16(0x4000) & 0x08) == 0x08);  // DQ3: erasing
@@ -256,4 +270,94 @@ TEST_CASE("flash: the Am29F800BB and BT (1 MB)") {
         CHECK(!flash->busy());
         if (std::string(model) == "am29f800bb") CHECK(m->read16(0xFFFFE) == 0xFFFF);
     }
+}
+
+TEST_CASE("flash: the 5WY19's second window (CS1) and data line map") {
+    // What the boot loader's flash driver does: commands through CS1 at the
+    // flash address + 100000H with the board's data lines (AAH arrives as
+    // 2244H, 55H as 8811H, 80H as 0040H, 30H as 0005H, A0H as 0044H), and
+    // polling through CS0: DQ7 is bit 6, DQ5 bit 2.
+    std::vector<std::uint8_t> image(0x80000, 0x00);
+    BoardConfig cfg = load_board("5wy19", image);
+    auto m = machine(cfg);
+    auto* flash = dynamic_cast<Flash*>(m->board().chip_selects[0].get());
+    REQUIRE(flash);
+    CHECK(m->board().chip_selects[1].get() == flash);
+    flash->sector_erase_ms = 1;
+    m->sfr_set(reg::ADDRSEL1, 0x1008);  // 1 MB at 100000H
+    m->sfr_set(reg::BUSCON1, 0x0400);   // BUSACT1
+    auto unlock = [&] {
+        m->write16(0x10AAAA, 0x2244);
+        m->write16(0x105554, 0x8811);
+    };
+    // Autoselect (90H: bits 4 and 7 -> D0 and D6 = 0041H): the IDs come back
+    // through the same map.
+    unlock();
+    m->write16(0x10AAAA, 0x0041);
+    const std::uint16_t manufacturer = m->read16(0x0);
+    m->write16(0x10AAAA, 0x0055);  // F0H: reset
+    CHECK(manufacturer != 0x0001);   // AMD's 0001H, on other lines
+    CHECK(m->read16(0x0) == 0x0000);
+
+    // Sector erase of 20000H (64 KB) through CS1.
+    unlock();
+    m->write16(0x10AAAA, 0x0040);
+    unlock();
+    m->write16(0x120000, 0x0005);
+    for (int i = 0; i < 1000 && !flash->busy(); ++i) m->run(10);
+    REQUIRE(flash->busy());
+    CHECK((m->read16(0x20000) & 0x40) == 0);  // DQ7 = 0 while erasing
+    CHECK((m->read16(0x20000) & 0x04) == 0);  // DQ5: no time-out
+    CHECK(m->unmodelled().empty());
+    for (int i = 0; i < 100000 && flash->busy(); ++i) m->run(10);
+    REQUIRE(!flash->busy());
+    CHECK(m->read16(0x20000) == 0xFFFF);
+    CHECK(m->read16(0x2FFFE) == 0xFFFF);
+    CHECK(m->read16(0x1FFFE) == 0x0000);
+    CHECK(m->read16(0x30000) == 0x0000);
+    CHECK(m->read16(0x120000) == 0xFFFF);  // the same chip through CS1
+
+    // Program a word through CS1: DQ7 polls as bit 6 of the data's
+    // complement, and the data reads back as written through both windows.
+    for (std::uint16_t data : {std::uint16_t(0x1234), std::uint16_t(0xBFC3)}) {
+        CAPTURE(data);
+        const Addr at = data == 0x1234 ? 0x20010 : 0x20012;
+        unlock();
+        m->write16(0x10AAAA, 0x0044);
+        m->write16(0x100000 + at, data);
+        REQUIRE(flash->busy());
+        CHECK((m->read16(at) & 0x40) == (~data & 0x40));
+        for (int i = 0; i < 1000 && flash->busy(); ++i) m->run(10);
+        CHECK(m->read16(at) == data);
+        CHECK(m->read16(0x100000 + at) == data);
+        CHECK((m->read16(at) & 0x40) == (data & 0x40));  // DQ7 = the data once done
+    }
+    // Programming only clears bits.
+    unlock();
+    m->write16(0x10AAAA, 0x0044);
+    m->write16(0x120010, 0xFF0F);
+    for (int i = 0; i < 1000 && flash->busy(); ++i) m->run(10);
+    CHECK(m->read16(0x20010) == 0x1204);
+    CHECK(m->unmodelled().empty());
+}
+
+TEST_CASE("boards: same_as and data_lines") {
+    BoardConfig cfg = load_board(R"({"chip": "c167cr", "chip_selects": {
+        "cs1": {"same_as": "cs0"},
+        "cs0": {"device": "ram", "size": "64K"}}})", BoardSource{});
+    CHECK(cfg.board.chip_selects[1] == cfg.board.chip_selects[0]);
+    auto m = machine(cfg);
+    // One device, attached (reset, saved) once.
+    CHECK(std::count(m->devices().begin(), m->devices().end(), cfg.board.chip_selects[0]) == 1);
+    CHECK(error_of(R"({"chip": "c167cr", "chip_selects": {"cs1": {"same_as": "cs2"}}})")
+              .find("cs2 has no device") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c167cr", "chip_selects": {"cs1": {"same_as": "cs1"}}})")
+              .find("another chip select") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c167cr", "chip_selects": {"cs1": {"same_as": "cs0", "size": 4}}})") != "");
+    CHECK(error_of(R"({"chip": "c167cr", "chip_selects": {"cs0": {"device": "flash", "model": "am29f400bb",
+        "data_lines": [0, 1, 2]}}})")
+              .find("one entry per data line") != std::string::npos);
+    CHECK(error_of(R"({"chip": "c167cr", "chip_selects": {"cs0": {"device": "flash", "model": "am29f400bb",
+        "data_lines": [0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}}})")
+              .find("permutation") != std::string::npos);
 }

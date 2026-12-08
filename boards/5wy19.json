@@ -12,7 +12,18 @@
   "clock_hz": "24MHz",
   "chip_selects": {
     // Only A0..A18 reach the flash, so it appears at 0 and at 80000H.
-    "cs0": { "device": "flash", "name": "flash", "model": "am29f400bb", "image": "$IMAGE", "mask": "0x7FFFF" },
+    // The data lines reach the chip in another order: the flash driver
+    // writes AAH as 2244H, 55H as 8811H, 80H as 0040H, 30H as 0005H, A0H as
+    // 0044H and F0H as 0055H, and polls DQ7 as bit 6 and DQ5 as bit 2. That
+    // fixes D0, D2, D4 and D6 (DQ4-DQ7) and which pair D9/D13 and D11/D15
+    // drive (DQ1/DQ3, DQ0/DQ2); the order within the pairs and the high
+    // byte (D1, D3, D5, D7, D8, D10, D12, D14 to DQ8-DQ15) are a guess.
+    // Data reads back as written either way.
+    "cs0": { "device": "flash", "name": "flash", "model": "am29f400bb", "image": "$IMAGE", "mask": "0x7FFFF",
+             "data_lines": [4, 8, 5, 9, 6, 10, 7, 11, 12, 1, 13, 0, 14, 3, 15, 2] },
+    // The boot loader programs the same chip through CS1 (ADDRSEL1 = 1008H:
+    // 100000H, 1 MB), at the flash address + 100000H.
+    "cs1": { "same_as": "cs0" },
     // The startup code maps CS2 at 90000H just long enough to test RAM there
     // and reports an error unless RAM answers. The chip size is not known.
     "cs2": { "device": "ram", "name": "ram", "size": "64K" },

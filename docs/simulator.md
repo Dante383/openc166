@@ -196,8 +196,19 @@ functions for both, and code runs from it only with a `peek`.
   while (`ADDRSEL2 = 0504H`). In normal running 90000H..9FFFFH is flash
   (the calibration), as the Ghidra project maps it. The chip size is
   unknown; the model has 64 KB.
-- `ADDRSEL1 = 1008H` (1 MB at 100000H) and `ADDRSEL4 = 0FFE0H` (4 KB at
-  0FFE000H) are programmed but no access to them has been seen yet.
+- `ADDRSEL1 = 1008H` (1 MB at 100000H) is the flash again: the boot
+  loader's RAM flash driver (in XRAM at 0C000H) writes its commands through
+  CS1 at the flash address + 100000H and polls the status through CS0.
+  The model is one chip on both chip selects (`same_as`).
+- The flash's data lines are not wired in order. The driver writes AAH as
+  2244H, 55H as 8811H, 80H as 0040H, 30H as 0005H, A0H as 0044H and F0H
+  as 0055H, and polls DQ7 as bit 6 and DQ5 as bit 2. That fixes D0, D2, D4,
+  D6 (DQ4..DQ7) and which pair of DQ lines D9/D13 (DQ1/DQ3) and D11/D15
+  (DQ0/DQ2) drive; the rest of `data_lines` in `5wy19.json` is a guess,
+  which nothing the firmware does depends on. A whole KWP programming
+  session (erase, download, transfer, exit) runs on the model.
+- `ADDRSEL4 = 0FFE0H` (4 KB at 0FFE000H) is programmed but no access to it
+  has been seen yet.
 
 ## What the core models, and how closely
 

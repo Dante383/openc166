@@ -127,6 +127,11 @@ The address a device sees is masked with `mask`, which is the size rounded
 up to a power of two less one unless given. A smaller mask than the address
 range makes the device appear several times (mirrors).
 
+A chip select may reach the device of another one instead of its own:
+`"cs1": { "same_as": "cs0" }`. The device is then one chip seen through two
+windows (as the 5WY19's flash, read through CS0 and programmed through
+CS1); it keeps one state and is reset and saved once.
+
 ### rom
 
 Read-only memory. Writes are reported as unmodelled.
@@ -157,9 +162,15 @@ An AMD-style flash chip with its command set:
 - program (A0H): bits only go from 1 to 0;
 - sector erase (80H, 30H) with the 50 µs window for more sectors, and chip
   erase (80H, 10H);
-- status polling while the chip works: DQ7 (the complement of the data
-  bit while programming, 0 while erasing), DQ6 toggling, DQ3 (the erase has
-  started), DQ2 toggling in the sectors being erased.
+- status polling while the chip works, and from the first sector erase
+  command on (the window for more sectors included): DQ7 (the complement
+  of the data bit while programming, 0 while erasing), DQ6 toggling, DQ3
+  (the erase has started; 0 in the window), DQ2 toggling in the sectors
+  being erased;
+- the board's data line order (`data_lines`): where the CPU's data lines
+  reach the chip in another order, commands, IDs and status bits go
+  through that map. Data goes through the same lines both ways, so it
+  reads back as written and the image is what the CPU reads.
 
 | Model | Device ID (word mode) | Sectors, from address 0 |
 |---|---|---|
@@ -181,6 +192,7 @@ limit exceeded).
 | `model` | **required**: `am29f400bb` or `am29f400bt` (512 KB), `am29f800bb` or `am29f800bt` (1 MB, as in Bosch ME7.x); `bb`/`bt` = bottom or top boot block |
 | `image`, `offset`, `fill`, `mask` | as for `rom`; the size is the chip's |
 | `bus_width` | 16 (default) or 8 |
+| `data_lines` | for each CPU data line D0, D1, ..., the chip's DQ line it is wired to (a permutation; default straight through) |
 | `program_us` | time to program a word; default 12 |
 | `sector_erase_ms` | per sector; default 1000 |
 | `chip_erase_ms` | default 8000 |
