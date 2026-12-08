@@ -756,6 +756,8 @@ private:
     };
     void classify_fast(CachedInsn& c);
     Stop step_inline();
+    bool burst_ready() const;
+    Stop run_burst(std::uint64_t limit);
     Stop step_generic(const dis::Insn* insn);
     // The handlers (CachedInsn::fn) run c's instruction if every operand is
     // on the simple path (internal RAM registers, memory outside the SFRs,
@@ -780,6 +782,7 @@ private:
     // their bytes are compared with memory before their first use.
     std::uint32_t load_epoch_ = 1;
     dis::Insn fetch_scratch_;  // step()'s instruction when it is not cached
+    static constexpr std::size_t kDecodeCacheSize = 1 << 16;  // entries, a power of two
     std::vector<CachedInsn> decode_cache_;
     // Dropping every cached instruction is a new generation, not a pass over
     // the cache: poke() and load() did that pass each time (about 0.4 ms),

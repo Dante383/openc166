@@ -137,9 +137,9 @@ Result measure(Make make, std::uint64_t n, int repeat, bool slow, Driver driver 
 }
 
 void report(const std::string& name, const Result& r, double clock_hz) {
-    const double mips = r.instructions / r.seconds / 1e6;
+    const double mips = static_cast<double>(r.instructions) / r.seconds / 1e6;
     // Simulated time against host time (as Machine::seconds()).
-    const double sim_seconds = clock_hz > 0 ? r.cycles / clock_hz : 0;
+    const double sim_seconds = clock_hz > 0 ? static_cast<double>(r.cycles) / clock_hz : 0;
     std::printf("%-30s %10llu insns %8.3f s %8.2f MIPS %7.2fx real time%s\n", name.c_str(),
                 static_cast<unsigned long long>(r.instructions), r.seconds, mips,
                 sim_seconds > 0 ? sim_seconds / r.seconds : 0.0,

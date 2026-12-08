@@ -19,8 +19,6 @@ std::string hexaddr(Addr a) {
     return std::string(buf[0] >= 'A' ? "0" : "") + buf;
 }
 
-constexpr std::size_t kDecodeCache = 1 << 16;
-
 // "SFR S0TBUF (0FEB0H)" or "ESFR 0F0C0H" for the unmodelled-access log.
 std::string sfr_label(Addr a) {
     std::string name = dis::c167_names().sfr(a, false);
@@ -158,7 +156,7 @@ void Machine::watchdog_schedule() {
 // ---- Construction and reset -----------------------------------------------
 
 Machine::Machine(Board board) : board_(std::move(board)), iram_(0x1000, 0) {
-    decode_cache_.resize(kDecodeCache);
+    decode_cache_.resize(kDecodeCacheSize);
     code_blocks_.assign(1u << 16, 0);
     map_cache_.resize(1u << 16);
     map_cacheable_ = true;
@@ -544,9 +542,9 @@ void Machine::write8_bus(Addr a, std::uint8_t v) {
     a &= 0xFFFFFF;
     const std::uint8_t old = on_access ? peek8(a) : 0;
     bus_write8(a, v);
-    CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCache];
+    CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCacheSize];
     if (c.addr == (a & ~1u)) c.valid = false;
-    CachedInsn& c2 = decode_cache_[((a >> 1) - 1) % kDecodeCache];
+    CachedInsn& c2 = decode_cache_[((a >> 1) - 1) % kDecodeCacheSize];
     if (c2.addr == (a & ~1u) - 2) c2.valid = false;
     if (on_access) on_access({AccessKind::Write, a, 1, v, old});
 }
@@ -559,7 +557,7 @@ void Machine::write16_bus(Addr a, std::uint16_t v) {
     } else {
         bus_write16(a, v);
         for (Addr x : {a, a - 2, a + 2}) {
-            CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCache];
+            CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCacheSize];
             if (c.addr == (x & ~1u)) c.valid = false;
         }
     }
@@ -651,14 +649,14 @@ void Machine::poke(Addr a, const std::uint8_t* data, std::size_t size) {
 void Machine::invalidate_range(Addr a, std::size_t size) {
     if (size == 0) return;
     a &= 0xFFFFFF;
-    if (size > 2 * kDecodeCache) return drop_decode_cache();
+    if (size > 2 * kDecodeCacheSize) return drop_decode_cache();
     const Addr end = a + static_cast<Addr>(size);  // exclusive
     if (a <= 0xFFFF && end > 0xF000) {
         const bool sfr = (a < 0xF200) || (end > 0xFE00);
         if (sfr) return drop_decode_cache();
     }
     auto forget = [&](Addr x) {
-        CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCache];
+        CachedInsn& c = decode_cache_[(x >> 1) % kDecodeCacheSize];
         if (c.addr == x) c.valid = false;
     };
     for (Addr x = (a >= 4 ? a - 3 : 0) & ~1u; x < end;) {
@@ -952,7 +950,7 @@ std::optional<dis::Insn> Machine::decode_at(Addr a) {
 
 const dis::Insn* Machine::fetch_insn(Addr a, dis::Insn& scratch) {
     a &= 0xFFFFFF;
-    CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCache];
+    CachedInsn& c = decode_cache_[(a >> 1) % kDecodeCacheSize];
     const bool hit = c.valid && c.gen == code_gen_ && c.addr == a;
     if (hit && c.epoch == load_epoch_) return &c.insn;
     std::uint8_t b[4];

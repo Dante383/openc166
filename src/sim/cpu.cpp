@@ -1240,7 +1240,7 @@ Stop Machine::step() { return step_inline(); }
     }
     const dis::Insn* insn;
     // The decode cache's hit, inline; fetch_insn for the rest.
-    const CachedInsn& c = decode_cache_[(cur_pc_ >> 1) & (decode_cache_.size() - 1)];
+    const CachedInsn& c = decode_cache_[(cur_pc_ >> 1) & (kDecodeCacheSize - 1)];
     if (c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)
         insn = &c.insn;
     else
@@ -1312,8 +1312,59 @@ Stop Machine::step() { return step_inline(); }
     return stop_pending_;
 }
 
+// Whether run_burst() may start: nothing that step() checks before an
+// instruction applies. A pending interrupt request may be waiting, as long
+// as it cannot be taken now for PSW (IEN, ILVL): the fast forms write no
+// IC register and only the flags of PSW, so that holds until irq_dirty_.
+bool Machine::burst_ready() const {
+    if (stop_requested_ || pwrdn_ || pending_traps_ || idle_ || irq_dirty_ || !fast_path || on_fetch || on_access)
+        return false;
+    if (irq_best_ >= 0) {
+        const std::uint16_t p = sfr_get(reg::PSW);
+        if ((p & static_cast<std::uint16_t>(Psw::IEN)) && (irq_best_level_ >> 2) > (p >> 12)) return false;
+    }
+    return true;
+}
+
+// Runs decode-cached fast forms back to back, up to instruction 'limit',
+// as step() runs them, without its checks for what no fast form changes.
+// Returns a stop, or Stop::None when the next instruction needs step():
+// the limit, a cache miss, a form or operand off the fast path, or a
+// trap, stop request, interrupt request or hook from the last one. An
+// interrupt that only the end of an EXT or ATOMIC sequence lets through
+// (take_interrupt) ends the burst there too.
+Stop Machine::run_burst(std::uint64_t limit) {
+    stop_pending_ = Stop::None;
+    CachedInsn* const cache = decode_cache_.data();
+    const bool irq_waiting = irq_best_ >= 0;
+    while (instructions_ < limit) {
+        cur_pc_ = pc();
+        if (ip_ & 1) break;
+        const CachedInsn& c = cache[(cur_pc_ >> 1) & (kDecodeCacheSize - 1)];
+        if (!(c.fn && c.valid && c.gen == code_gen_ && c.addr == cur_pc_ && c.epoch == load_epoch_)) break;
+        const int extra = c.fn(*this, c);
+        if (extra < 0) break;
+        bool ext_ended = false;
+        if (ext_.left > 0 && --ext_.left == 0) {
+            ext_ = {};
+            ext_ended = true;
+        }
+        ++instructions_;
+        cycles_ += static_cast<std::uint64_t>(c.insn.size + extra);
+        run_events();
+        if (stop_pending_ != Stop::None) return stop_pending_;
+        if (stop_requested_ || pending_traps_ || irq_dirty_ || pwrdn_ || idle_ || on_fetch || on_access) break;
+        if (ext_ended && irq_waiting) break;
+    }
+    return Stop::None;
+}
+
 Stop Machine::run_until(std::uint64_t limit) {
     while (instructions_ < limit) {
+        if (burst_ready()) {
+            if (const Stop s = run_burst(limit); s != Stop::None) return s;
+            if (instructions_ >= limit) break;
+        }
         const Stop s = step_inline();
         if (s != Stop::None) return s;
     }
@@ -1326,7 +1377,14 @@ Stop Machine::run(std::uint64_t max_instructions) {
     // the step limit keeps a CPU that idles forever from looping here.
     const std::uint64_t max_steps = max_instructions ? 4 * max_instructions + 16 : ~std::uint64_t{0};
     for (std::uint64_t steps = 0; instructions_ < end && steps < max_steps; ++steps) {
-        const Stop s = step();
+        if (burst_ready()) {
+            const std::uint64_t before = instructions_;
+            const Stop s = run_burst(end);
+            steps += instructions_ - before;
+            if (s != Stop::None) return s;
+            if (instructions_ >= end) break;
+        }
+        const Stop s = step_inline();
         if (s != Stop::None) return s;
     }
     return Stop::None;
