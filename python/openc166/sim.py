@@ -868,7 +868,9 @@ class Simulator:
         """A frame from another node arrives on the bus of CAN controller
         'controller' (1 or 2) now: can_send(0x7E0, b"\\x02\\x01\\x00", controller=2)
         or can_send(CanFrame(...)). Logged, so reverse execution replays it."""
-        f = frame if isinstance(frame, CanFrame) else CanFrame(frame, bytes(data), **kw)
+        # Any object with CanFrame's fields will do: under "python -m
+        # openc166.sim" this module is loaded twice, with two CanFrame classes.
+        f = CanFrame(frame, bytes(data), **kw) if isinstance(frame, int) else frame
         if len(f.data) > 8 or not 0 <= f.length <= 15:
             raise ValueError("a CAN frame carries at most 8 bytes")
         c = _native.CanFrame()

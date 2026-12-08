@@ -75,6 +75,17 @@ class CanTest(unittest.TestCase):
         (f,) = s.can_receive(1)
         self.assertEqual(str(f), "200#08")
 
+    def test_send_takes_any_frame_like_object(self):
+        # Under "python -m openc166.sim serve" the bridge's CanFrame is not
+        # the Simulator module's CanFrame class.
+        import collections
+
+        Frame = collections.namedtuple("Frame", "id data extended remote dlc length")
+        s = echo_sim()
+        s.can_send(Frame(0x100, b"\x30", False, False, None, 1))
+        s.run_for(0.001)
+        self.assertEqual(s.can_receive(1), [sim.CanFrame(0x200, b"\x31")])
+
     def test_frame_text_and_errors(self):
         self.assertEqual(str(sim.CanFrame(0x7E8, bytes([2, 0x41, 0]))), "7E8#024100")
         self.assertEqual(str(sim.CanFrame(0x18DAF110, b"", extended=True, remote=True, dlc=8)), "18DAF110#R8")
