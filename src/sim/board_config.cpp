@@ -118,7 +118,7 @@ void make_chip(Board& b, const std::string& chip, const Value& where) {
         for (const auto& c : builtin_chips()) list += (list.empty() ? "" : ", ") + c;
         fail(where, "unknown chip '" + chip + "' (expected " + list + ")");
     }
-    add_c167_peripherals(b);
+    add_c167_peripherals(b, chip == "c166");
 }
 
 std::vector<std::uint8_t> read_path(const BoardSource& src, const std::string& name, const Value& where) {

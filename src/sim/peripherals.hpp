@@ -10,6 +10,7 @@
 #include <array>
 #include <functional>
 #include <deque>
+#include <string_view>
 #include <vector>
 
 namespace oc166::sim {
@@ -97,7 +98,9 @@ private:
 // period (mode 3 sets the output on the match and clears it when the timer
 // overflows). Matches are exact events on the clock. Capture modes latch
 // the timer into CCx on an input edge given by input_edge().
-// Double-register compare mode is not modelled.
+// Compare modes 1 and 3 drive the channel's pin through its port latch
+// (P2, P8, P1H, P7), as on the chip. Double-register compare mode is not
+// modelled.
 class Capcom final : public Device {
 public:
     std::string name() const override { return "CAPCOM"; }
@@ -132,6 +135,8 @@ private:
     void schedule_timer_channels(Machine& m, int timer);
     int mode(const Machine& m, int ch) const;   // CCMODx, 0..7
     int timer_of(const Machine& m, int ch) const;  // 0..3
+    bool latch_bit(const Machine& m, int ch) const;
+    void drive(Machine& m, int ch, bool level);
     std::array<Timer, 4> t_{};  // T0, T1, T7, T8
     std::uint32_t outputs_ = 0;
     std::uint32_t matched_this_period_ = 0;  // modes 2 and 3
@@ -233,7 +238,109 @@ private:
     std::uint64_t transfers_ = 0;
 };
 
+// The PWM module: four channels, each with a 16-bit timer PTx counting
+// fCPU or fCPU / 64 (PTIx), a period register PPx and a pulse width PWx
+// with its shadow latch. In edge-aligned mode (PMx = 0) PTx counts 0..PPx
+// and is cleared on the next count; in center-aligned mode it counts up to
+// PPx and back down to 0. At the start of each period (the clear, or 0 in
+// center mode) the shadow takes PWx and PIRx is set, which with PIEx
+// requests the PWM interrupt (PWMIC). The output is high while PTx >= the
+// shadow, XORed with the P7 latch on the pin (P7.0..P7.3, with PENx and
+// DP7). Burst mode (PB01) ANDs channel 1 into channel 0; single-shot mode
+// (PS2, PS3) stops channels 2 and 3 after one period.
+class Pwm final : public Device {
+public:
+    std::string name() const override { return "PWM"; }
+    std::uint8_t read8(Addr) override { return 0xFF; }
+    void write8(Addr, std::uint8_t) override {}
+    void attach(Machine& m) override;
+    void reset(bool power_on) override;
+    void save(StateWriter& w) const override;
+    void load(StateReader& r) override;
+    void event(Machine& m, std::uint32_t tag) override;
+
+    // PTx of channel 0..3 now.
+    std::uint16_t value(const Machine& m, int ch) const;
+    // The channel's output before the P7 latch and PENx: high while PTx >=
+    // the shadow of PWx (burst mode included for channel 0).
+    bool output(const Machine& m, int ch) const;
+    // The shadow latch of PWx.
+    std::uint16_t shadow(int ch) const { return ch_[static_cast<std::size_t>(ch)].shadow; }
+    // Periods completed so far on channel 'ch'.
+    std::uint64_t periods(int ch) const { return ch_[static_cast<std::size_t>(ch)].periods; }
+
+private:
+    struct Channel {
+        std::uint16_t base = 0;   // PTx at base_cycle
+        std::uint64_t base_cycle = 0;
+        bool running = false;
+        bool down = false;        // center mode, counting down
+        bool center = false;
+        int shift = 0;            // 0 or 6: fCPU or fCPU / 64
+        std::uint16_t shadow = 0;
+        std::uint64_t periods = 0;
+    };
+    bool raw_output(const Machine& m, int ch) const;
+    void rebase(Machine& m, int ch);
+    void configure(Machine& m, int ch);
+    void schedule_next(Machine& m, int ch);
+    void period_start(Machine& m, int ch);
+    std::array<Channel, 4> ch_{};
+};
+
+// The parallel ports P0L..P8: each pin reads its external level as an
+// input (DPx = 0) and its output latch as an output, except that an
+// open-drain output (ODPx) holding 1 reads the external level, which may
+// pull it low. P5 is input only. Pins the peripherals drive are shown on
+// pin(): the PWM outputs on P7.0..P7.3 (PWM XOR the latch). CAPCOM compare
+// modes 1 and 3 drive their pins through the port latch, as on the chip.
+// An external level that changes on a CAPCOM pin (CC0IO..CC15IO on P2,
+// CC16IO..CC23IO on P8, CC24IO..CC27IO on P1H.4..7, CC28IO..CC31IO on
+// P7.4..7) is an edge for its capture mode.
+//
+// External levels are inputs from outside the chip: they survive CPU
+// resets, are part of snapshots, and are 0 until a board file or script
+// sets them.
+class Ports final : public Device {
+public:
+    struct Port {
+        const char* name;
+        Addr data;    // Px
+        Addr dir;     // DPx, 0 for an input-only port
+        Addr odp;     // ODPx, 0 if none
+        std::uint16_t mask;  // the pins that exist
+    };
+    // c166: the C166's ports (P0..P5) instead of the C167's.
+    explicit Ports(bool c166 = false);
+
+    std::string name() const override { return "ports"; }
+    std::uint8_t read8(Addr) override { return 0xFF; }
+    void write8(Addr, std::uint8_t) override {}
+    void attach(Machine& m) override;
+    void reset(bool power_on) override;
+    void save(StateWriter& w) const override;
+    void load(StateReader& r) override;
+
+    const std::vector<Port>& ports() const { return ports_; }
+    // The index of port "P2", "p1h", ...; -1 if there is no such port.
+    int find(std::string_view name) const;
+    // Sets the external level of the pins in 'mask' of port 'port'.
+    void set_input(Machine& m, int port, std::uint16_t value, std::uint16_t mask = 0xFFFF);
+    std::uint16_t input(int port) const { return inputs_.at(static_cast<std::size_t>(port)); }
+    // What the pins of 'port' are now: driven outputs, PWM, or the external
+    // level.
+    std::uint16_t pins(const Machine& m, int port) const;
+    // What the CPU reads from Px.
+    std::uint16_t read(const Machine& m, int port) const;
+
+private:
+    std::vector<Port> ports_;
+    std::vector<std::uint16_t> inputs_;
+    bool inputs_initialised_ = false;
+};
+
 // The peripherals above, added to a board with the C167's addresses.
-void add_c167_peripherals(Board& b);
+// 'c166' leaves out what the C166 lacks (PWM, ports P6..P8).
+void add_c167_peripherals(Board& b, bool c166 = false);
 
 }  // namespace oc166::sim

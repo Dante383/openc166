@@ -354,3 +354,142 @@ TEST_CASE("ADC: the inputs are outside the chip and survive a reset") {
         CHECK(adc->input(5) == 0x2FF);
     }
 }
+
+TEST_CASE("PWM: edge-aligned period, output, shadow and interrupt") {
+    auto m = idle_machine();
+    auto* pwm = m->find_device<Pwm>();
+    REQUIRE(pwm);
+    m->write16(0xF038, 99);      // PP0: a period of 100 clocks
+    m->write16(0xFE30, 25);      // PW0: straight to the shadow while stopped
+    CHECK(pwm->shadow(0) == 25);
+    m->write16(0xFF30, 0x0001);  // PWMCON0: PTR0, fCPU
+    const std::uint64_t start = m->cycles();
+    m->run(10);
+    const std::uint16_t pt = m->sfr_peek(0xF030);
+    CHECK(pt == (m->cycles() - start) % 100);
+    CHECK(pwm->output(*m, 0) == (pt >= 25));
+    // A new width waits for the next period.
+    m->write16(0xFE30, 50);
+    CHECK(pwm->shadow(0) == 25);
+    while (m->cycles() < start + 1050) m->step();
+    CHECK(pwm->periods(0) == 10);
+    CHECK(pwm->shadow(0) == 50);
+    CHECK((m->sfr_get(0xFF30) & 0x1000) != 0);  // PIR0
+    CHECK((m->sfr_get(0xF17E) & 0x80) == 0);    // no PIE0: no request
+    // With PIE0 the next period requests the PWM interrupt.
+    m->write16(0xFF30, 0x0101);
+    while (m->cycles() < start + 1150) m->step();
+    CHECK((m->sfr_get(0xF17E) & 0x80) != 0);  // PWMIR
+}
+
+TEST_CASE("PWM: fCPU / 64, center-aligned and single-shot modes") {
+    auto m = idle_machine();
+    auto* pwm = m->find_device<Pwm>();
+    // Channel 1, center-aligned, PP1 = 9: 0..9 up, 9..0 down, 20 clocks.
+    m->write16(0xF03A, 9);
+    m->write16(0xFF32, 0x0020);  // PWMCON1: PM1
+    m->write16(0xFF30, 0x0022);  // PTR1, PTI1: fCPU / 64
+    const std::uint64_t start = m->cycles();
+    for (int i = 0; i < 400; ++i) {
+        m->step();
+        const std::uint64_t k = ((m->cycles() - start) >> 6) % 20;
+        const std::uint16_t want = static_cast<std::uint16_t>(k <= 9 ? k : 19 - k);
+        if (m->sfr_peek(0xF032) != want) {
+            CHECK(m->sfr_peek(0xF032) == want);
+            break;
+        }
+    }
+    CHECK(pwm->periods(1) == (m->cycles() - start) / (20 * 64));
+    // Channel 2 in single-shot mode stops after one period, PTR2 cleared.
+    m->write16(0xF03C, 49);
+    m->write16(0xFF32, 0x4020);  // PS2 too
+    m->write16(0xFF30, static_cast<std::uint16_t>(m->sfr_get(0xFF30) | 0x0004));
+    m->run(200);
+    CHECK(pwm->periods(2) == 1);
+    CHECK((m->sfr_get(0xFF30) & 0x0004) == 0);
+    CHECK(m->sfr_peek(0xF034) == 0);
+}
+
+TEST_CASE("PWM: snapshots keep the channels") {
+    auto m = idle_machine();
+    m->write16(0xF03E, 999);
+    m->write16(0xFE36, 300);
+    m->write16(0xFF30, 0x0008);
+    m->run(700);
+    const auto snap = m->save();
+    const std::uint16_t pt = m->sfr_peek(0xF036);
+    m->run(300);
+    m->load(snap);
+    CHECK(m->sfr_peek(0xF036) == pt);
+}
+
+TEST_CASE("Ports: inputs, outputs and open drain") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    REQUIRE(ports);
+    const int p2 = ports->find("p2");
+    REQUIRE(p2 >= 0);
+    CHECK(ports->find("P9") == -1);
+    m->write16(0xFFC2, 0x00FF);  // DP2: low byte outputs
+    m->write16(0xFFC0, 0x1234);  // P2 latch
+    ports->set_input(*m, p2, 0xABCD);
+    CHECK(m->read16(0xFFC0) == 0xAB34);
+    CHECK(ports->pins(*m, p2) == 0xAB34);
+    // Open drain: a latched 1 lets the outside pull the pin low.
+    m->write16(0xF1C2, 0x0030);  // ODP2.4, ODP2.5 (latch 1 and 1)
+    ports->set_input(*m, p2, 0x0000, 0x0030);
+    CHECK((m->read16(0xFFC0) & 0x30) == 0x00);
+    ports->set_input(*m, p2, 0x0010, 0x0030);
+    CHECK((m->read16(0xFFC0) & 0x30) == 0x10);
+    // P5 is input only.
+    const int p5 = ports->find("P5");
+    ports->set_input(*m, p5, 0x8001);
+    m->write16(0xFFA2, 0x0000);
+    CHECK(m->read16(0xFFA2) == 0x8001);
+    // The inputs are outside the chip: a reset keeps them.
+    m->reset(Machine::ResetKind::Hardware);
+    CHECK(m->read16(0xFFA2) == 0x8001);
+    CHECK(m->read16(0xFFC0) == 0xABDD);  // DP2 is 0 again: all inputs
+}
+
+TEST_CASE("Ports: PWM drives P7.0..P7.3 through the latch") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    auto* pwm = m->find_device<Pwm>();
+    const int p7 = ports->find("P7");
+    m->write16(0xFFD2, 0x0001);  // DP7.0
+    m->write16(0xF038, 99);
+    m->write16(0xFE30, 50);
+    m->write16(0xFF32, 0x0001);  // PEN0
+    m->write16(0xFF30, 0x0001);
+    for (int i = 0; i < 200; ++i) {
+        m->step();
+        CHECK((ports->pins(*m, p7) & 1) == (pwm->output(*m, 0) ? 1 : 0));
+    }
+    m->write16(0xFFD0, 0x0001);  // the latch inverts the output
+    CHECK((ports->pins(*m, p7) & 1) == (pwm->output(*m, 0) ? 0 : 1));
+    CHECK((m->read16(0xFFD0) & 1) == 1);  // the CPU reads the latch
+}
+
+TEST_CASE("Ports: a CAPCOM pin's edge captures, a compare drives the latch") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    const int p2 = ports->find("P2");
+    m->write16(0xFF56, 0x0900);  // CCM2: CC10 captures rising edges, T1
+    m->write16(0xFF50, 0x4000);
+    m->run(1000);
+    ports->set_input(*m, p2, 0x0400, 0x0400);  // P2.10 rises
+    CHECK((m->sfr_get(0xFF8C) & 0x80) != 0);   // CC10IR
+    CHECK(m->sfr_get(0xFE94) == m->find_device<Capcom>()->value(*m, 1));
+    m->sfr_set(0xFF8C, 0);
+    ports->set_input(*m, p2, 0x0400, 0x0400);  // no change: no edge
+    ports->set_input(*m, p2, 0x0000, 0x0400);  // falling: not this mode
+    CHECK((m->sfr_get(0xFF8C) & 0x80) == 0);
+    // CC3 in compare mode 1 toggles P2.3's latch.
+    m->write16(0xFE86, static_cast<std::uint16_t>(m->find_device<Capcom>()->value(*m, 1) + 10));
+    m->write16(0xFFC2, 0x0008);
+    m->write16(0xFF52, 0xD000);  // CCM0: CC3 mode 1, T1
+    m->run(200);
+    CHECK((m->sfr_get(0xFFC0) & 0x0008) != 0);
+    CHECK((ports->pins(*m, p2) & 0x0008) != 0);
+}

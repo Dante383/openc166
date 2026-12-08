@@ -2,6 +2,7 @@
 #include "sim/peripherals.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 namespace oc166::sim {
 
@@ -419,14 +420,37 @@ void Capcom::reset(bool) {
     matched_this_period_ = 0;
 }
 
+// The port latch bit of channel 'ch's pin (CCxIO): P2 for CC0..CC15, P8
+// for CC16..CC23, P1H.4..7 for CC24..CC27, P7.4..7 for CC28..CC31. Compare
+// modes 1 and 3 drive the pin by changing this latch, as on the chip.
+static std::pair<Addr, int> capcom_latch(int ch) {
+    if (ch < 16) return {0xFFC0, ch};
+    if (ch < 24) return {0xFFD4, ch - 16};
+    if (ch < 28) return {0xFF06, ch - 20};
+    return {0xFFD0, ch - 24};
+}
+
+bool Capcom::latch_bit(const Machine& m, int ch) const {
+    const auto [a, bit] = capcom_latch(ch);
+    return (m.sfr_get(a) >> bit) & 1;
+}
+
+void Capcom::drive(Machine& m, int ch, bool level) {
+    const auto [a, bit] = capcom_latch(ch);
+    const std::uint16_t v = m.sfr_get(a);
+    m.sfr_set(a, static_cast<std::uint16_t>(level ? v | (1u << bit) : v & ~(1u << bit)));
+    if (level) outputs_ |= 1u << ch;
+    else outputs_ &= ~(1u << ch);
+}
+
 void Capcom::event(Machine& m, std::uint32_t tag) {
     if (tag & kCompare) {
         const int ch = static_cast<int>(tag & 0x1F);
         const int md = mode(m, ch);
         if (md < 4) return;
         ++matches_[static_cast<std::size_t>(ch)];
-        if (md == 5) outputs_ ^= 1u << ch;
-        if (md == 7) outputs_ |= 1u << ch;
+        if (md == 5) drive(m, ch, !latch_bit(m, ch));
+        if (md == 7) drive(m, ch, true);
         if (md >= 6) matched_this_period_ |= 1u << ch;
         set_ir(m, cc_ic(ch));
         return;
@@ -441,7 +465,7 @@ void Capcom::event(Machine& m, std::uint32_t tag) {
     for (int ch = 0; ch < 32; ++ch) {
         if ((ch < 16) != (i < 2) || timer_of(m, ch) != i) continue;
         matched_this_period_ &= ~(1u << ch);
-        if (mode(m, ch) == 7) outputs_ &= ~(1u << ch);
+        if (mode(m, ch) == 7) drive(m, ch, false);
         // A channel equal to the reload value matches as the timer reloads.
         if (mode(m, ch) >= 4 && m.sfr_get(cc_addr(ch)) == t.base) {
             m.cancel(*this, kCompare | static_cast<std::uint32_t>(ch));
@@ -724,13 +748,321 @@ void Ssc::load(StateReader& r) {
     r.get(transfers_);
 }
 
-void add_c167_peripherals(Board& b) {
+// ---- PWM -------------------------------------------------------------------
+
+namespace {
+constexpr Addr kPt[4] = {0xF030, 0xF032, 0xF034, 0xF036};
+constexpr Addr kPp[4] = {0xF038, 0xF03A, 0xF03C, 0xF03E};
+constexpr Addr kPw[4] = {0xFE30, 0xFE32, 0xFE34, 0xFE36};
+constexpr Addr PWMCON0 = 0xFF30, PWMCON1 = 0xFF32, PWMIC = 0xF17E;
+constexpr std::uint16_t kPb01 = 1u << 12;
+constexpr Addr P7 = 0xFFD0;
+}  // namespace
+
+// The timer's position in its cycle, from 0 at the start of a period: in
+// edge mode 0..PP, in center mode 0..2 PP + 1 (up 0..PP, then down PP..0).
+// A timer above PP (PP was lowered) counts up through FFFFH first.
+std::uint16_t Pwm::value(const Machine& m, int i) const {
+    const Channel& c = ch_[static_cast<std::size_t>(i)];
+    if (!c.running) return c.base;
+    const std::uint64_t pp = m.sfr_get(kPp[i]);
+    std::uint64_t k = (m.cycles() - c.base_cycle) >> c.shift;
+    if (!c.center) {
+        std::uint64_t v = c.base;
+        if (v > pp) {
+            if (v + k <= 0xFFFF) return static_cast<std::uint16_t>(v + k);
+            k -= 0x10000 - v;
+            v = 0;
+        }
+        return static_cast<std::uint16_t>((v + k) % (pp + 1));
+    }
+    const std::uint64_t len = 2 * (pp + 1);
+    const std::uint64_t b = std::min<std::uint64_t>(c.base, pp);
+    const std::uint64_t p = ((c.down ? 2 * pp + 1 - b : b) + k) % len;
+    return static_cast<std::uint16_t>(p <= pp ? p : 2 * pp + 1 - p);
+}
+
+bool Pwm::raw_output(const Machine& m, int i) const {
+    return value(m, i) >= ch_[static_cast<std::size_t>(i)].shadow;
+}
+
+bool Pwm::output(const Machine& m, int i) const {
+    bool v = raw_output(m, i);
+    if (i == 0 && (m.sfr_get(PWMCON1) & kPb01)) v = v && raw_output(m, 1);
+    return v;
+}
+
+void Pwm::rebase(Machine& m, int i) {
+    Channel& c = ch_[static_cast<std::size_t>(i)];
+    if (c.running && c.center) {
+        // Keep the direction: find it from the position in the cycle.
+        const std::uint64_t pp = m.sfr_get(kPp[i]);
+        const std::uint64_t k = (m.cycles() - c.base_cycle) >> c.shift;
+        const std::uint64_t b = std::min<std::uint64_t>(c.base, pp);
+        const std::uint64_t p = ((c.down ? 2 * pp + 1 - b : b) + k) % (2 * (pp + 1));
+        c.down = p > pp;
+    }
+    c.base = value(m, i);
+    if (c.running) c.base_cycle = m.cycles() - ((m.cycles() - c.base_cycle) & ((1ull << c.shift) - 1));
+    else c.base_cycle = m.cycles();
+}
+
+void Pwm::schedule_next(Machine& m, int i) {
+    m.cancel(*this, static_cast<std::uint32_t>(i));
+    const Channel& c = ch_[static_cast<std::size_t>(i)];
+    if (!c.running) return;
+    const std::uint64_t pp = m.sfr_get(kPp[i]);
+    std::uint64_t ticks;
+    if (!c.center) {
+        ticks = c.base <= pp ? pp - c.base + 1 : 0x10000u - c.base + pp + 1;
+    } else {
+        const std::uint64_t b = std::min<std::uint64_t>(c.base, pp);
+        const std::uint64_t p = c.down ? 2 * pp + 1 - b : b;
+        ticks = 2 * (pp + 1) - p;
+    }
+    const std::uint64_t at = c.base_cycle + (ticks << c.shift);
+    m.schedule(*this, at > m.cycles() ? at - m.cycles() : 0, static_cast<std::uint32_t>(i));
+}
+
+void Pwm::configure(Machine& m, int i) {
+    Channel& c = ch_[static_cast<std::size_t>(i)];
+    rebase(m, i);
+    const std::uint16_t con0 = m.sfr_get(PWMCON0), con1 = m.sfr_get(PWMCON1);
+    const bool run = (con0 >> i) & 1;
+    if (run && !c.running) c.base_cycle = m.cycles();
+    c.running = run;
+    c.shift = ((con0 >> (4 + i)) & 1) ? 6 : 0;
+    const bool center = (con1 >> (4 + i)) & 1;
+    if (center != c.center) c.down = false;
+    c.center = center;
+    schedule_next(m, i);
+}
+
+void Pwm::period_start(Machine& m, int i) {
+    Channel& c = ch_[static_cast<std::size_t>(i)];
+    c.shadow = m.sfr_get(kPw[i]);
+    ++c.periods;
+    std::uint16_t con0 = static_cast<std::uint16_t>(m.sfr_get(PWMCON0) | (1u << (12 + i)));
+    // Single-shot mode (PS2, PS3; edge-aligned): the timer stops at 0.
+    if (i >= 2 && !c.center && ((m.sfr_get(PWMCON1) >> (12 + i)) & 1)) {
+        c.running = false;
+        con0 = static_cast<std::uint16_t>(con0 & ~(1u << i));
+    }
+    m.sfr_set(PWMCON0, con0);
+    if ((con0 >> (8 + i)) & 1) set_ir(m, PWMIC);
+}
+
+void Pwm::event(Machine& m, std::uint32_t tag) {
+    const int i = static_cast<int>(tag & 3);
+    Channel& c = ch_[static_cast<std::size_t>(i)];
+    if (!c.running) return;
+    const std::uint64_t pp = m.sfr_get(kPp[i]);
+    std::uint64_t ticks;
+    if (!c.center) {
+        ticks = c.base <= pp ? pp - c.base + 1 : 0x10000u - c.base + pp + 1;
+    } else {
+        const std::uint64_t b = std::min<std::uint64_t>(c.base, pp);
+        ticks = 2 * (pp + 1) - (c.down ? 2 * pp + 1 - b : b);
+    }
+    c.base_cycle += ticks << c.shift;
+    c.base = 0;
+    c.down = false;
+    period_start(m, i);
+    schedule_next(m, i);
+}
+
+void Pwm::attach(Machine& m) {
+    for (int i = 0; i < 4; ++i) {
+        SfrHook t;
+        t.read = [this, i](Machine& mm, Addr, std::uint16_t) { return value(mm, i); };
+        t.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+            Channel& c = ch_[static_cast<std::size_t>(i)];
+            c.base = v;
+            c.base_cycle = mm.cycles();
+            schedule_next(mm, i);
+        };
+        t.peek = [this, i](Machine& mm, Addr) { return value(mm, i); };
+        t.poke = [t](Machine& mm, Addr a, std::uint16_t v) { t.write(mm, a, v, v); };
+        m.set_hook(kPt[i], t);
+        // A new period: the count so far was against the old one.
+        SfrHook pp;
+        pp.write = [this, i](Machine& mm, Addr a, std::uint16_t old, std::uint16_t v) {
+            mm.sfr_set(a, old);
+            rebase(mm, i);
+            mm.sfr_set(a, v);
+            schedule_next(mm, i);
+        };
+        pp.poke = [this, i](Machine& mm, Addr, std::uint16_t) { schedule_next(mm, i); };
+        m.set_hook(kPp[i], pp);
+        // PWx goes straight to the shadow while the timer stands.
+        SfrHook pw;
+        pw.write = [this, i](Machine&, Addr, std::uint16_t, std::uint16_t v) {
+            Channel& c = ch_[static_cast<std::size_t>(i)];
+            if (!c.running) c.shadow = v;
+        };
+        pw.poke = [pw](Machine& mm, Addr a, std::uint16_t v) { pw.write(mm, a, v, v); };
+        m.set_hook(kPw[i], pw);
+    }
+    SfrHook con0;
+    con0.write = [this](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
+        for (int i = 0; i < 4; ++i) {
+            const std::uint16_t bits = static_cast<std::uint16_t>((1u << i) | (1u << (4 + i)));
+            if ((old ^ v) & bits) configure(mm, i);
+        }
+        // A request flag set, or its interrupt enabled, by software.
+        const unsigned was = (old >> 12) & (old >> 8) & 0xF, now = (v >> 12) & (v >> 8) & 0xF;
+        if (now & ~was) set_ir(mm, PWMIC);
+    };
+    con0.poke = [this](Machine& mm, Addr, std::uint16_t) {
+        for (int i = 0; i < 4; ++i) configure(mm, i);
+    };
+    m.set_hook(PWMCON0, con0);
+    SfrHook con1;
+    con1.write = [this](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
+        for (int i = 0; i < 4; ++i)
+            if (((old ^ v) >> (4 + i)) & 1) configure(mm, i);
+    };
+    con1.poke = [con1](Machine& mm, Addr a, std::uint16_t v) { con1.write(mm, a, static_cast<std::uint16_t>(~v), v); };
+    m.set_hook(PWMCON1, con1);
+}
+
+void Pwm::reset(bool) { ch_ = {}; }
+
+void Pwm::save(StateWriter& w) const { w.put(ch_); }
+
+void Pwm::load(StateReader& r) { r.get(ch_); }
+
+// ---- Ports -----------------------------------------------------------------
+
+namespace {
+// The CAPCOM channel on bit 'bit' of the port with data register 'data',
+// or -1.
+int capcom_channel(Addr data, int bit) {
+    switch (data) {
+    case 0xFFC0: return bit;                                  // P2: CC0IO..CC15IO
+    case 0xFFD4: return bit < 8 ? 16 + bit : -1;              // P8: CC16IO..CC23IO
+    case 0xFF06: return bit >= 4 && bit < 8 ? 20 + bit : -1;  // P1H.4..7: CC24IO..CC27IO
+    case 0xFFD0: return bit >= 4 && bit < 8 ? 24 + bit : -1;  // P7.4..7: CC28IO..CC31IO
+    default: return -1;
+    }
+}
+}  // namespace
+
+Ports::Ports(bool c166) {
+    if (c166) {
+        // Not modelled for the C166: its port registers stay plain storage.
+        return;
+    }
+    ports_ = {
+        {"P0L", 0xFF00, 0xF100, 0, 0x00FF},     {"P0H", 0xFF02, 0xF102, 0, 0x00FF},
+        {"P1L", 0xFF04, 0xF104, 0, 0x00FF},     {"P1H", 0xFF06, 0xF106, 0, 0x00FF},
+        {"P2", 0xFFC0, 0xFFC2, 0xF1C2, 0xFFFF}, {"P3", 0xFFC4, 0xFFC6, 0xF1C6, 0xBFFF},
+        {"P4", 0xFFC8, 0xFFCA, 0xF1CA, 0x00FF}, {"P5", 0xFFA2, 0, 0, 0xFFFF},
+        {"P6", 0xFFCC, 0xFFCE, 0xF1CE, 0x00FF}, {"P7", 0xFFD0, 0xFFD2, 0xF1D2, 0x00FF},
+        {"P8", 0xFFD4, 0xFFD6, 0xF1D6, 0x00FF},
+    };
+    inputs_.assign(ports_.size(), 0);
+}
+
+int Ports::find(std::string_view name) const {
+    for (std::size_t i = 0; i < ports_.size(); ++i) {
+        const std::string_view n = ports_[i].name;
+        if (n.size() != name.size()) continue;
+        bool same = true;
+        for (std::size_t k = 0; k < n.size(); ++k)
+            if (std::toupper(static_cast<unsigned char>(name[k])) != n[k]) same = false;
+        if (same) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+std::uint16_t Ports::read(const Machine& m, int i) const {
+    const Port& p = ports_[static_cast<std::size_t>(i)];
+    const std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    if (!p.dir) return ext & p.mask;
+    const std::uint16_t latch = m.sfr_get(p.data);
+    const std::uint16_t odp = p.odp ? m.sfr_get(p.odp) : 0;
+    // An open-drain output holding 1 does not drive the pin.
+    const std::uint16_t driven = static_cast<std::uint16_t>(m.sfr_get(p.dir) & ~(odp & latch));
+    return static_cast<std::uint16_t>(((latch & driven) | (ext & ~driven)) & p.mask);
+}
+
+std::uint16_t Ports::pins(const Machine& m, int i) const {
+    const Port& p = ports_[static_cast<std::size_t>(i)];
+    const std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    if (!p.dir) return ext & p.mask;
+    std::uint16_t out = m.sfr_get(p.data);
+    if (p.data == P7) {
+        if (const Pwm* pwm = m.find_device<Pwm>()) {
+            const std::uint16_t pen = m.sfr_get(PWMCON1) & 0xF;
+            for (int ch = 0; ch < 4; ++ch)
+                if ((pen >> ch) & 1) out = static_cast<std::uint16_t>(out ^ (pwm->output(m, ch) ? 1u << ch : 0u));
+        }
+    }
+    const std::uint16_t odp = p.odp ? m.sfr_get(p.odp) : 0;
+    const std::uint16_t driven = static_cast<std::uint16_t>(m.sfr_get(p.dir) & ~(odp & out));
+    // An open-drain pin driven low is low whatever the outside does.
+    return static_cast<std::uint16_t>(((out & driven) | (ext & ~driven)) & p.mask);
+}
+
+void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask) {
+    const Port& p = ports_.at(static_cast<std::size_t>(i));
+    const std::uint16_t before = pins(m, i);
+    std::uint16_t& in = inputs_[static_cast<std::size_t>(i)];
+    in = static_cast<std::uint16_t>(((in & ~mask) | (value & mask)) & p.mask);
+    const std::uint16_t after = pins(m, i);
+    if (before == after) return;
+    Capcom* cc = m.find_device<Capcom>();
+    if (!cc) return;
+    for (int bit = 0; bit < 16; ++bit) {
+        if (!(((before ^ after) >> bit) & 1)) continue;
+        const int ch = capcom_channel(p.data, bit);
+        if (ch >= 0) cc->input_edge(m, ch, (after >> bit) & 1);
+    }
+}
+
+void Ports::attach(Machine& m) {
+    for (std::size_t k = 0; k < ports_.size(); ++k) {
+        const int i = static_cast<int>(k);
+        const Port& p = ports_[k];
+        SfrHook d;
+        d.read = [this, i](Machine& mm, Addr, std::uint16_t) { return read(mm, i); };
+        d.peek = [this, i](Machine& mm, Addr) { return read(mm, i); };
+        if (!p.dir) d.readonly_mask = 0xFFFF;
+        m.set_hook(p.data, d);
+        if (p.dir) m.set_hook(p.dir, SfrHook{});
+        if (p.odp) m.set_hook(p.odp, SfrHook{});
+    }
+    if (!ports_.empty()) m.set_hook(0xF1C4, SfrHook{});  // PICON: input thresholds, no effect here
+}
+
+void Ports::reset(bool power_on) {
+    // The inputs are outside the chip; only the first power-on clears them.
+    if (power_on && !inputs_initialised_) {
+        std::fill(inputs_.begin(), inputs_.end(), 0);
+        inputs_initialised_ = true;
+    }
+}
+
+void Ports::save(StateWriter& w) const {
+    for (std::uint16_t v : inputs_) w.put(v);
+}
+
+void Ports::load(StateReader& r) {
+    for (std::uint16_t& v : inputs_) r.get(v);
+}
+
+void add_c167_peripherals(Board& b, bool c166) {
     auto asc = std::make_shared<Asc0>();
     b.devices.push_back(asc);
     b.devices.push_back(std::make_shared<Capcom>());
     b.devices.push_back(std::make_shared<Gpt2>());
     b.devices.push_back(std::make_shared<Adc>());
     b.devices.push_back(std::make_shared<Ssc>());
+    if (!c166) {
+        b.devices.push_back(std::make_shared<Pwm>());
+        b.devices.push_back(std::make_shared<Ports>());
+    }
 }
 
 }  // namespace oc166::sim
