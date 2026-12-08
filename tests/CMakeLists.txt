@@ -24,6 +24,7 @@ add_executable(openc166_tests
     unit/test_sim.cpp
     unit/test_debug.cpp
     unit/test_peripherals.cpp
+    unit/test_can.cpp
     unit/test_json.cpp
     unit/test_boards.cpp)
 target_include_directories(openc166_tests PRIVATE ${PROJECT_SOURCE_DIR}/third_party/doctest)

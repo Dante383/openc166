@@ -4,6 +4,7 @@
 #include "bundled.hpp"
 #include "json.hpp"
 #include "sim/boards.hpp"
+#include "sim/can.hpp"
 #include "sim/peripherals.hpp"
 
 #include <algorithm>
@@ -99,19 +100,19 @@ void make_chip(Board& b, const std::string& chip, const Value& where) {
     } else if (chip == "c167cr") {
         b.cpu = isa::Cpu::C167;
         b.iram_start = 0xF600;
-        // 2 KB XRAM and the CAN module, enabled by SYSCON.XPEN.
+        // 2 KB XRAM and the CAN module (interrupt XP0), enabled by SYSCON.XPEN.
         b.internal.push_back({0xE000, 0x0800, Region::kXpenOnly, std::make_shared<Ram>("XRAM", 0x800, 0x7FF)});
-        b.internal.push_back({0xEF00, 0x0100, Region::kXpenOnly, std::make_shared<StubDevice>("CAN1", 0xEF00, 0x100)});
+        b.internal.push_back({0xEF00, 0x0100, Region::kXpenOnly, std::make_shared<Can>("CAN1", 0xEF00, 0xF186)});
     } else if (chip == "c167cs") {
         b.cpu = isa::Cpu::C167;
         b.iram_start = 0xF200;  // 3 KB
         // XPERCON: CAN1EN (bit 0), CAN2EN (1), XRAM1EN (10), XRAM2EN (11).
-        // After reset CAN1 and XRAM1 are on.
+        // After reset CAN1 and XRAM1 are on. CAN1 interrupts on XP0, CAN2 on XP1.
         b.xpercon_reset = 0x0401;
         b.internal.push_back({0xE000, 0x0800, 10, std::make_shared<Ram>("XRAM1", 0x800, 0x7FF)});
         b.internal.push_back({0xC000, 0x1800, 11, std::make_shared<Ram>("XRAM2", 0x1800, 0x1FFF)});
-        b.internal.push_back({0xEF00, 0x0100, 0, std::make_shared<StubDevice>("CAN1", 0xEF00, 0x100)});
-        b.internal.push_back({0xEE00, 0x0100, 1, std::make_shared<StubDevice>("CAN2", 0xEE00, 0x100)});
+        b.internal.push_back({0xEF00, 0x0100, 0, std::make_shared<Can>("CAN1", 0xEF00, 0xF186)});
+        b.internal.push_back({0xEE00, 0x0100, 1, std::make_shared<Can>("CAN2", 0xEE00, 0xF18E)});
     } else {
         std::string list;
         for (const auto& c : builtin_chips()) list += (list.empty() ? "" : ", ") + c;

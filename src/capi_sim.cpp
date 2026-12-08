@@ -6,6 +6,7 @@
 #include "disasm.hpp"
 #include "sim/board_config.hpp"
 #include "sim/boards.hpp"
+#include "sim/can.hpp"
 #include "sim/debug.hpp"
 #include "sim/peripherals.hpp"
 
@@ -22,6 +23,7 @@ struct oc166_sim {
     std::unique_ptr<oc166::sim::Debugger> debugger;
     std::string text;  // for oc166_sim_describe()
     std::deque<std::pair<std::uint8_t, std::uint32_t>> serial_out;  // ASC0 output not yet handed over, with its baud rate
+    std::deque<oc166::sim::CanFrame> can_out[2];                     // CAN1 and CAN2 output not yet handed over
 };
 
 struct oc166_snapshot {
@@ -381,6 +383,50 @@ uint64_t oc166_sim_serial_frame_cycles(const oc166_sim* s) {
     if (!s) return 0;
     auto* asc = s->machine->find_device<Asc0>();
     return asc ? asc->frame_cycles(*s->machine) : 0;
+}
+
+int oc166_sim_can_send(oc166_sim* s, int controller, const oc166_can_frame* frame) {
+    return guarded([&] {
+        if (!s || !frame) return -1;
+        auto* can = find_can(*s->machine, controller);
+        if (!can) return -1;
+        CanFrame f;
+        f.extended = (frame->flags & OC166_CAN_EXTENDED) != 0;
+        f.remote = (frame->flags & OC166_CAN_REMOTE) != 0;
+        f.id = frame->id & (f.extended ? 0x1FFFFFFFu : 0x7FFu);
+        f.dlc = frame->dlc & 0x0F;
+        std::memcpy(f.data.data(), frame->data, 8);
+        can->receive(*s->machine, f);
+        return 0;
+    });
+}
+
+size_t oc166_sim_can_receive(oc166_sim* s, int controller, oc166_can_frame* out, size_t size) {
+    try {
+        if (!s || !out || controller < 1 || controller > 2) return 0;
+        auto& q = s->can_out[controller - 1];
+        if (auto* can = find_can(*s->machine, controller))
+            for (const auto& f : can->take_output()) q.push_back(f);
+        size_t n = 0;
+        for (; n < size && !q.empty(); ++n) {
+            const CanFrame& f = q.front();
+            out[n] = oc166_can_frame{};
+            out[n].id = f.id;
+            out[n].flags = static_cast<uint8_t>((f.extended ? OC166_CAN_EXTENDED : 0) | (f.remote ? OC166_CAN_REMOTE : 0));
+            out[n].dlc = f.dlc;
+            std::memcpy(out[n].data, f.data.data(), 8);
+            q.pop_front();
+        }
+        return n;
+    } catch (...) {
+        return 0;
+    }
+}
+
+uint32_t oc166_sim_can_bitrate(const oc166_sim* s, int controller) {
+    if (!s) return 0;
+    auto* can = find_can(*s->machine, controller);
+    return can ? can->bitrate(*s->machine) : 0;
 }
 
 int oc166_sim_set_adc(oc166_sim* s, int channel, uint16_t value) {

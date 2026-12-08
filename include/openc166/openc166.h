@@ -510,6 +510,27 @@ OC166_API size_t oc166_sim_serial_receive_baud(oc166_sim *s, uint8_t *out, uint3
 /* Cycles one frame takes at ASC0's current settings, or 0. */
 OC166_API uint64_t oc166_sim_serial_frame_cycles(const oc166_sim *s);
 
+/* CAN: the on-chip controllers, 1 (CAN1, 0EF00H) and 2 (CAN2, 0EE00H on
+ * the C167CS). 'flags' is OC166_CAN_EXTENDED for a 29-bit identifier and
+ * OC166_CAN_REMOTE for a remote frame; 'dlc' is 0..15 (at most 8 bytes of
+ * 'data' count). */
+#define OC166_CAN_EXTENDED 1
+#define OC166_CAN_REMOTE 2
+typedef struct oc166_can_frame {
+    uint32_t id;
+    uint8_t flags;
+    uint8_t dlc;
+    uint8_t data[8];
+} oc166_can_frame;
+/* A frame from another node has just ended on the bus of 'controller'.
+ * Returns 0, or -1 if the chip has no such controller. */
+OC166_API int oc166_sim_can_send(oc166_sim *s, int controller, const oc166_can_frame *frame);
+/* Copies up to 'size' frames 'controller' has sent since the last call to
+ * 'out' and returns how many. */
+OC166_API size_t oc166_sim_can_receive(oc166_sim *s, int controller, oc166_can_frame *out, size_t size);
+/* The bit rate the controller's BTR gives now, in bit/s, or 0. */
+OC166_API uint32_t oc166_sim_can_bitrate(const oc166_sim *s, int controller);
+
 /* The 10-bit value A/D channel 'channel' converts to. Returns 0, or -1. */
 OC166_API int oc166_sim_set_adc(oc166_sim *s, int channel, uint16_t value);
 

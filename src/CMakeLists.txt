@@ -59,6 +59,7 @@ add_library(openc166_core STATIC
     predef.cpp
     sim/board_config.cpp
     sim/boards.cpp
+    sim/can.cpp
     sim/cpu.cpp
     sim/debug.cpp
     sim/machine.cpp
