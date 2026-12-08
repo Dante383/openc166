@@ -106,8 +106,14 @@ class CanTest(unittest.TestCase):
         self.assertIsNone(canbridge.decode(canbridge.encode(sim.CanFrame(0x1, b"")) [:3] + b"\x20" + bytes(12)))
 
     def test_bridge_moves_frames_both_ways(self):
-        # A datagram socket pair keeps frame boundaries as a CAN socket does.
-        ours, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        # Datagram sockets keep frame boundaries as a CAN socket does. UDP on
+        # the loopback, not AF_UNIX, which Windows lacks.
+        ours = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        ours.bind(("127.0.0.1", 0))
+        peer.bind(("127.0.0.1", 0))
+        ours.connect(peer.getsockname())
+        peer.connect(ours.getsockname())
         ours.setblocking(False)
         s = echo_sim()
         b = canbridge.CanBridge(s, "test", controller=1, sock=ours)
