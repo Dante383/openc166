@@ -1057,6 +1057,53 @@ unsigned hi0(unsigned a, unsigned b, unsigned c) { unsigned long p = (unsigned l
 
 
 @unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
+class JumpTableTest(unittest.TestCase):
+    """A switch as a jump table in the segmented models: the table in the
+    function's code section, entries the labels' offsets in its segment,
+    read through EXTS #SEG; the code here in segment 9."""
+
+    SRC = r"""
+int g(int v) { return v * 5; }
+int sw(unsigned char k, int v) {
+  switch (k) {
+  case 0: return g(v);
+  case 1: return g(v + 1) * 3;
+  case 2: return v - 7;
+  case 3: return g(5);
+  case 4: return v ^ 0x55;
+  case 5: return g(v * 2);
+  case 7: return 99;
+  default: return -1;
+  }
+}
+"""
+    CLASSES = {"CPROGRAM": [(0x90000, 0x93FFF)], "CNEARROM": [ROM], "CNEAR": [RAM]}
+
+    @staticmethod
+    def expect(k, v):
+        return {0: v * 5, 1: (v + 1) * 15, 2: v - 7, 3: 25, 4: v ^ 0x55,
+                5: v * 10, 7: 99}.get(k, -1)
+
+    def check(self, model):
+        p = Program([self.SRC], opt="-Os", classes=self.CLASSES,
+                    image=b"\xff" * 0x98000, model=model)
+        body = p.asm[-1][1]
+        self.assertIn("JMPI", body)
+        self.assertIn("EXTS\t#SEG LJTI", body)
+        self.assertEqual(p.address("_sw") >> 16, 9)
+        for k in range(10):
+            for v in (0, 3, 100):
+                self.assertEqual(signed16(p.call("sw", k, v)[0]), self.expect(k, v),
+                                 (model, k, v))
+
+    def test_small(self):
+        self.check("small")
+
+    def test_large(self):
+        self.check("large")
+
+
+@unittest.skipUnless(CLANG, "clang for C166 not found (set OPENC166_CLANG)")
 class NearDataDppTest(unittest.TestCase):
     """Near data where the DPPs are not 0..3, as in the 5WY19 application
     (DPP0 = 24H, DPP1 = 28H, DPP2 = 25H, DPP3 = 3): constants in flash page
