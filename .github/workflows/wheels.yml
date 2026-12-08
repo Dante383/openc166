@@ -173,6 +173,7 @@ jobs:
       - name: Create the release
         run: |
           tag="v$VERSION"
+          (cd dist && sha256sum -- * > SHA256SUMS)
           previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)
           {
             echo "Install it with \`pip install openc166==$VERSION\`."
@@ -180,6 +181,12 @@ jobs:
             echo "## Changes"
             echo
             git log --no-merges --format='- %s' "${previous:+$previous..}HEAD"
+            echo
+            echo "## SHA-256"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
           } > notes.md
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$tag" dist/* --repo "$GITHUB_REPOSITORY" --clobber
