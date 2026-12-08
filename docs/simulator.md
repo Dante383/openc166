@@ -73,6 +73,7 @@ openc166-sim run image.bin --board 5wy19 --instructions 5000000 --freeze-watchdo
 | `--break LOC` | stop at an address or symbol (may be repeated) |
 | `--symbols FILE` | names exported from Ghidra (JSON or CSV) |
 | `--freeze-watchdog` | the watchdog never resets the CPU |
+| `--stop-on-reset` | stop at the first watchdog or SRST reset |
 | `--trace N` | print the last N instructions before the stop |
 
 The image is loaded as the board's `$IMAGE`, for the bare-chip boards ROM
@@ -88,6 +89,26 @@ stopped: none at 028H after 100000 instructions (19.449 ms)
 ```
 
 That list is the modelling to-do when you bring up new firmware.
+
+If the watchdog or `SRST` reset the CPU during the run, the resets come
+right after the `stopped:` line, with the time, the last instruction before
+each and whether `EINIT` had run. Evenly spaced resets are flagged as a
+loop: the firmware boots, goes wrong and is reset again, which otherwise
+looks like a running ECU (as with an image that is missing part of its
+code):
+
+```
+18 reset(s): 18 watchdog
+  watchdog reset at 0.173222 s, pc 08F4EE (instruction 1810331)
+  watchdog reset at 0.346445 s, pc 08F526 (instruction 3620676)
+  watchdog reset at 0.519668 s, pc 08F526 (instruction 5431021)
+  ...
+  watchdog reset at 3.118006 s, pc 08F526 (instruction 32586196)
+  every 173.2 ms: a reset loop
+```
+
+`serve` logs the first five resets as they happen, then a count every
+10 seconds.
 
 ### `openc166-sim serve`
 
@@ -198,6 +219,14 @@ from it only with a `peek`.
   models.
 - `unmodelled`: the list of such accesses so far (what, read or write, PC
   and instruction number); `clear_unmodelled()`.
+- `resets`: the watchdog and SRST resets since power-on, oldest first, as
+  `ResetRecord`s (`kind`, `time`, `cycle`, `instruction`, `pc` of the last
+  instruction before the reset, `einit`); the last 4096 are kept and
+  `reset_total` counts all of them. A power-on reset clears them, loading a
+  snapshot drops the ones after it; `clear_resets()`. Resets a script asks
+  for with `reset("watchdog")` or `reset("software")` are listed too.
+- `stop_on_reset`: stop at the reset vector after a watchdog or SRST
+  reset (`Stop.reason == "reset"`).
 
 ## Boards
 

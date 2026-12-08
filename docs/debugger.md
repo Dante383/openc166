@@ -201,6 +201,7 @@ the package lives in another interpreter.
 | `ghidraSymbols` | symbols exported from Ghidra |
 | `watchdogFrozen` | the watchdog never resets the CPU |
 | `stopOnUnmodelled` | stop at accesses to registers nothing models |
+| `stopOnReset` | stop at the reset vector after a watchdog or SRST reset; without it each reset is written to the debug console |
 | `stopOnEntry` | stop at the reset vector (default true) |
 
 What works:

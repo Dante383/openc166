@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -361,6 +362,7 @@ enum class Stop : std::uint8_t {
     Idle,         // IDLE with no interrupt that could wake the CPU
     Halted,       // a client asked to stop (request_stop)
     Undefined,    // an undefined opcode with stop_on_undefined set
+    Reset,        // the watchdog or SRST reset the CPU (stop_on_reset); at the reset vector
 };
 
 enum class AccessKind : std::uint8_t { Read = 1, Write = 2 };
@@ -561,6 +563,25 @@ public:
         unmodelled_seen_.clear();
     }
     void report_unmodelled(Addr a, bool write, std::uint16_t value, std::string what);
+    // Resets the firmware caused (watchdog, SRST), oldest first. A reset
+    // loop otherwise looks like a running ECU. The log keeps the last
+    // kResetLogSize; reset_total() counts them all. A power-on reset from
+    // the host clears it; loading a snapshot drops the resets after it.
+    struct ResetRecord {
+        ResetKind kind;
+        std::uint64_t cycle;        // when it happened
+        std::uint64_t instruction;  // instruction count then
+        Addr pc;                    // CSP:IP of the last instruction before it (the SRST itself)
+        bool einit;                 // EINIT had run
+    };
+    static constexpr std::size_t kResetLogSize = 4096;
+    bool stop_on_reset = false;
+    const std::deque<ResetRecord>& resets() const { return resets_; }
+    std::uint64_t reset_total() const { return reset_total_; }
+    void clear_resets() {
+        resets_.clear();
+        reset_total_ = 0;
+    }
     // Set by a watchpoint callback to stop after the current instruction.
     void stop_after_instruction() { stop_pending_ = Stop::Watchpoint; }
 
@@ -774,6 +795,8 @@ private:
 
     std::vector<UnmodelledAccess> unmodelled_;
     std::unordered_set<std::uint32_t> unmodelled_seen_;
+    std::deque<ResetRecord> resets_;
+    std::uint64_t reset_total_ = 0;
 };
 
 const char* stop_name(Stop s);

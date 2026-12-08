@@ -100,6 +100,16 @@ class Unmodelled(ctypes.Structure):
     ]
 
 
+class ResetRecord(ctypes.Structure):
+    _fields_ = [
+        ("kind", ctypes.c_int),
+        ("cycle", ctypes.c_uint64),
+        ("instruction", ctypes.c_uint64),
+        ("pc", ctypes.c_uint32),
+        ("einit", ctypes.c_int),
+    ]
+
+
 CONDITION = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
 READ_FN = ctypes.CFUNCTYPE(ctypes.c_uint8, ctypes.c_void_p, ctypes.c_uint32)
 WRITE_FN = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint8)
@@ -252,6 +262,10 @@ _declare("oc166_sim_set_option", _int, _p, _str, _int)
 _declare("oc166_sim_unmodelled_count", _size, _p)
 _declare("oc166_sim_unmodelled", _int, _p, _size, ctypes.POINTER(Unmodelled))
 _declare("oc166_sim_clear_unmodelled", None, _p)
+_declare("oc166_sim_reset_count", _size, _p)
+_declare("oc166_sim_reset_total", _u64, _p)
+_declare("oc166_sim_reset_record", _int, _p, _size, ctypes.POINTER(ResetRecord))
+_declare("oc166_sim_clear_resets", None, _p)
 _declare("oc166_sim_run_until_cycle", _int, _p, _u64, ctypes.POINTER(Stop))
 _declare("oc166_sim_serial_send", _int, _p, _u8p, _size, _int)
 _declare("oc166_sim_serial_receive", _size, _p, _u8p, _size)

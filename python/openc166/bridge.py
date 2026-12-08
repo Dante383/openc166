@@ -36,6 +36,10 @@ logger = logging.getLogger(__name__)
 
 #: simulated time run between checks of the network
 SLICE = 0.002
+#: resets logged one by one before they are only counted
+RESET_LOG_EACH = 5
+#: seconds (wall clock) between the counts after that
+RESET_SUMMARY = 10.0
 #: raw mode: a tester byte after this much bus silence gets a wake-up pulse
 IDLE_WAKE = 0.3
 #: the wake-up pulse (ISO 14230 fast init: 25 ms low, 25 ms high)
@@ -131,7 +135,12 @@ class SerialBridge:
         self._break_started: Optional[float] = None
         self._wake_pending: Optional[float] = None
         self._last_activity = time.monotonic()
-        self.stats = {"to_ecu": 0, "from_ecu": 0, "dropped": 0, "breaks": 0}
+        self.stats = {"to_ecu": 0, "from_ecu": 0, "dropped": 0, "breaks": 0, "resets": 0}
+        # Watchdog and SRST resets: the first few are logged one by one,
+        # then a count every RESET_SUMMARY seconds, so a reset loop shows.
+        self._resets_seen = self.s.reset_total
+        self._resets_unlogged = 0
+        self._resets_summary_wall = 0.0
         #: other links polled once per slice (CanBridge): objects with poll()
         self.links: List[object] = []
 
@@ -274,6 +283,31 @@ class SerialBridge:
             self._manager = None
             client.close()
 
+    def _check_resets(self) -> None:
+        total = self.s.reset_total
+        if total < self._resets_seen:  # a power-on reset cleared the log
+            self._resets_seen = total
+        new = total - self._resets_seen
+        if new:
+            self._resets_seen = total
+            records = self.s.resets[-new:] if new <= RESET_LOG_EACH else []
+            for r in records:
+                if self.stats["resets"] < RESET_LOG_EACH:
+                    logger.warning("ECU %s", r)
+                else:
+                    self._resets_unlogged += 1
+                self.stats["resets"] += 1
+            if not records:
+                self.stats["resets"] += new
+                self._resets_unlogged += new
+        now = time.monotonic()
+        if self._resets_unlogged and now - self._resets_summary_wall >= RESET_SUMMARY:
+            last = self.s.resets[-1:]
+            logger.warning("ECU: %d more reset(s), %d in all%s", self._resets_unlogged, self.stats["resets"],
+                           "; last: {}".format(last[0]) if last else "")
+            self._resets_unlogged = 0
+            self._resets_summary_wall = now
+
     def _run_slice(self, client: Optional[socket.socket]) -> bool:
         """Runs one slice of simulated time and moves data both ways.
         Returns False when the client has gone."""
@@ -299,6 +333,7 @@ class SerialBridge:
         stop = self.s.run_until_cycle(target)
         if stop.reason not in ("none", "watchpoint", "breakpoint"):
             logger.debug("simulator stopped: %s", stop)
+        self._check_resets()
         for link in self.links:
             link.poll()  # type: ignore[attr-defined]
         out = self.s.serial_receive_baud()

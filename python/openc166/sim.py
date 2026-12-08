@@ -43,6 +43,7 @@ __all__ = [
     "Stop",
     "Instruction",
     "Unmodelled",
+    "ResetRecord",
     "Symbols",
     "Snapshot",
     "disassemble",
@@ -359,8 +360,8 @@ class Stop:
     """Why execution stopped.
 
     reason is "none" (the instruction limit ran out), "breakpoint",
-    "watchpoint", "unmodelled", "powerdown", "idle", "halted" or
-    "undefined". For a watchpoint, access is ("read" or "write", address,
+    "watchpoint", "unmodelled", "powerdown", "idle", "halted",
+    "undefined" or "reset" (stop_on_reset). For a watchpoint, access is ("read" or "write", address,
     size, value, old value).
     """
 
@@ -383,6 +384,29 @@ class Unmodelled:
     write: bool
     value: int
     what: str
+
+
+@dataclass(frozen=True)
+class ResetRecord:
+    """A watchdog or software (SRST) reset.
+
+    pc is the last instruction before it (for SRST, the SRST itself);
+    time is in seconds since power-on; einit says whether EINIT had run.
+    """
+
+    kind: str  # "watchdog" or "software"
+    time: float
+    cycle: int
+    instruction: int
+    pc: int
+    einit: bool
+
+    def __str__(self) -> str:
+        return "{} reset at {:.6f} s, pc {:06X} (instruction {}){}".format(
+            self.kind, self.time, self.pc, self.instruction, "" if self.einit else ", before EINIT")
+
+
+_RESET_KINDS = {0: "power-on", 1: "software", 2: "watchdog", 3: "hardware"}
 
 
 class Snapshot:
@@ -990,6 +1014,35 @@ class Simulator:
     def clear_unmodelled(self) -> None:
         _lib.oc166_sim_clear_unmodelled(self._h)
 
+    @property
+    def stop_on_reset(self) -> bool:
+        return getattr(self, "_sor", False)
+
+    @stop_on_reset.setter
+    def stop_on_reset(self, v: bool) -> None:
+        """Stop at the reset vector after a watchdog or SRST reset."""
+        self._sor = v
+        self._option("stop_on_reset", v)
+
+    @property
+    def resets(self) -> List[ResetRecord]:
+        """Watchdog and SRST resets since power-on, oldest first (the last 4096)."""
+        out = []
+        r = _native.ResetRecord()
+        hz = _lib.oc166_sim_clock_hz(self._h)
+        for i in range(_lib.oc166_sim_reset_count(self._h)):
+            _lib.oc166_sim_reset_record(self._h, i, ctypes.byref(r))
+            out.append(ResetRecord(_RESET_KINDS.get(r.kind, "?"), r.cycle / hz, r.cycle, r.instruction, r.pc, bool(r.einit)))
+        return out
+
+    @property
+    def reset_total(self) -> int:
+        """How many watchdog and SRST resets there were, including any the log dropped."""
+        return _lib.oc166_sim_reset_total(self._h)
+
+    def clear_resets(self) -> None:
+        _lib.oc166_sim_clear_resets(self._h)
+
     def where(self) -> str:
         """The PC as symbol+offset and source line, if known."""
         pc = self.pc
@@ -1036,6 +1089,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     r.add_argument("--break", dest="breaks", action="append", default=[], help="stop at an address or symbol")
     r.add_argument("--symbols", help="Ghidra export (JSON or CSV)")
     r.add_argument("--freeze-watchdog", action="store_true")
+    r.add_argument("--stop-on-reset", action="store_true", help="stop at the first watchdog or SRST reset")
     r.add_argument("--trace", type=int, default=0, help="print the last N instructions")
 
     sv = sub.add_parser("serve", help="serve the ECU's serial port (ASC0) over TCP for host tools")
@@ -1124,6 +1178,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     s = Simulator(data, a.board, syms)
     s.watchdog_frozen = a.freeze_watchdog
+    s.stop_on_reset = a.stop_on_reset
     for b in a.breaks:
         s.break_at(b)
     trace: List[Tuple[int, str]] = []
@@ -1145,6 +1200,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("{:06X}  {}".format(addr, text))
     print("stopped: {} at {} after {} instructions ({:.3f} ms)".format(
         stop.reason, s.where(), s.instructions, s.time * 1e3))
+    _print_resets(s)
     um = s.unmodelled
     print("{} unmodelled access(es):".format(len(um)))
     groups: Dict[str, List[Unmodelled]] = {}
@@ -1157,6 +1213,29 @@ def main(argv: Optional[List[str]] = None) -> int:
             key, "write" if u.write else "read", u.pc, u.instruction,
             "" if len(us) == 1 else ", {} addresses".format(len(us))))
     return 0
+
+
+def _print_resets(s: "Simulator", show: int = 3) -> None:
+    """The watchdog and SRST resets of a run: a reset loop looks like a running ECU otherwise."""
+    total = s.reset_total
+    if not total:
+        return
+    rs = s.resets
+    kinds: Dict[str, int] = {}
+    for r in rs:
+        kinds[r.kind] = kinds.get(r.kind, 0) + 1
+    print("{} reset(s): {}{}".format(total, ", ".join("{} {}".format(n, k) for k, n in sorted(kinds.items())),
+                                     "" if len(rs) == total else " in the last {}".format(len(rs))))
+    shown = rs if len(rs) <= show + 1 else rs[:show] + rs[-1:]
+    for i, r in enumerate(shown):
+        if i == show and len(rs) > show + 1:
+            print("  ...")
+        print("  {}".format(r))
+    if len(rs) >= 3:
+        gaps = [b.time - a.time for a, b in zip(rs, rs[1:])]
+        mean = sum(gaps) / len(gaps)
+        if max(gaps) - min(gaps) <= 0.1 * mean:
+            print("  every {:.1f} ms: a reset loop".format(mean * 1e3))
 
 
 def sys_stdout_write(text: str) -> None:

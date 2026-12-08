@@ -504,6 +504,42 @@ class SimulatorTest(unittest.TestCase):
         s.step()
         self.assertEqual([u.what for u in s.unmodelled], ["SFR T2 (00FE40H)"])
 
+    def test_reset_log_and_cli_summary(self):
+        # A loop that never services the watchdog resets every 65536 * 2 cycles.
+        img = bytes.fromhex("0dff") + bytes(0x1FE)  # L: JMPR cc_UC, L
+        with sim.Simulator(img, board="c167") as s:
+            s.cont(100000)  # 4 cycles each
+            rs = s.resets
+            self.assertEqual(s.reset_total, 3)
+            self.assertEqual([r.kind for r in rs], ["watchdog"] * 3)
+            self.assertEqual(rs[0].cycle, 131072)
+            self.assertAlmostEqual(rs[1].time - rs[0].time, 131072 / 25e6)
+            self.assertFalse(rs[0].einit)
+            self.assertIn("watchdog reset at", str(rs[0]))
+            s.reset("power-on")
+            self.assertEqual(s.resets, [])
+            s.stop_on_reset = True
+            self.assertEqual(s.cont(400000).reason, "reset")
+            self.assertEqual(s.pc, 0)
+            self.assertEqual(s.reset_total, 1)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "loop.bin")
+            with open(path, "wb") as f:
+                f.write(img)
+            import contextlib
+            import io
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                sim.main(["run", path, "--instructions", "300000"])
+            text = out.getvalue()
+            self.assertIn("9 reset(s): 9 watchdog", text)
+            self.assertIn("a reset loop", text)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                sim.main(["run", path, "--stop-on-reset"])
+            self.assertIn("stopped: reset", out.getvalue())
+
     def test_disassemble_at_pc(self):
         s = self.s
         out = s.disassemble(0, 3)

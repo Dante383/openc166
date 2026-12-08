@@ -17,6 +17,8 @@ Launch arguments (the "launch" request, e.g. in VS Code's launch.json):
     stopOnEntry      stop before the first instruction (default true)
     watchdogFrozen   the watchdog never resets the CPU (default false)
     stopOnUnmodelled stop when firmware touches an unmodelled register
+    stopOnReset      stop at the reset vector after a watchdog or SRST reset
+                     (default false; each reset is written to the console)
 
 The debug console evaluates register and SFR names, symbols, "[addr]"
 (a word) and, failing those, Python with 's' bound to the Simulator.
@@ -167,6 +169,7 @@ class Server:
             self.s.symbols.load_ghidra(args["ghidraSymbols"])
         self.s.watchdog_frozen = bool(args.get("watchdogFrozen", False))
         self.s.stop_on_unmodelled = bool(args.get("stopOnUnmodelled", False))
+        self.s.stop_on_reset = bool(args.get("stopOnReset", False))
         self.stop_on_entry = bool(args.get("stopOnEntry", True))
         self.respond(req)
         self.event("initialized")
@@ -289,6 +292,7 @@ class Server:
     def run_async(self, fn, reason_override: Optional[str] = None) -> None:
         self.running = True
         before = len(self.s.unmodelled)
+        resets_before = self.s.reset_total
 
         def worker():
             try:
@@ -297,12 +301,15 @@ class Server:
                 self.output("simulator error: {}".format(e), "stderr")
                 stop = simmod.Stop("halted")
             self.running = False
-            self.report_stop(stop, reason_override, before)
+            self.report_stop(stop, reason_override, before, resets_before)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def report_stop(self, stop: simmod.Stop, reason_override: Optional[str], unmodelled_before: int) -> None:
+    def report_stop(self, stop: simmod.Stop, reason_override: Optional[str], unmodelled_before: int,
+                    resets_before: Optional[int] = None) -> None:
         body = {"threadId": THREAD_ID, "allThreadsStopped": True}
+        new_resets = max(0, self.s.reset_total - resets_before) if resets_before is not None else 0
+        recent = self.s.resets[-min(new_resets, 20):] if new_resets else []
         if stop.reason == "breakpoint":
             body.update(reason="breakpoint", hitBreakpointIds=[stop.id])
         elif stop.reason == "watchpoint":
@@ -314,6 +321,10 @@ class Server:
             u = self.s.unmodelled[unmodelled_before:] or self.s.unmodelled[-1:]
             body.update(reason="exception", description="unmodelled access",
                         text="; ".join("{} {} at {:06X}".format("write" if x.write else "read", x.what, x.pc) for x in u))
+        elif stop.reason == "reset":
+            last = self.s.resets[-1:]
+            body.update(reason="exception", description="{} reset".format(last[0].kind if last else "CPU"),
+                        text=str(last[0]) if last else "reset")
         elif stop.history_start:
             body.update(reason="step", description="start of recorded history")
         elif stop.reason in ("idle", "powerdown", "undefined"):
@@ -324,6 +335,10 @@ class Server:
         for u in new[:20]:
             self.output("unmodelled: {} {} at pc {:06X} (instruction {})".format(
                 "write" if u.write else "read", u.what, u.pc, u.instruction))
+        if new_resets > len(recent):
+            self.output("{} reset(s), the last {}:".format(new_resets, len(recent)))
+        for r in recent:
+            self.output("reset: {}".format(r), "stderr")
         self.event("stopped", body)
 
     def on_continue(self, req, args):
@@ -430,6 +445,8 @@ class Server:
                     "{} left, {}{}".format(ext["left"], ext["kind"], ", ESFR" if ext["esfr"] else ""),
                  "variablesReference": 0},
                 {"name": "unmodelled accesses", "value": str(len(s.unmodelled)), "variablesReference": 0},
+                {"name": "resets (watchdog, SRST)", "value": str(s.reset_total) + (
+                    ", last: {}".format(s.resets[-1]) if s.reset_total else ""), "variablesReference": 0},
             ]
         self.respond(req, {"variables": out})
 

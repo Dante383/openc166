@@ -213,6 +213,14 @@ void Machine::set_chip_select(int cs, std::shared_ptr<Device> d) {
 }
 
 void Machine::reset(ResetKind kind) {
+    if (kind == ResetKind::Watchdog || kind == ResetKind::Software) {
+        if (resets_.size() == kResetLogSize) resets_.pop_front();
+        resets_.push_back({kind, cycles_, instructions_, cur_pc_, einit_});
+        ++reset_total_;
+        if (stop_on_reset && stop_pending_ == Stop::None) stop_pending_ = Stop::Reset;
+    } else if (kind == ResetKind::PowerOn) {
+        clear_resets();
+    }
     const std::uint16_t old_wdtcon = sfr_get(reg::WDTCON);
     // Registers to their reset values; RAM keeps its contents.
     sfr_.fill(0);
@@ -918,6 +926,11 @@ void Machine::load(const Snapshot& s, bool replay) {
     for (Event& e : events_) r.get(e);
     for (auto& d : devices_) d->load(r);
     for (auto& d : devices_) d->after_load(*this, replay);
+    // The resets after the snapshot have not happened yet.
+    while (!resets_.empty() && resets_.back().cycle > cycles_) {
+        resets_.pop_back();
+        --reset_total_;
+    }
     if (SfrHook* h = hook(reg::SYSCON)) h->readonly_mask = einit_ ? 0x1FFF : 0;
     irq_dirty_ = true;
     stop_pending_ = Stop::None;
@@ -981,6 +994,7 @@ const char* stop_name(Stop s) {
     case Stop::Idle: return "idle";
     case Stop::Halted: return "halted";
     case Stop::Undefined: return "undefined";
+    case Stop::Reset: return "reset";
     }
     return "?";
 }

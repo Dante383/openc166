@@ -404,7 +404,7 @@ OC166_API void oc166_sim_reset(oc166_sim *s, int kind);
 /* Why execution stopped. */
 typedef struct oc166_stop {
     /* "none", "breakpoint", "watchpoint", "unmodelled", "powerdown", "idle",
-     * "halted" or "undefined". */
+     * "halted", "undefined" or "reset". */
     const char *reason;
     int id;                   /* breakpoint or watchpoint */
     int history_start;        /* reverse execution reached the oldest state */
@@ -558,7 +558,8 @@ OC166_API void oc166_sim_request_interrupt(oc166_sim *s, uint32_t ic);
 OC166_API void oc166_sim_nmi(oc166_sim *s);
 
 /* Options: "stop_on_unmodelled", "stop_on_undefined", "watchdog_frozen",
- * "serial_echo" (ASC0 hears what it sends, as on a K-line).
+ * "serial_echo" (ASC0 hears what it sends, as on a K-line), "stop_on_reset"
+ * (stop at the reset vector after a watchdog or SRST reset).
  * Returns 0, or -1 for an unknown name. */
 OC166_API int oc166_sim_set_option(oc166_sim *s, const char *name, int value);
 
@@ -575,6 +576,22 @@ typedef struct oc166_unmodelled {
 OC166_API size_t oc166_sim_unmodelled_count(const oc166_sim *s);
 OC166_API int oc166_sim_unmodelled(const oc166_sim *s, size_t index, oc166_unmodelled *out);
 OC166_API void oc166_sim_clear_unmodelled(oc166_sim *s);
+
+/* Resets the firmware caused, oldest first: the watchdog (kind 2) and SRST
+ * (kind 1), as in oc166_sim_reset. The log keeps the most recent 4096;
+ * oc166_sim_reset_total counts them all. A power-on reset clears it, and
+ * loading a snapshot drops the resets after it. */
+typedef struct oc166_reset_record {
+    int kind;
+    uint64_t cycle;        /* when it happened */
+    uint64_t instruction;  /* instruction count then */
+    uint32_t pc;           /* the last instruction before it (the SRST itself) */
+    int einit;             /* EINIT had run */
+} oc166_reset_record;
+OC166_API size_t oc166_sim_reset_count(const oc166_sim *s);
+OC166_API uint64_t oc166_sim_reset_total(const oc166_sim *s);
+OC166_API int oc166_sim_reset_record(const oc166_sim *s, size_t index, oc166_reset_record *out);
+OC166_API void oc166_sim_clear_resets(oc166_sim *s);
 
 /* A device on chip select 'cs' (0..4) driven by callbacks: read returns
  * the byte at a physical address, write receives one. The device keeps no

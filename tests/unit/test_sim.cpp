@@ -351,6 +351,57 @@ TEST_CASE("sim: SRST and EINIT reset flags") {
     CHECK((m->sfr_get(reg::WDTCON) & 0x1C) == 0);
 }
 
+TEST_CASE("sim: watchdog and SRST resets are logged") {
+    // An endless loop that never services the watchdog: a reset loop.
+    auto m = load("L: JMPR cc_UC, L");
+    m->run(70000);  // 4 cycles each; a timeout every 65536 * 2 cycles
+    REQUIRE(m->resets().size() == 2);
+    CHECK(m->reset_total() == 2);
+    const auto& r = m->resets()[0];
+    CHECK(r.kind == Machine::ResetKind::Watchdog);
+    CHECK(r.cycle == 65536u * 2);
+    CHECK(r.pc == 0);
+    CHECK(!r.einit);
+    CHECK(m->resets()[1].cycle - r.cycle == 65536u * 2);
+
+    // Loading a snapshot drops the resets after it; running again logs them again.
+    m = load("L: JMPR cc_UC, L");
+    m->run(10);
+    const Snapshot s = m->save();
+    m->run(40000);
+    CHECK(m->reset_total() == 1);
+    m->load(s);
+    CHECK(m->resets().empty());
+    CHECK(m->reset_total() == 0);
+    m->run(40000);
+    CHECK(m->reset_total() == 1);
+
+    m = load("EINIT\nNOP\nSRST");
+    m->run(3);
+    REQUIRE(m->resets().size() == 1);
+    CHECK(m->resets()[0].kind == Machine::ResetKind::Software);
+    CHECK(m->resets()[0].pc == 4 + 2);  // the SRST
+    CHECK(m->resets()[0].einit);
+    // A power-on reset starts the log again; a hardware reset is not logged.
+    m->reset(Machine::ResetKind::Hardware);
+    CHECK(m->reset_total() == 1);
+    m->reset(Machine::ResetKind::PowerOn);
+    CHECK(m->resets().empty());
+}
+
+TEST_CASE("sim: stop_on_reset stops at the reset vector") {
+    auto m = load("NOP\nNOP\nSRST");
+    m->stop_on_reset = true;
+    CHECK(m->run(100) == Stop::Reset);
+    CHECK(m->pc() == 0);
+    CHECK(m->instructions() == 3);
+    CHECK(std::string(stop_name(Stop::Reset)) == "reset");
+    m = load("L: JMPR cc_UC, L");
+    m->stop_on_reset = true;
+    CHECK(m->run(1000000) == Stop::Reset);
+    CHECK(m->cycles() == 65536u * 2);
+}
+
 TEST_CASE("sim: snapshots restore the exact state") {
     auto m = load("MOV R4, #0\nL: ADD R4, #3\nPUSH R4\nPOP R5\nJMPR cc_UC, L");
     m->run(100);

@@ -504,6 +504,8 @@ int oc166_sim_set_option(oc166_sim* s, const char* name, int value) {
         s->machine->stop_on_unmodelled = value != 0;
     else if (n == "stop_on_undefined")
         s->machine->stop_on_undefined = value != 0;
+    else if (n == "stop_on_reset")
+        s->machine->stop_on_reset = value != 0;
     else if (n == "watchdog_frozen")
         s->machine->watchdog_frozen = value != 0;
     else if (n == "serial_echo") {
@@ -530,6 +532,22 @@ int oc166_sim_unmodelled(const oc166_sim* s, size_t index, oc166_unmodelled* out
 }
 void oc166_sim_clear_unmodelled(oc166_sim* s) {
     if (s) s->machine->clear_unmodelled();
+}
+
+size_t oc166_sim_reset_count(const oc166_sim* s) { return s ? s->machine->resets().size() : 0; }
+uint64_t oc166_sim_reset_total(const oc166_sim* s) { return s ? s->machine->reset_total() : 0; }
+int oc166_sim_reset_record(const oc166_sim* s, size_t index, oc166_reset_record* out) {
+    if (!s || !out || index >= s->machine->resets().size()) return -1;
+    const auto& r = s->machine->resets()[index];
+    out->kind = static_cast<int>(r.kind);
+    out->cycle = r.cycle;
+    out->instruction = r.instruction;
+    out->pc = r.pc;
+    out->einit = r.einit ? 1 : 0;
+    return 0;
+}
+void oc166_sim_clear_resets(oc166_sim* s) {
+    if (s) s->machine->clear_resets();
 }
 
 int oc166_sim_set_chip_select_ex(oc166_sim* s, int cs, const char* name, oc166_read_fn read, oc166_write_fn write,
