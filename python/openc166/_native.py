@@ -26,6 +26,15 @@ class Diagnostic(ctypes.Structure):
     ]
 
 
+class CanFrame(ctypes.Structure):
+    _fields_ = [
+        ("id", ctypes.c_uint32),
+        ("flags", ctypes.c_uint8),
+        ("dlc", ctypes.c_uint8),
+        ("data", ctypes.c_uint8 * 8),
+    ]
+
+
 class Chunk(ctypes.Structure):
     _fields_ = [
         ("address", ctypes.c_int64),
@@ -249,6 +258,9 @@ _declare("oc166_sim_serial_receive", _size, _p, _u8p, _size)
 _declare("oc166_sim_serial_receive_baud", _size, _p, _u8p, ctypes.POINTER(_u32), _size)
 _declare("oc166_sim_serial_line_low", _int, _p, _u64)
 _declare("oc166_sim_serial_frame_cycles", _u64, _p)
+_declare("oc166_sim_can_send", _int, _p, _int, ctypes.POINTER(CanFrame))
+_declare("oc166_sim_can_receive", _size, _p, _int, ctypes.POINTER(CanFrame), _size)
+_declare("oc166_sim_can_bitrate", _u32, _p, _int)
 _declare("oc166_sim_set_adc", _int, _p, _int, _u16)
 _declare("oc166_sim_capcom_edge", _int, _p, _int, _int)
 _declare("oc166_sim_capcom_output", _int, _p, _int)

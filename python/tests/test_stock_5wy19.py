@@ -101,6 +101,29 @@ class Stock5wy19Test(unittest.TestCase):
         self.assertIn(b"G7DCMQ1A", ident)
         self.assertEqual(s.sfr["WDTCON"] & 0x02, 0, "the watchdog reset the CPU")
 
+    def test_application_answers_obd_on_can2(self):
+        # CAN2 (0EE00H, 500 kbit/s) takes OBD requests on 7E0H and 7DFH and
+        # answers on 7E8H; CAN1 broadcasts 316H, 329H, 545H and 2A0H every
+        # 10 ms.
+        s = sim.Simulator.from_file(IMAGE, board="5wy19")
+        s.set_adc(1, 0x2A0)
+        s.run_for(0.6)
+        self.assertEqual(s.can_bitrate(1), 500000)
+        self.assertEqual(s.can_bitrate(2), 500000)
+        ids = [f.id for f in s.can_receive(1)]
+        for ident in (0x316, 0x329, 0x545, 0x2A0):
+            self.assertGreater(ids.count(ident), 20)
+        s.can_receive(2)
+        s.can_send(0x7E0, bytes([2, 0x01, 0x0C, 0, 0, 0, 0, 0]), controller=2)  # engine speed
+        s.run_for(0.05)
+        (reply,) = s.can_receive(2)
+        self.assertEqual(reply.id, 0x7E8)
+        self.assertEqual(reply.data[:3], bytes([4, 0x41, 0x0C]))
+        s.can_send(0x7DF, bytes([2, 0x01, 0x00, 0, 0, 0, 0, 0]), controller=2)  # functional
+        s.run_for(0.05)
+        (reply,) = s.can_receive(2)
+        self.assertEqual(reply.data[:3], bytes([6, 0x41, 0x00]))
+
     def test_disassembly_round_trip(self):
         with open(IMAGE, "rb") as f:
             data = f.read()

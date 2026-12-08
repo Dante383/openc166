@@ -52,6 +52,28 @@ __all__ = [
 ]
 
 
+@dataclass(frozen=True)
+class CanFrame:
+    """A CAN frame: an 11-bit identifier, or 29 bits with 'extended'. 'dlc'
+    defaults to len(data); a remote frame has no data but a DLC."""
+
+    id: int
+    data: bytes = b""
+    extended: bool = False
+    remote: bool = False
+    dlc: Optional[int] = None
+
+    @property
+    def length(self) -> int:
+        return len(self.data) if self.dlc is None else self.dlc
+
+    def __str__(self) -> str:
+        ident = "{:08X}".format(self.id) if self.extended else "{:03X}".format(self.id)
+        if self.remote:
+            return "{}#R{}".format(ident, self.length)
+        return "{}#{}".format(ident, self.data.hex().upper())
+
+
 class SimulatorError(Exception):
     pass
 
@@ -842,6 +864,40 @@ class Simulator:
         if _lib.oc166_sim_set_adc(self._h, channel, value & 0x3FF) != 0:
             raise SimulatorError("this board has no ADC channel {}".format(channel))
 
+    def can_send(self, frame: Union[CanFrame, int], data: bytes = b"", controller: int = 1, **kw) -> None:
+        """A frame from another node arrives on the bus of CAN controller
+        'controller' (1 or 2) now: can_send(0x7E0, b"\\x02\\x01\\x00", controller=2)
+        or can_send(CanFrame(...)). Logged, so reverse execution replays it."""
+        f = frame if isinstance(frame, CanFrame) else CanFrame(frame, bytes(data), **kw)
+        if len(f.data) > 8 or not 0 <= f.length <= 15:
+            raise ValueError("a CAN frame carries at most 8 bytes")
+        c = _native.CanFrame()
+        c.id = f.id
+        c.flags = (1 if f.extended else 0) | (2 if f.remote else 0)
+        c.dlc = f.length
+        for i, b in enumerate(f.data):
+            c.data[i] = b
+        if _lib.oc166_sim_can_send(self._h, controller, ctypes.byref(c)) != 0:
+            raise SimulatorError("this board has no CAN controller {}".format(controller))
+
+    def can_receive(self, controller: int = 1) -> List[CanFrame]:
+        """Frames CAN controller 'controller' has sent since the last call."""
+        out: List[CanFrame] = []
+        buf = (_native.CanFrame * 64)()
+        while True:
+            n = _lib.oc166_sim_can_receive(self._h, controller, buf, 64)
+            for c in buf[:n]:
+                remote = bool(c.flags & 2)
+                out.append(CanFrame(c.id, b"" if remote else bytes(c.data[: min(c.dlc, 8)]),
+                                    extended=bool(c.flags & 1), remote=remote,
+                                    dlc=c.dlc if remote or c.dlc > 8 else None))
+            if n < 64:
+                return out
+
+    def can_bitrate(self, controller: int = 1) -> int:
+        """The bit rate CAN controller 'controller' is programmed for, in bit/s."""
+        return int(_lib.oc166_sim_can_bitrate(self._h, controller))
+
     def capcom_edge(self, channel: int, rising: bool) -> None:
         """An edge on CAPCOM channel 'channel's input (crank, cam, ...): in a
         capture mode it latches the timer into CCx."""
@@ -990,6 +1046,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="a plain serial line, not a K-line: no bus echo and no fast-init handling")
     sv.add_argument("--adc", action="append", default=[], metavar="CH=VALUE",
                     help="A/D channel input, e.g. 1=0x2A0 (default 200H on every channel)")
+    sv.add_argument("--can", action="append", default=[], metavar="[N=]IFACE",
+                    help="connect CAN controller N (default 1) to a SocketCAN interface, e.g. 2=vcan1 "
+                         "(Linux; may be repeated)")
     sv.add_argument("--boot-mode", action="store_true",
                     help="5WY19: erase the application signature at 9FFF0H so the boot block runs")
     sv.add_argument("--symbols", help="Ghidra export (JSON or CSV)")
@@ -1034,13 +1093,31 @@ def main(argv: Optional[List[str]] = None) -> int:
             ch, _, value = item.partition("=")
             s.set_adc(int(ch), _int(value))
         bridge = SerialBridge(s, port=a.port, host=a.host, rfc2217=not a.raw, kline=not a.serial)
+        cans = []
+        for item in a.can:
+            n, sep, iface = item.partition("=")
+            if not sep:
+                n, iface = "1", item
+            from .canbridge import CanBridge
+
+            try:
+                cans.append(CanBridge(s, iface, int(n)))
+            except (OSError, SimulatorError) as e:
+                print("error: {}".format(e), file=__import__("sys").stderr)
+                return 1
+        bridge.links.extend(cans)
         bridge.listen()
         print("serving ASC0 of {} at {}".format(a.board, bridge.url), flush=True)
+        for c in cans:
+            print("CAN{} on {}".format(c.controller, c.interface), flush=True)
         try:
             bridge.serve_forever()
         except KeyboardInterrupt:
             pass
         print("stats: {}".format(bridge.stats))
+        for c in cans:
+            print("CAN{} stats: {}".format(c.controller, c.stats))
+            c.close()
         return 0
 
     s = Simulator(data, a.board, syms)

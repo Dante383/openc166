@@ -132,6 +132,8 @@ class SerialBridge:
         self._wake_pending: Optional[float] = None
         self._last_activity = time.monotonic()
         self.stats = {"to_ecu": 0, "from_ecu": 0, "dropped": 0, "breaks": 0}
+        #: other links polled once per slice (CanBridge): objects with poll()
+        self.links: List[object] = []
 
     # ---- setup
     def listen(self) -> int:
@@ -297,6 +299,8 @@ class SerialBridge:
         stop = self.s.run_until_cycle(target)
         if stop.reason not in ("none", "watchpoint", "breakpoint"):
             logger.debug("simulator stopped: %s", stop)
+        for link in self.links:
+            link.poll()  # type: ignore[attr-defined]
         out = self.s.serial_receive_baud()
         if out:
             baud = self.tester_baud
