@@ -80,6 +80,16 @@ TEST_CASE("ASC0: loopback and K-line echo") {
     CHECK(m->gpr(4) == 0x5A);
 }
 
+TEST_CASE("ASC0: the echo is received together with the end of the transmission") {
+    // The receiver samples the frame while it is on the line: when S0TIR is
+    // set, S0RIR is already set too.
+    auto m = load(std::string(kAscInit) + "MOV S0CON, #0C011H\n"  // LB
+                  "MOV S0TBUF, #5AH\nW: JNB S0TIR, W\nMOV R5, S0RIC\nMOV R4, S0RBUF\n");
+    m->run(20000);
+    CHECK((m->gpr(5) & 0x80) != 0);
+    CHECK(m->gpr(4) == 0x5A);
+}
+
 TEST_CASE("ASC0: host input is replayed by reverse execution") {
     auto m = load(std::string(kAscInit) +
                   "MOV R4, #0\n"
@@ -249,6 +259,34 @@ TEST_CASE("ASC0: a low pulse is framed at the current baud rate") {
     m->run(10);
     CHECK(m->sfr_get(0xFEB2) == 0x00);
     CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);
+}
+
+TEST_CASE("ASC0: a held low line reads low on RXD0 and is framed at its stop bit") {
+    // The program samples P3 into R4 all the time; the latch of P3.11 is 0,
+    // but as an input it reads the idle line: 1. 25 ms low at 10416 baud
+    // (25 MHz, S0BG = 74): 00H with a framing error one frame (~1 ms) after
+    // the falling edge, P3.11 reads 0 until the line is high again.
+    auto m = load("MOV P3, #0\nMOV S0BG, #74\nMOV S0CON, #8051H\nL: MOV R4, P3\nJMPR cc_UC, L\n");
+    auto* asc = m->find_device<Asc0>();
+    m->run(100);
+    CHECK((m->gpr(4) & 0x800) != 0);
+    asc->hold_low(*m, 625000);
+    m->run(1000);
+    CHECK((m->gpr(4) & 0x800) == 0);
+    CHECK(!asc->rxd_level(*m));
+    CHECK((m->sfr_get(0xFF6E) & 0x80) == 0);  // the stop bit is still ahead
+    m->run(30000);
+    CHECK((m->sfr_get(0xFF6E) & 0x80) != 0);
+    CHECK(m->sfr_get(0xFEB2) == 0x00);
+    CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);
+    CHECK((m->gpr(4) & 0x800) == 0);           // still low
+    m->run(600000);
+    CHECK((m->gpr(4) & 0x800) != 0);
+    CHECK(asc->rxd_level(*m));
+    // As an output, P3.11 reads the latch.
+    m->sfr_set(0xFFC6, 0x800);
+    m->run(100);
+    CHECK((m->gpr(4) & 0x800) == 0);
 }
 
 namespace {
