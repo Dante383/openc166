@@ -259,7 +259,12 @@ class SerialBridge:
             if r:
                 client, addr = self._listener.accept()
                 logger.info("tester connected from %s", addr)
-                self._serve(client)
+                try:
+                    self._serve(client)
+                except OSError as e:
+                    # A client that drops mid-handshake (a port probe, say)
+                    # must not take the server down.
+                    logger.info("tester connection lost: %s", e)
                 logger.info("tester disconnected")
                 continue
             self._run_slice(None)
@@ -268,13 +273,13 @@ class SerialBridge:
         client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._client = client
         self._port = _Port(self)
-        if self.rfc2217:
-            import serial.rfc2217
-
-            self._manager = serial.rfc2217.PortManager(self._port, _Connection(client))
-        self._last_event_wall = None
-        self.s.serial_receive()  # what the ECU said while nobody listened
         try:
+            if self.rfc2217:
+                import serial.rfc2217
+
+                self._manager = serial.rfc2217.PortManager(self._port, _Connection(client))
+            self._last_event_wall = None
+            self.s.serial_receive()  # what the ECU said while nobody listened
             while not self._stop:
                 if not self._run_slice(client):
                     break
