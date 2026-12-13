@@ -18,14 +18,21 @@ class Stock5wy19Test(unittest.TestCase):
     def test_reset_self_tests_pass(self):
         # The startup code collects self-test failures in R15 and stores it
         # at 0E79EH (MOV 0E79EH, R15 at 0882D0H): register test, SYSCON
-        # check, stack, internal RAM, XRAM and external RAM.
-        s = sim.Simulator.from_file(IMAGE, board="5wy19")
-        s.break_at(0x882D0)
-        stop = s.cont(2_000_000)
-        self.assertEqual(stop.reason, "breakpoint")
-        self.assertEqual(s.r[15], 0x0000)
-        self.assertEqual(s.sfr["SYSCON"], 0xE30E)
-        self.assertTrue(s.einit_done)
+        # check, stack, internal RAM, XRAM and external RAM. Production ECUs
+        # have no external RAM, so that test fails (bit 14) and the startup
+        # code carries on; on the development unit every test passes. Its
+        # 1 MB flash takes the image twice, as the 512 KB chip appears.
+        with open(IMAGE, "rb") as f:
+            data = f.read()
+        for board, image, errors in (("5wy19", data, 0x4000), ("5wy19_dev", data + data, 0x0000)):
+            with self.subTest(board=board):
+                s = sim.Simulator(image, board=board)
+                s.break_at(0x882D0)
+                stop = s.cont(2_000_000)
+                self.assertEqual(stop.reason, "breakpoint")
+                self.assertEqual(s.r[15], errors)
+                self.assertEqual(s.sfr["SYSCON"], 0xE30E)
+                self.assertTrue(s.einit_done)
 
     def test_boot_block_answers_kwp2000(self):
         # With the application signature at 9FFF0H erased, the boot block

@@ -241,7 +241,7 @@ built-in board, the path of a file or the JSON text:
 
 - `5wy19`: C167CS-LM at 24 MHz; an Am29F400BB flash on CS0, seen at 0
   and 80000H, and on CS1 at 100000H, with its command set and the board's
-  data line order; RAM in the CS2 window; the 74HC574
+  data line order; nothing on CS2; the 74HC574
   latch in the CS3 window at 0A000H; XRAM1 (0E000H, 2 KB) and XRAM2
   (0C000H, 6 KB) and the CAN1/CAN2 controllers (0EF00H/0EE00H) through
   XPERCON.
@@ -475,17 +475,17 @@ application, which:
 
 ### Hardware findings
 
-- External RAM on CS2. The startup code moves the CS2 window to 90000H
-  for a moment (`ADDRSEL2 = 0904H`, 64 KB), runs a data bus and march test
-  over 91000H..93FFFH, and moves it back to 4 KB at 0FFF000H. Without RAM
-  there the test sets bit 14 of its error word; with RAM, every test passes.
-  So the board very likely has an external RAM chip, which the OpenGK parts
-  list does not show. The application later maps CS2 at 50000H for a
-  while (`ADDRSEL2 = 0504H`). In normal running 90000H..9FFFFH is flash
-  (the calibration), as the Ghidra project maps it. The chip size is
-  unknown; the model has 64 KB.
-  Development units have a 128 KB SRAM (HY628100B, 8-bit) there, which
-  production ECUs lack; the `5wy19_dev` board models it.
+- External RAM on CS2, on development units only. The startup code moves
+  the CS2 window to 90000H for a moment (`ADDRSEL2 = 0904H`, 64 KB, an
+  8-bit demultiplexed bus with `BUSCON2 = 052EH`), runs a data bus and
+  march test over 91000H..93FFFH, and moves it back to 4 KB at 0FFF000H.
+  The application later maps CS2 at 50000H for a while
+  (`ADDRSEL2 = 0504H`). Development units have a 128 KB SRAM
+  (HY628100B) there, which the `5wy19_dev` board models; production ECUs
+  have none, so on `5wy19` the test sets bit 14 of the error word
+  (4000H), the accesses are reported as unmodelled, and the firmware
+  carries on. In normal running 90000H..9FFFFH is flash (the
+  calibration), as the Ghidra project maps it.
 - `ADDRSEL1 = 1008H` (1 MB at 100000H) is the flash again: the boot
   loader's RAM flash driver (in XRAM at 0C000H) writes its commands through
   CS1 at the flash address + 100000H and polls the status through CS0.
@@ -510,7 +510,7 @@ The milestones of [debugger-design.md](debugger-design.md):
 |---|---|---|
 | 1 | Debug information | Done. Every byte of the examples maps to a line (python test). |
 | 2 | Disassembler | Done. The whole 512 KB stock dump reassembles byte for byte; one data word at 20010H decodes as a `JMPR` that wraps inside its segment, which A166 cannot spell, and stays `DB`. |
-| 3 | CPU core, bus, snapshots | Done except the hardware oracle. The stock reset path passes all its self-tests: error word 0000H. |
+| 3 | CPU core, bus, snapshots | Done except the hardware oracle. The stock reset path passes all its self-tests on `5wy19_dev` (error word 0000H); on `5wy19` all but the external RAM test (4000H), as on a production ECU. |
 | 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
 | 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN done: both controllers, bridged to SocketCAN; the boot block and the application answer on CAN. gkflasher over `vcan` not yet tried. |

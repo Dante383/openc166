@@ -503,7 +503,7 @@ modules (`--lib`) so only what a program uses is pulled in:
      pointer cannot carry across a page in 32-bit arithmetic (the test
      caught exactly that). And A166 reads `SEG x+2` as `(SEG x)+2`, so the
      operand of `SOF`/`SEG`/`POF`/`PAG` is put in parentheses. Checked in
-     the 5WY19's external RAM at 90000H.
+     the 5WY19 development unit's SRAM at 90000H.
    - The medium and large models (far data): unqualified pointers are 32
      bits in the `_huge` layout (`p:32:16` in the data layout), variables go
      into the `_huge` sections, and a new near address space 4 (16 bits)

@@ -2995,7 +2995,7 @@ int main(void) {
             "-Os",
             startup=True,
             image=image,
-            board="5wy19",
+            board="5wy19_dev",
             classes={
                 "CPROGRAM": [(0x10000, 0x1FFFF)],
                 "CNEARROM": [(0x8000, 0xBFFF)],
@@ -3011,7 +3011,7 @@ int main(void) {
         self.assertEqual(p.address("_hmsg") >> 16, 2)
         s = p.simulator()
         s.sfr["ADDRSEL2"] = 0x0904  # 64 KB at 90000H
-        s.sfr["BUSCON2"] = 0x0480  # BUSACT2, 16-bit demultiplexed
+        s.sfr["BUSCON2"] = 0x0400  # BUSACT2, 8-bit demultiplexed (the SRAM is 8-bit)
         s.write(0x90000, b"\xA5" * 0x8000)  # RAM starts out as garbage
         push_return(s)
         s.r[0] = USER_STACK
@@ -3155,7 +3155,7 @@ int main(void) {
             opt,
             startup=True,
             image=image,
-            board="5wy19",
+            board="5wy19_dev",
             model=model,
             classes={
                 "CPROGRAM": [code],
@@ -3170,7 +3170,7 @@ int main(void) {
         self.assertEqual(p.address("_nearvar") >> 16, 0)
         s = p.simulator()
         s.sfr["ADDRSEL2"] = 0x0904  # 64 KB at 90000H
-        s.sfr["BUSCON2"] = 0x0480  # BUSACT2, 16-bit demultiplexed
+        s.sfr["BUSCON2"] = 0x0400  # BUSACT2, 8-bit demultiplexed (the SRAM is 8-bit)
         s.write(0x90000, b"\xA5" * 0x8000)  # RAM starts out as garbage
         push_return(s, far=p.far_code)
         s.r[0] = USER_STACK
@@ -3212,7 +3212,7 @@ def libc_program(sources, model, opt="-Os", big=False):
         opt,
         startup=True,
         image=bytes(0x80000 * [0xFF]),
-        board="5wy19",
+        board="5wy19_dev",
         model=model,
         classes={
             "CPROGRAM": code,
@@ -3230,8 +3230,8 @@ def run_cstart(p, instructions=3000000):
     divisions of printf("%lld") take longer than its period."""
     s = p.simulator()
     s.watchdog_frozen = True
-    s.sfr["ADDRSEL2"] = 0x0904  # 64 KB of external RAM at 90000H
-    s.sfr["BUSCON2"] = 0x0480
+    s.sfr["ADDRSEL2"] = 0x0904  # 64 KB of the development unit's SRAM at 90000H
+    s.sfr["BUSCON2"] = 0x0400  # BUSACT2, 8-bit demultiplexed
     s.sfr["SYSCON"] |= 0x0004  # XPEN: the on-chip XRAM
     s.sfr["XPERCON"] |= 0x0800  # XRAM2 at 0C000H
     push_return(s, far=p.far_code)
@@ -3623,7 +3623,7 @@ int main(void) {
             "-Os",
             startup=True,
             image=bytes(0x80000 * [0xFF]),
-            board="5wy19",
+            board="5wy19_dev",
             model="huge",
             classes={
                 "CPROGRAM": [(0x40000, 0x4FFFF)],

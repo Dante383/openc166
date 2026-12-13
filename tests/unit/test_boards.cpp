@@ -40,7 +40,7 @@ TEST_CASE("boards: the built-in 5WY19 file") {
     CHECK(cfg.board.iram_start == 0xF200);
     CHECK(cfg.board.xpercon_reset == 0x0401);
     CHECK(dynamic_cast<Flash*>(cfg.board.chip_selects[0].get()) != nullptr);
-    CHECK(dynamic_cast<Ram*>(cfg.board.chip_selects[2].get()) != nullptr);
+    CHECK(cfg.board.chip_selects[2] == nullptr);  // only development units have RAM there
     CHECK(dynamic_cast<Latch*>(cfg.board.chip_selects[3].get()) != nullptr);
     CHECK(cfg.board.chip_selects[1] == cfg.board.chip_selects[0]);  // the flash again
     CHECK(cfg.adc.at(1) == 0x2A0);

@@ -4,7 +4,7 @@
   "format": "openc166-board",
   "version": 1,
   "name": "Siemens 5WY19",
-  "description": "C167CS-LM, AM29F400BB flash, external RAM, 74HC574 output latch",
+  "description": "C167CS-LM, AM29F400BB flash, 74HC574 output latch",
   "chip": "c167cs",
   // An 8 MHz crystal and PLL factor 3: the boot block computes ASC0 reload
   // values from 24000000 (016E3600H at 089A7CH), and its 1 ms tick is 187
@@ -24,9 +24,8 @@
     // The boot loader programs the same chip through CS1 (ADDRSEL1 = 1008H:
     // 100000H, 1 MB), at the flash address + 100000H.
     "cs1": { "same_as": "cs0" },
-    // The startup code maps CS2 at 90000H just long enough to test RAM there
-    // and reports an error unless RAM answers. The chip size is not known.
-    "cs2": { "device": "ram", "name": "ram", "size": "64K" },
+    // No RAM on CS2: only development units have it (5wy19_dev.json). The
+    // startup code still tests RAM there and sets bit 14 of its error word.
     // The 4 KB window at 0A000H that the startup code writes a shadow byte to.
     "cs3": { "device": "latch", "name": "latch" }
   },

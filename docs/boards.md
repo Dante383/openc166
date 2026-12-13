@@ -40,7 +40,6 @@ The 5WY19 file, shortened:
   "chip_selects": {
     // Only A0..A18 reach the flash, so it appears at 0 and at 80000H.
     "cs0": { "device": "flash", "model": "am29f400bb", "image": "$IMAGE", "mask": "0x7FFFF" },
-    "cs2": { "device": "ram", "size": "64K" },
     "cs3": { "device": "latch" }
   },
   "inputs": { "adc": { "1": "0x2A0" } },
