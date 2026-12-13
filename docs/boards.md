@@ -11,7 +11,7 @@ Everywhere a board is taken (`--board` in `openc166-sim run`/`serve`,
 `Simulator(...)`, `"board"` in a DAP launch configuration), you can give:
 
 - the name of a built-in board: `c166`, `c167`, `c167cr`, `c167cs`, `5wy19`,
-  `5wy19_dev`
+  `5wy19_dev`, `5wy14`
   (their files are in [boards/](../boards));
 - the path of a `.json` file (anything containing a `/`, or `./my.json`);
 - the JSON text itself (it starts with `{`).

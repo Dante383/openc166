@@ -27,6 +27,7 @@ The simulator is the C++ core in `src/sim/`, exported through the C API in
 - [K-line and gkflasher](#k-line-and-gkflasher)
 - [CAN and SocketCAN](#can-and-socketcan)
 - [The 5WY19](#the-5wy19)
+- [The 5WY14](#the-5wy14)
 - [Status](#status)
 
 ## Quick start
@@ -68,7 +69,7 @@ openc166-sim run image.bin --board 5wy19 --instructions 5000000 --freeze-watchdo
 
 | Option | Meaning |
 |---|---|
-| `--board BOARD` | a built-in board (`c166`, `c167`, `c167cr`, `c167cs`, `5wy19`, `5wy19_dev`) or a board file; default `c167` |
+| `--board BOARD` | a built-in board (`c166`, `c167`, `c167cr`, `c167cs`, `5wy19`, `5wy19_dev`, `5wy14`) or a board file; default `c167` |
 | `--instructions N` | how many instructions to run (default 1 000 000) |
 | `--break LOC` | stop at an address or symbol (may be repeated) |
 | `--symbols FILE` | names exported from Ghidra (JSON or CSV) |
@@ -248,11 +249,15 @@ built-in board, the path of a file or the JSON text:
 - `5wy19_dev`: the 5WY19 development unit: an Am29F800BB (1 MB) and a
   128 KB SRAM (HY628100B, 8-bit) on CS2; see
   [boards.md](boards.md#the-5wy19-development-unit).
+- `5wy14` (SIMK41): C167CS-LM at 16 MHz; an Am29F200BB (256 KB) on CS0,
+  seen every 40000H (the program at 50000H, the calibration at 48000H, as
+  gkflasher reads them) and again on CS1 at 80000H; 8 KB of RAM in the CS2
+  window at 0C000H. See [The 5WY14](#the-5wy14).
 - `c167cs`, `c167cr`, `c167`, `c166`: the bare chip with the image as ROM
   on CS0, mirrored every image size.
 
 A board file can also give the chip's on-chip mask ROM (`irom`) and other
-flash chips (Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
+flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
 
 ## What the core models
 
@@ -501,6 +506,35 @@ application, which:
   has been seen yet.
 - The clock is 24 MHz: the firmware's baud-rate code divides 24000000
   (the design doc said 25).
+
+## The 5WY14
+
+The SIMK41 (`ca660066_amydiwlk.bin`, 256 KB) runs on `--board 5wy14`, and
+`gkflasher.py -p kline --id` finds "SIMK41 / V6 2mbit", the calibration
+`ca660066` / `J1L0MH0B`, switches to 125000 baud and reads the
+immobilizer status. What the firmware gives away:
+
+- fCPU is 16 MHz. The K-line runs at `S0BG = 2FH` (16 MHz / (32 x 48) =
+  10417 baud); the boot block's baud table at 28EH gives 9615, 19231,
+  38462, 62500 and 125000 baud at 16 MHz and odd rates at any other clock;
+  its 1 ms tick is 250 counts of T1 at fCPU / 64. The crystal and PLL factor
+  behind it are not known (8 MHz x 2 and 4 MHz x 4 both fit).
+- The flash is 256 KB and appears every 40000H. The boot block starts the
+  application only if it finds its marks at 50000H and 4FFF0H; with a
+  512 KB flash model those read as erased and it stays in its download loop.
+- The fast init: like the 5WY19's boot block, the shared K-line handler
+  (034DCH) listens at `S0BG = 9C3H`, 200 baud here, where the 25 ms low is a
+  start bit and four zero bits: 0F0H switches to 10400 baud (0FDH to 9600).
+  The UART has that byte 47.5 ms after the falling edge, 2.5 ms before the
+  tester's StartCommunication; the model once completed it at the end of
+  the frame, 50 ms, so the first byte was still framed at 200 baud.
+- Startup: `ADDRSEL1 = 807H` (512 KB at 80000H), `ADDRSEL2 = 0C1H` (8 KB at
+  0C000H), CS3 and CS4 parked at 0FFE000H and 0FFF000H.
+- The flash driver writes its commands in the same scrambled order as the
+  5WY19's (AAH as 2244H, 55H as 8811H), so the board uses its data lines.
+- The application stores 240 bytes at 51000H..510EFH (erased flash, no
+  unlock sequence), which the real chip ignores; the simulator lists them
+  as writes to the flash.
 
 ## Status
 

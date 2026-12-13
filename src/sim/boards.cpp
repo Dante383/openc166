@@ -43,6 +43,24 @@ std::optional<Flash::Geometry> Flash::model(const std::string& name) {
         g.device = 0x2223;
         return g;
     }
+    // Am29F200B (256 KB, 16-bit): the same 16/8/8/32 KB boot sectors and
+    // 3 x 64 KB. The Siemens 5WY14 (SIMK41) carries the bottom-boot part.
+    if (name == "am29f200bb") {
+        Geometry g;
+        g.sectors = {{0x00000, 0x4000}, {0x04000, 0x2000}, {0x06000, 0x2000}, {0x08000, 0x8000}};
+        for (std::uint32_t a = 0x10000; a < 0x40000; a += 0x10000) g.sectors.push_back({a, 0x10000});
+        g.manufacturer = 0x0001;
+        g.device = 0x2257;        // Am29F200BB, word mode
+        return g;
+    }
+    if (name == "am29f200bt") {
+        Geometry g;
+        for (std::uint32_t a = 0; a < 0x30000; a += 0x10000) g.sectors.push_back({a, 0x10000});
+        g.sectors.insert(g.sectors.end(), {{0x30000, 0x8000}, {0x38000, 0x2000}, {0x3A000, 0x2000}, {0x3C000, 0x4000}});
+        g.manufacturer = 0x0001;
+        g.device = 0x2251;        // Am29F200BT, word mode
+        return g;
+    }
     // Am29F800B (1 MB, 16-bit): 16/8/8/32 KB boot sectors and 15 x 64 KB.
     // Bosch ME7.x uses the bottom-boot part (HaniCore hcnvm.c: AM29F800BB).
     if (name == "am29f800bb") {

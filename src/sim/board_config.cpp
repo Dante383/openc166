@@ -186,9 +186,9 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
         allow(dev, {"device", "name", "model", "image", "offset", "fill", "mask", "bus_width", "program_us",
                     "sector_erase_ms", "chip_erase_ms", "data_lines"});
         const Value* model = dev.find("model");
-        if (!model) fail(dev, "a flash needs \"model\" (am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
+        if (!model) fail(dev, "a flash needs \"model\" (am29f200bb, am29f200bt, am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
         auto geometry = Flash::model(lower(model->as_string()));
-        if (!geometry) fail(*model, "unknown flash model '" + model->as_string() + "' (expected am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
+        if (!geometry) fail(*model, "unknown flash model '" + model->as_string() + "' (expected am29f200bb, am29f200bt, am29f400bb, am29f400bt, am29f800bb or am29f800bt)");
         std::uint64_t size = 0;
         for (const auto& [off, len] : geometry->sectors) size = std::max<std::uint64_t>(size, off + len);
         auto data = contents(dev, src, size, false);
@@ -229,7 +229,7 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
 
 std::vector<std::string> builtin_chips() { return {"c166", "c167", "c167cr", "c167cs"}; }
 
-std::vector<std::string> builtin_boards() { return {"c166", "c167", "c167cr", "c167cs", "5wy19", "5wy19_dev"}; }
+std::vector<std::string> builtin_boards() { return {"c166", "c167", "c167cr", "c167cs", "5wy19", "5wy19_dev", "5wy14"}; }
 
 BoardConfig load_board(std::string_view text, const BoardSource& src, const std::string& origin) {
     try {

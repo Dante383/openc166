@@ -668,7 +668,7 @@ LAUNCHER = r"""#!/usr/bin/env bash
 #@icon icon.debugger
 #@depends Debugger-rmi-trace
 #@arg :file "Image" "Flash or ROM image (or an openc166 source, .a66)"
-#@env OPT_BOARD:str="5wy19" "Board" "A built-in board (5wy19, 5wy19_dev, c167cs, c167cr, c167, c166) or the path of a board file (.json)"
+#@env OPT_BOARD:str="5wy19" "Board" "A built-in board (5wy19, 5wy19_dev, 5wy14, c167cs, c167cr, c167, c166) or the path of a board file (.json)"
 #@env OPT_PYTHON:file="{python}" "Python" "A Python with the openc166 package"
 #@env OPT_SYMBOLS:file="" "Symbols" "Optional: symbols exported with tools/ghidra/ExportOpenc166Symbols.py"
 #@env OPT_ADC:str="1=0x2A0" "A/D inputs" "Space-separated CH=VALUE pairs (the 5WY19 boot block wants channel 1 above 0C4H)"

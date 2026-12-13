@@ -86,7 +86,8 @@ public:
     };
     // 512 KB bottom boot block: 16, 8, 8 and 32 KB, then seven 64 KB sectors.
     static Geometry am29f400bb();
-    // Geometry by model name ("am29f400bb", "am29f400bt"), or std::nullopt.
+    // Geometry by model name ("am29f200bb", "am29f400bb", "am29f800bt", ...),
+    // or std::nullopt.
     static std::optional<Geometry> model(const std::string& name);
 
     Flash(std::string name, std::vector<std::uint8_t> image, Addr mask, Geometry geometry, int bus_width = 16);

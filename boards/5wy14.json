@@ -1,0 +1,36 @@
+// Siemens 5WY14 engine ECU (SIMK41, Hyundai/Kia).
+// What is known and how: docs/simulator.md, "Findings on the 5WY14".
+{
+  "format": "openc166-board",
+  "version": 1,
+  "name": "Siemens 5WY14",
+  "description": "C167CS-LM, AM29F200BB flash, 16 MHz",
+  "chip": "c167cs",
+  // 16 MHz: the K-line reload is S0BG = 2FH (16 MHz / (32 * 48) = 10417
+  // baud), and the boot block's 1 ms tick is 250 counts of T1 at fCPU / 64.
+  // The crystal and PLL factor that give it are not known.
+  "clock_hz": "16MHz",
+  "chip_selects": {
+    // A 256 KB flash: only A0..A17 reach it, so it appears every 40000H.
+    // The boot block looks for the program's marks at 4FFF0H and 50000H,
+    // and the calibration sits at 48000H. The flash driver writes the
+    // command bytes in the same scrambled order as on the 5WY19 (AAH as
+    // 2244H, 55H as 8811H), so the data lines are taken from it.
+    "cs0": { "device": "flash", "name": "flash", "model": "am29f200bb", "image": "$IMAGE",
+             "data_lines": [4, 8, 5, 9, 6, 10, 7, 11, 12, 1, 13, 0, 14, 3, 15, 2] },
+    // ADDRSEL1 = 807H: CS1 at 80000H, 512 KB. Taken to be the flash again,
+    // as on the 5WY19.
+    "cs1": { "same_as": "cs0" },
+    // ADDRSEL2 = 0C1H: CS2 at 0C000H, 8 KB, under the C167CS's own XRAM.
+    "cs2": { "device": "ram", "name": "ram", "size": "8K" }
+    // CS3 and CS4 are parked at 0FFE000H and 0FFF000H.
+  },
+  "inputs": {
+    // As on the 5WY19, the boot block's download loop resets the CPU while
+    // A/D channel 1 (presumably the supply) reads below 0C4H.
+    "adc": { "1": "0x2A0" }
+  },
+  "options": {
+    "serial_echo": true
+  }
+}

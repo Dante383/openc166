@@ -89,12 +89,47 @@ TEST_CASE("boards: the 5WY19 development unit") {
     CHECK(m->unmodelled().empty());
 }
 
+TEST_CASE("boards: the built-in 5WY14 file") {
+    // A 256 KB image: the flash appears every 40000H, so the program's marks
+    // at 4FFF0H and 50000H are at 0FFF0H and 10000H of the image.
+    std::vector<std::uint8_t> image(0x40000, 0xFF);
+    image[0] = 0xFA;
+    image[0x10000] = 0x90;
+    BoardConfig cfg = load_board("5wy14", image);
+    CHECK(cfg.board.name == "Siemens 5WY14");
+    CHECK(cfg.board.clock_hz == 16000000);
+    auto* flash = dynamic_cast<Flash*>(cfg.board.chip_selects[0].get());
+    REQUIRE(flash != nullptr);
+    CHECK(cfg.board.chip_selects[1] == cfg.board.chip_selects[0]);
+    CHECK(dynamic_cast<Ram*>(cfg.board.chip_selects[2].get()) != nullptr);
+    CHECK(cfg.adc.at(1) == 0x2A0);
+    CHECK(cfg.serial_echo == true);
+    auto m = machine(cfg);
+    CHECK(m->peek8(0x00000) == 0xFA);
+    CHECK(m->peek8(0x40000) == 0xFA);
+    CHECK(m->peek8(0x50000) == 0x90);
+    CHECK(m->peek8(0x80000) == 0xFA);
+}
+
+TEST_CASE("boards: Am29F200B geometry") {
+    auto bb = Flash::model("am29f200bb");
+    REQUIRE(bb);
+    CHECK(bb->device == 0x2257);
+    CHECK(bb->sectors.size() == 7);
+    CHECK(bb->sectors.back().first + bb->sectors.back().second == 0x40000);
+    auto bt = Flash::model("am29f200bt");
+    REQUIRE(bt);
+    CHECK(bt->device == 0x2251);
+    CHECK(bt->sectors.size() == 7);
+    CHECK(bt->sectors.back() == std::pair<std::uint32_t, std::uint32_t>{0x3C000, 0x4000});
+}
+
 TEST_CASE("boards: every built-in board loads") {
     for (const auto& name : builtin_boards()) {
         CAPTURE(name);
         BoardConfig cfg = load_board(name, std::vector<std::uint8_t>(0x1000, 0x00));
         Machine m(cfg.board);
-        CHECK(m.describe(0) == "CS0:" + std::string(name.rfind("5wy19", 0) == 0 ? "flash" : "rom"));
+        CHECK(m.describe(0) == "CS0:" + std::string(name.rfind("5wy", 0) == 0 ? "flash" : "rom"));
     }
     CHECK(load_board("c166", {1, 2}).board.cpu == oc166::isa::Cpu::C166);
     CHECK(load_board("c166", {1, 2}).board.iram_start == 0xFA00);
