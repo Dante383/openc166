@@ -229,7 +229,7 @@ std::shared_ptr<Device> make_device(const std::string& cs, const Value& dev, con
 
 std::vector<std::string> builtin_chips() { return {"c166", "c167", "c167cr", "c167cs"}; }
 
-std::vector<std::string> builtin_boards() { return {"c166", "c167", "c167cr", "c167cs", "5wy19"}; }
+std::vector<std::string> builtin_boards() { return {"c166", "c167", "c167cr", "c167cs", "5wy19", "5wy19_dev"}; }
 
 BoardConfig load_board(std::string_view text, const BoardSource& src, const std::string& origin) {
     try {

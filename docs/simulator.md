@@ -68,7 +68,7 @@ openc166-sim run image.bin --board 5wy19 --instructions 5000000 --freeze-watchdo
 
 | Option | Meaning |
 |---|---|
-| `--board BOARD` | a built-in board (`c166`, `c167`, `c167cr`, `c167cs`, `5wy19`) or a board file; default `c167` |
+| `--board BOARD` | a built-in board (`c166`, `c167`, `c167cr`, `c167cs`, `5wy19`, `5wy19_dev`) or a board file; default `c167` |
 | `--instructions N` | how many instructions to run (default 1 000 000) |
 | `--break LOC` | stop at an address or symbol (may be repeated) |
 | `--symbols FILE` | names exported from Ghidra (JSON or CSV) |
@@ -245,6 +245,9 @@ built-in board, the path of a file or the JSON text:
   latch in the CS3 window at 0A000H; XRAM1 (0E000H, 2 KB) and XRAM2
   (0C000H, 6 KB) and the CAN1/CAN2 controllers (0EF00H/0EE00H) through
   XPERCON.
+- `5wy19_dev`: the 5WY19 development unit: an Am29F800BB (1 MB) and a
+  128 KB SRAM (HY628100B, 8-bit) on CS2; see
+  [boards.md](boards.md#the-5wy19-development-unit).
 - `c167cs`, `c167cr`, `c167`, `c166`: the bare chip with the image as ROM
   on CS0, mirrored every image size.
 
@@ -481,6 +484,8 @@ application, which:
   while (`ADDRSEL2 = 0504H`). In normal running 90000H..9FFFFH is flash
   (the calibration), as the Ghidra project maps it. The chip size is
   unknown; the model has 64 KB.
+  Development units have a 128 KB SRAM (HY628100B, 8-bit) there, which
+  production ECUs lack; the `5wy19_dev` board models it.
 - `ADDRSEL1 = 1008H` (1 MB at 100000H) is the flash again: the boot
   loader's RAM flash driver (in XRAM at 0C000H) writes its commands through
   CS1 at the flash address + 100000H and polls the status through CS0.

@@ -9,7 +9,7 @@ Launch arguments (the "launch" request, e.g. in VS Code's launch.json):
 
     image            binary to load as flash or ROM from address 0
     program          or: an openc166 source to assemble (with debug info)
-    board            "5wy19", "c167cs", "c167" (default) or "c166"
+    board            "5wy19", "5wy19_dev", "c167cs", "c167" (default) or "c166"
     debugInfo        openc166 debug information (JSON from openc166 -g)
     debugInfoOffset  added to its addresses (e.g. 0x80000 for a mirror)
     ghidraSymbols    a Ghidra export (tools/ghidra/ExportOpenc166Symbols.py)

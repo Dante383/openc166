@@ -10,7 +10,8 @@ Everywhere a board is taken (`--board` in `openc166-sim run`/`serve`,
 `python -m openc166.ghidra` and the Ghidra launcher, `board=` in
 `Simulator(...)`, `"board"` in a DAP launch configuration), you can give:
 
-- the name of a built-in board: `c166`, `c167`, `c167cr`, `c167cs`, `5wy19`
+- the name of a built-in board: `c166`, `c167`, `c167cr`, `c167cs`, `5wy19`,
+  `5wy19_dev`
   (their files are in [boards/](../boards));
 - the path of a `.json` file (anything containing a `/`, or `./my.json`);
 - the JSON text itself (it starts with `{`).
@@ -228,6 +229,35 @@ the chip: a reset of the CPU (watchdog, SRST, a power-on reset after the
 first) keeps them; channels not given read 200H. So do the pin levels,
 which are 0 unless given (applied in file order, so `"P2.10": 0` after
 `"P2"` wins); `--pin` and `set_pin` change them.
+
+## The 5WY19 development unit
+
+`5wy19_dev` is the 5WY19 as it was on development units: production ECUs
+have no external RAM and a 512 KB flash. The differences from `5wy19`:
+
+- **Flash**: an Am29F800BB (1 MB). An extra wire takes A19 (P4.3, CPU
+  pin 88) to the chip's A18, so A1..A19 reach it and it no longer appears
+  again at 80000H. Load a 1 MB image; a 512 KB production image leaves the
+  upper half erased, so the code the reset path runs at 80000H up is
+  missing (doubling the image, `cat a.bin a.bin`, gives the production
+  layout, and the stock startup code passes its self-tests on it).
+- **SRAM**: a HY628100B (128K x 8) on CS2, wired as:
+
+  | SRAM | CPU |
+  |---|---|
+  | A0..A16 | A0..A16, in order (A0 from CPU pin 118, the others shared with the flash) |
+  | I/O1..I/O8 | AD0..AD7 |
+  | /CS1 | CS2 (P6.2, pin 3) |
+  | CS2 | VCC |
+  | /OE | RD (pin 95) |
+  | /WE | WR (pin 96) |
+
+  It is an 8-bit chip on the low byte of the bus, so the firmware must make
+  CS2 an 8-bit bus (BUSCON2 BTYP = 00 or 10); the stock firmware sets
+  `BUSCON2 = 052EH`, 8-bit demultiplexed. The simulator does not check the
+  bus width. A17 and up do not reach the chip, so it repeats every 128 KB:
+  the stock firmware's windows at 90000H and 50000H (64 KB each) both see
+  its upper half.
 
 ## Writing a board for another ECU
 

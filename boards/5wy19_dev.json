@@ -1,0 +1,37 @@
+// Siemens 5WY19 development unit: the production board (5wy19.json) with
+// an AM29F800BB (1 MB) in place of the AM29F400BB and a HY628100B SRAM
+// (128K x 8) on CS2. Production ECUs have no external RAM.
+// How the extra parts are wired: docs/boards.md, "The 5WY19 development unit".
+{
+  "format": "openc166-board",
+  "version": 1,
+  "name": "Siemens 5WY19 (development unit)",
+  "description": "C167CS-LM, AM29F800BB flash, HY628100B 128 KB SRAM on CS2, 74HC574 output latch",
+  "chip": "c167cs",
+  "clock_hz": "24MHz",
+  "chip_selects": {
+    // A1..A19 reach the flash (A19, on P4.3, through an extra wire to the
+    // chip's A18), so it fills 1 MB and no longer appears again at 80000H.
+    // The data line order is the production board's (see 5wy19.json).
+    "cs0": { "device": "flash", "name": "flash", "model": "am29f800bb", "image": "$IMAGE", "mask": "0xFFFFF",
+             "data_lines": [4, 8, 5, 9, 6, 10, 7, 11, 12, 1, 13, 0, 14, 3, 15, 2] },
+    // The flash again through CS1, at the flash address + 100000H.
+    "cs1": { "same_as": "cs0" },
+    // HY628100B: A0..A16 to the CPU's A0..A16 in order, I/O1..I/O8 to
+    // AD0..AD7, /CS1 to CS2 (P6.2), CS2 tied high, /OE to RD, /WE to WR.
+    // An 8-bit chip on the low byte of the bus: CS2 must be an 8-bit bus
+    // (BUSCON2 BTYP = 00 or 10; the stock firmware uses 052EH, 8-bit
+    // demultiplexed). A17 and up do not reach it, so it repeats every 128 KB.
+    "cs2": { "device": "ram", "name": "sram", "size": "128K" },
+    // The 4 KB window at 0A000H that the startup code writes a shadow byte to.
+    "cs3": { "device": "latch", "name": "latch" }
+  },
+  "inputs": {
+    // The boot block resets the CPU while A/D channel 1 reads below 0C4H.
+    "adc": { "1": "0x2A0" }
+  },
+  "options": {
+    // K-line: the boot block checks the echo of every byte it sends.
+    "serial_echo": true
+  }
+}

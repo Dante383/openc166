@@ -26,7 +26,8 @@ set(_bundled ${PROJECT_SOURCE_DIR}/inc/REG167.INC
     ${PROJECT_SOURCE_DIR}/boards/c167.json
     ${PROJECT_SOURCE_DIR}/boards/c167cr.json
     ${PROJECT_SOURCE_DIR}/boards/c167cs.json
-    ${PROJECT_SOURCE_DIR}/boards/5wy19.json)
+    ${PROJECT_SOURCE_DIR}/boards/5wy19.json
+    ${PROJECT_SOURCE_DIR}/boards/5wy19_dev.json)
 set(_bundled_inc ${OPENC166_GENERATED_DIR}/openc166/bundled_files.inc)
 string(REPLACE ";" "|" _bundled_arg "${_bundled}")
 add_custom_command(

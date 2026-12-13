@@ -53,12 +53,48 @@ TEST_CASE("boards: the built-in 5WY19 file") {
     CHECK(m->find_device<Asc0>()->echo);
 }
 
+TEST_CASE("boards: the 5WY19 development unit") {
+    // 1 MB of flash (no mirror at 80000H) and a 128 KB SRAM on CS2.
+    std::vector<std::uint8_t> image(0x100000, 0xFF);
+    image[0] = 0xFA;
+    image[0x80000] = 0x5A;
+    BoardConfig cfg = load_board("5wy19_dev", image);
+    auto m = machine(cfg);
+    auto* flash = dynamic_cast<Flash*>(m->board().chip_selects[0].get());
+    REQUIRE(flash);
+    CHECK(m->board().chip_selects[1].get() == flash);
+    CHECK(m->peek8(0x00000) == 0xFA);
+    CHECK(m->peek8(0x80000) == 0x5A);
+    CHECK(flash->image().size() == 0x100000);
+    auto* sram = dynamic_cast<Ram*>(m->board().chip_selects[2].get());
+    REQUIRE(sram);
+    CHECK(sram->memory().size() == 0x20000);
+
+    // As the stock startup code: 64 KB at 90000H, an 8-bit demultiplexed bus.
+    m->write16(reg::ADDRSEL1 + 2, 0x0904);
+    m->write16(reg::BUSCON1 + 2, 0x052E);
+    CHECK(m->describe(0x91000) == "CS2:sram");
+    m->write8(0x91000, 0x12);
+    m->write16(0x91002, 0xBEEF);
+    CHECK(m->read8(0x91000) == 0x12);
+    CHECK(m->read8(0x91002) == 0xEF);
+    CHECK(m->read8(0x91003) == 0xBE);
+    CHECK(sram->memory()[0x11000] == 0x12);  // A17 and up do not reach the chip
+    // The application's window at 50000H sees the same upper 64 KB...
+    m->write16(reg::ADDRSEL1 + 2, 0x0504);
+    CHECK(m->read16(0x51002) == 0xBEEF);
+    // ...and one at 40000H the lower 64 KB.
+    m->write16(reg::ADDRSEL1 + 2, 0x0404);
+    CHECK(m->read8(0x41000) == 0xFF);
+    CHECK(m->unmodelled().empty());
+}
+
 TEST_CASE("boards: every built-in board loads") {
     for (const auto& name : builtin_boards()) {
         CAPTURE(name);
         BoardConfig cfg = load_board(name, std::vector<std::uint8_t>(0x1000, 0x00));
         Machine m(cfg.board);
-        CHECK(m.describe(0) == "CS0:" + std::string(name == "5wy19" ? "flash" : "rom"));
+        CHECK(m.describe(0) == "CS0:" + std::string(name.rfind("5wy19", 0) == 0 ? "flash" : "rom"));
     }
     CHECK(load_board("c166", {1, 2}).board.cpu == oc166::isa::Cpu::C166);
     CHECK(load_board("c166", {1, 2}).board.iram_start == 0xFA00);
