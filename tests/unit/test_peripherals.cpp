@@ -251,6 +251,25 @@ TEST_CASE("ASC0: a low pulse is framed at the current baud rate") {
     CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);
 }
 
+TEST_CASE("ASC0: a low pulse completes at the stop bit sample") {
+    // The 5WY14 listens for a fast init at 200 baud: 25 ms low is the start
+    // bit and four data bits, 0F0H. The UART has the byte when it samples
+    // the stop bit, 9.5 bit times after the falling edge (47.5 ms), not at
+    // the end of the frame (50 ms), when the tester's StartCommunication
+    // starts at 10400 baud.
+    auto m = load("MOV S0BG, #3905\nMOV S0CON, #8011H\nL: JMPR cc_UC, L\n");  // 25 MHz: 200 baud
+    auto* asc = m->find_device<Asc0>();
+    m->run(10);
+    asc->receive_low(*m, 625000);
+    const std::uint64_t end_of_low = m->cycles();
+    while ((m->sfr_get(0xFF6E) & 0x80) == 0 && m->cycles() - end_of_low < 2000000) m->run(1);
+    CHECK(m->sfr_get(0xFEB2) == 0xF0);
+    const std::uint64_t bit = 32 * 3906;
+    const std::uint64_t after = m->cycles() - end_of_low;
+    CHECK(after >= 19 * bit / 2 - 625000);
+    CHECK(after < 19 * bit / 2 - 625000 + 100);
+}
+
 namespace {
 
 // A machine looping on itself with the CAPCOM unit, set up by direct

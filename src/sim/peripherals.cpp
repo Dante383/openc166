@@ -191,11 +191,16 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
         if (bits <= 1) v = 0xFF;
         else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
         if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
-        // The UART completes the frame when it samples the stop bit, one
-        // frame after the falling edge: that may still be ahead.
-        const std::uint64_t frame = frame_cycles(m);
+        // The UART completes the frame when it samples the stop bit, in the
+        // middle of it: 1 + data + 1/2 bit times after the falling edge,
+        // which may still be ahead. (Not a whole frame: a fast init's 25 ms
+        // low read at 200 baud is done 47.5 ms after the edge, 2.5 ms before
+        // the tester's StartCommunication, and the firmware uses that time
+        // to switch to 10400 baud.)
+        const std::uint64_t bit = bit_cycles(m);
+        const std::uint64_t stop_sample = bit * (1 + data) + bit / 2;
         low_pending_.push_back(v);
-        m.schedule(*this, frame > in.low_cycles ? frame - in.low_cycles : 0, kLowDone);
+        m.schedule(*this, stop_sample > in.low_cycles ? stop_sample - in.low_cycles : 0, kLowDone);
         break;
     }
     case kLowDone: {
