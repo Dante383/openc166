@@ -518,6 +518,35 @@ void Capcom::event(Machine& m, std::uint32_t tag) {
     schedule_overflow(m, i);
 }
 
+// C167CS manual, Counter Mode: TxM=1, TxI=000 selects the internal
+// T6 overflow/underflow pulse independently of T6IE and the output pin.
+void Capcom::t6_wrap(Machine& m) {
+    for (int i = 0; i < 4; ++i) {
+        const auto con = m.sfr_get(i < 2 ? T01CON : T78CON);
+        if (((con >> (8 * (i & 1))) & 0x4F) != 0x48) continue;
+        Timer& t = t_[static_cast<std::size_t>(i)];
+        const bool wrap = t.base == 0xFFFF;
+        if (wrap) {
+            t.base = m.sfr_get(kReload[i]);
+            set_ir(m, kTimerIc[i]);
+        } else {
+            ++t.base;
+        }
+        const int first = i < 2 ? 0 : 16;
+        for (int ch = first; ch < first + 16; ++ch) {
+            if (timer_of(m, ch) != i) continue;
+            const int md = mode(m, ch);
+            if (wrap) {
+                matched_this_period_ &= ~(1u << ch);
+                if (md == 7) drive(m, ch, false);
+            }
+            if (md < 4 || m.sfr_get(cc_addr(ch)) != t.base) continue;
+            if (md >= 6 && ((matched_this_period_ >> ch) & 1)) continue;
+            event(m, kCompare | static_cast<std::uint32_t>(ch));
+        }
+    }
+}
+
 void Capcom::input_edge(Machine& m, int ch, bool rising) {
     if (ch < 0 || ch > 31) return;
     const int md = mode(m, ch);
@@ -632,7 +661,10 @@ void Gpt2::event(Machine& m, std::uint32_t tag) {
     const std::uint64_t ticks = t.down ? std::uint64_t{t.base} + 1 : 0x10000u - std::uint64_t{t.base};
     t.base_cycle += ticks << t.shift;
     t.base = gpt_reload(m, i, t.down);
-    if (i == 1) m.sfr_set(kGptCon[1], static_cast<std::uint16_t>(m.sfr_get(kGptCon[1]) ^ kT6Otl));
+    if (i == 1) {
+        m.sfr_set(kGptCon[1], static_cast<std::uint16_t>(m.sfr_get(kGptCon[1]) ^ kT6Otl));
+        if (auto* cc = m.find_device<Capcom>()) cc->t6_wrap(m);
+    }
     set_ir(m, kGptIc[i]);
     schedule_wrap(m, i);
 }

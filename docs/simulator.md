@@ -317,9 +317,10 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   (P3.11 as an input) reads 0, otherwise the idle line reads 1. An echo
   (`serial_echo`, loopback) is received together with the end of its
   transmission. Parity is not checked.
-- **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`, `T78CON`),
-  with reload and overflow interrupts (counter mode holds the timer), and
-  the channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
+- **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`,
+  `T78CON`), with reload and overflow interrupts (counter mode with
+  `TxI=000` is clocked by GPT2 T6 overflow/underflow), and the
+  channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
   at exact match times (mode 1 toggles the channel output, mode 3 sets it
   and the overflow clears it; modes 2 and 3 match once per period).
   Capture modes latch the timer on an input edge from a script

@@ -554,3 +554,39 @@ TEST_CASE("Ports: a CAPCOM pin's edge captures, a compare drives the latch") {
     CHECK((m->sfr_get(0xFFC0) & 0x0008) != 0);
     CHECK((ports->pins(*m, p2) & 0x0008) != 0);
 }
+
+TEST_CASE("CAPCOM: internal T6 pulses clock enabled counters and compare on reload") {
+    auto m = idle_machine();
+    auto* cc = m->find_device<Capcom>();
+    REQUIRE(cc);
+    m->write16(0xFF50, 0x4848);  // T0 and T1 count T6 wraps.
+    m->write16(0xFF20, 0x4848);  // T7 and T8 likewise.
+    m->write16(0xF050, 0xFFFF);
+    m->write16(0xF054, 0x1000);
+    m->write16(0xFE70, 0x1000);  // CC24 matches the T7 reload.
+    m->write16(0xFF26, 5);
+    m->write16(0xFE48, 0);
+    m->write16(0xFF48, 0xC0);  // T6 underflows once, interrupts disabled.
+    m->run(20);
+    CHECK(cc->value(*m, 0) == 1);
+    CHECK(cc->value(*m, 1) == 1);
+    CHECK(cc->value(*m, 2) == 0x1000);
+    CHECK(cc->value(*m, 3) == 1);
+    CHECK((m->sfr_get(0xF17A) & 0x80) != 0);
+    CHECK(cc->matches(24) == 1);
+    CHECK(cc->output(24));
+    CHECK((m->sfr_get(0xF170) & 0x80) != 0);
+
+    m->write16(0xFF50, 0x4949);  // External T0 input, unsupported T1 source.
+    m->write16(0xFF20, 0x0848);  // Stop T8.
+    m->write16(0xFE70, 0x1001);
+    m->write16(0xFF48, 0x40);
+    m->write16(0xFE48, 0xFFFF);  // T6 overflows once.
+    m->run(20);
+    CHECK(cc->value(*m, 0) == 1);
+    CHECK(cc->value(*m, 1) == 1);
+    CHECK(cc->value(*m, 2) == 0x1001);
+    CHECK(cc->value(*m, 3) == 1);
+    CHECK(cc->matches(24) == 2);
+    CHECK_FALSE(cc->output(24));
+}
