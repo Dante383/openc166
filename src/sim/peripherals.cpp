@@ -70,6 +70,7 @@ void Asc0::attach(Machine& m) {
 void Asc0::reset(bool power_on) {
     tx_busy_ = tbuf_full_ = rx_busy_ = false;
     rx_fifo_.clear();
+    rxd_low_until_ = 0;
     low_pending_.clear();
     if (power_on) {
         // A new timeline: nothing logged from before applies.
@@ -139,6 +140,41 @@ void Asc0::receive_low(Machine& m, std::uint64_t low_cycles) {
     inputs_seen_ = log_.size();
 }
 
+void Asc0::hold_low(Machine& m, std::uint64_t low_cycles) {
+    const std::uint64_t now = drop_future(m);
+    Input in{now, 0, false, std::max<std::uint64_t>(low_cycles, 1)};
+    in.hold = true;
+    log_.push_back(in);
+    schedule_input(m, log_.size() - 1);
+    inputs_seen_ = log_.size();
+}
+
+bool Asc0::rxd_level(const Machine& m) const { return m.cycles() >= rxd_low_until_; }
+
+void Asc0::frame_low(Machine& m, std::uint64_t low_cycles, std::uint64_t since_edge) {
+    // The start bit and the data bits that fell in the low phase read as 0,
+    // the rest as 1 (LSB first). If the line was still low at the stop bit,
+    // it is a framing error.
+    const std::uint16_t con = m.sfr_get(S0CON);
+    const std::uint64_t bit = bit_cycles(m);
+    const std::uint64_t bits = (low_cycles + bit / 2) / bit;
+    const int mode = con & 7;
+    const std::uint64_t data = (mode == 1 || mode == 3) ? 8 : 9;
+    std::uint16_t v = 0;
+    if (bits <= 1) v = 0xFF;
+    else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
+    if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
+    // The UART completes the frame when it samples the stop bit, in the
+    // middle of it: 1 + data + 1/2 bit times after the falling edge, which
+    // may still be ahead ('since_edge' cycles have passed). (Not a whole
+    // frame: a fast init's 25 ms low read at 200 baud is done 47.5 ms after
+    // the edge, 2.5 ms before the tester's StartCommunication, and the
+    // firmware uses that time to switch to 10400 baud.)
+    const std::uint64_t stop_sample = bit * (1 + data) + bit / 2;
+    low_pending_.push_back(v);
+    m.schedule(*this, stop_sample > since_edge ? stop_sample - since_edge : 0, kLowDone);
+}
+
 std::vector<std::uint8_t> Asc0::take_output() {
     std::vector<std::uint8_t> v;
     for (const auto& [b, baud] : take_output_with_baud()) v.push_back(b);
@@ -165,8 +201,16 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
             any_out_ = true;
         }
         if ((con & kLb) || echo) {
-            rx_fifo_.push_back(shift_);
-            start_rx(m);
+            // The receiver samples the frame on the line while it is sent:
+            // the echo is complete together with the transmission, not one
+            // frame later (firmware that ignores its echo in a short window
+            // after a byte depends on that).
+            if (!rx_busy_ && rx_fifo_.empty())
+                deliver(m, shift_);
+            else {
+                rx_fifo_.push_back(shift_);
+                start_rx(m);
+            }
         }
         set_ir(m, S0TIC);
         if (tbuf_full_) start_tx(m);
@@ -181,26 +225,16 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
             start_rx(m);
             break;
         }
-        // The start bit and the data bits that fell in the low phase read
-        // as 0, the rest as 1 (LSB first). If the line was still low at the
-        // stop bit, it is a framing error. The frame has already ended.
-        const std::uint64_t bits = (in.low_cycles + bit_cycles(m) / 2) / bit_cycles(m);
-        const int mode = con & 7;
-        const std::uint64_t data = (mode == 1 || mode == 3) ? 8 : 9;
-        std::uint16_t v = 0;
-        if (bits <= 1) v = 0xFF;
-        else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
-        if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
-        // The UART completes the frame when it samples the stop bit, in the
-        // middle of it: 1 + data + 1/2 bit times after the falling edge,
-        // which may still be ahead. (Not a whole frame: a fast init's 25 ms
-        // low read at 200 baud is done 47.5 ms after the edge, 2.5 ms before
-        // the tester's StartCommunication, and the firmware uses that time
-        // to switch to 10400 baud.)
-        const std::uint64_t bit = bit_cycles(m);
-        const std::uint64_t stop_sample = bit * (1 + data) + bit / 2;
-        low_pending_.push_back(v);
-        m.schedule(*this, stop_sample > in.low_cycles ? stop_sample - in.low_cycles : 0, kLowDone);
+        if (in.hold) {
+            // The line goes low now (hold_low): RXD0 reads low until it ends,
+            // and the UART frames it at the stop bit sample from now.
+            rxd_low_until_ = std::max(rxd_low_until_, in.cycle + in.low_cycles);
+            frame_low(m, in.low_cycles, 0);
+            break;
+        }
+        // The pulse has already ended when the host reports it
+        // (receive_low): the falling edge was low_cycles ago.
+        frame_low(m, in.low_cycles, in.low_cycles);
         break;
     }
     case kLowDone: {
@@ -258,6 +292,7 @@ void Asc0::save(StateWriter& w) const {
     w.put<std::uint64_t>(low_pending_.size());
     for (auto v : low_pending_) w.put(v);
     w.put(inputs_seen_);
+    w.put(rxd_low_until_);
 }
 
 void Asc0::load(StateReader& r) {
@@ -271,6 +306,7 @@ void Asc0::load(StateReader& r) {
     low_pending_.resize(r.get<std::uint64_t>());
     for (auto& v : low_pending_) r.get(v);
     r.get(inputs_seen_);
+    r.get(rxd_low_until_);
 }
 
 void Asc0::after_load(Machine& m, bool replay) {
@@ -761,7 +797,7 @@ constexpr Addr kPp[4] = {0xF038, 0xF03A, 0xF03C, 0xF03E};
 constexpr Addr kPw[4] = {0xFE30, 0xFE32, 0xFE34, 0xFE36};
 constexpr Addr PWMCON0 = 0xFF30, PWMCON1 = 0xFF32, PWMIC = 0xF17E;
 constexpr std::uint16_t kPb01 = 1u << 12;
-constexpr Addr P7 = 0xFFD0;
+constexpr Addr P3 = 0xFFC4, P7 = 0xFFD0;
 }  // namespace
 
 // The timer's position in its cycle, from 0 at the start of a period: in
@@ -981,9 +1017,21 @@ int Ports::find(std::string_view name) const {
     return -1;
 }
 
+std::uint16_t Ports::external(const Machine& m, int i) const {
+    const Port& p = ports_[static_cast<std::size_t>(i)];
+    std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    if (p.data == P3) {
+        // RXD0 (P3.11) is the serial line ASC0 receives: high when idle,
+        // low while the host holds it low (Asc0::hold_low).
+        if (const Asc0* asc = m.find_device<Asc0>())
+            ext = static_cast<std::uint16_t>(asc->rxd_level(m) ? (ext | 0x800u) : (ext & ~0x800u));
+    }
+    return ext;
+}
+
 std::uint16_t Ports::read(const Machine& m, int i) const {
     const Port& p = ports_[static_cast<std::size_t>(i)];
-    const std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    const std::uint16_t ext = external(m, i);
     if (!p.dir) return ext & p.mask;
     const std::uint16_t latch = m.sfr_get(p.data);
     const std::uint16_t odp = p.odp ? m.sfr_get(p.odp) : 0;
@@ -994,7 +1042,7 @@ std::uint16_t Ports::read(const Machine& m, int i) const {
 
 std::uint16_t Ports::pins(const Machine& m, int i) const {
     const Port& p = ports_[static_cast<std::size_t>(i)];
-    const std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    const std::uint16_t ext = external(m, i);
     if (!p.dir) return ext & p.mask;
     std::uint16_t out = m.sfr_get(p.data);
     if (p.data == P7) {
