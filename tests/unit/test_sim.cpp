@@ -634,3 +634,20 @@ TEST_CASE("sim: bus timing charges external accesses by BUSCONx") {
     // (3 two-word instructions and the JMPR of DONE once = 7 words).
     CHECK(run(true, 0x04AE, fast16) == base + 3 * 2 + 7);
 }
+
+TEST_CASE("sim: bus timing also charges instructions run in bursts") {
+    // run() executes decode-cached fast forms back to back (run_burst);
+    // with bus_timing on they must still pay their bus cycles.
+    auto run = [](bool timing) {
+        auto m = load("L: MOV R4, 0A000H\nJMPR cc_UC, L\n");
+        m->set_chip_select(3, std::make_shared<Ram>("ram", 0x1000, 0xFFF));
+        m->sfr_set(reg::ADDRSEL1 + 4, 0x00A0);
+        m->sfr_set(reg::BUSCON0, 0x04AF);         // code: 2 states per word, no extra
+        m->sfr_set(reg::BUSCON1 + 4, 0x048D);     // 5 states per access
+        m->bus_timing = timing;
+        m->run(1000);
+        return m->cycles();
+    };
+    // 1000 instructions alternate MOV / JMPR: 500 reads of 5 states each.
+    CHECK(run(true) - run(false) == 500 * 5);
+}
