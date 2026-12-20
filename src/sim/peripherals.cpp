@@ -1019,7 +1019,8 @@ int Ports::find(std::string_view name) const {
 
 std::uint16_t Ports::external(const Machine& m, int i) const {
     const Port& p = ports_[static_cast<std::size_t>(i)];
-    std::uint16_t ext = inputs_[static_cast<std::size_t>(i)];
+    const std::size_t k = static_cast<std::size_t>(i);
+    std::uint16_t ext = static_cast<std::uint16_t>((inputs_[k] & connected_[k]) | (held_[k] & ~connected_[k]));
     if (p.data == P3) {
         // RXD0 (P3.11) is the serial line ASC0 receives: high when idle,
         // low while the host holds it low (Asc0::hold_low).
@@ -1063,6 +1064,7 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     const std::uint16_t before = pins(m, i);
     std::uint16_t& in = inputs_[static_cast<std::size_t>(i)];
     in = static_cast<std::uint16_t>(((in & ~mask) | (value & mask)) & p.mask);
+    connected_[static_cast<std::size_t>(i)] |= static_cast<std::uint16_t>(mask & p.mask);
     const std::uint16_t after = pins(m, i);
     if (before == after) return;
     Capcom* cc = m.find_device<Capcom>();
@@ -1075,6 +1077,8 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
 }
 
 void Ports::attach(Machine& m) {
+    connected_.resize(ports_.size());
+    held_.resize(ports_.size());
     for (std::size_t k = 0; k < ports_.size(); ++k) {
         const int i = static_cast<int>(k);
         const Port& p = ports_[k];
@@ -1083,7 +1087,18 @@ void Ports::attach(Machine& m) {
         d.peek = [this, i](Machine& mm, Addr) { return read(mm, i); };
         if (!p.dir) d.readonly_mask = 0xFFFF;
         m.set_hook(p.data, d);
-        if (p.dir) m.set_hook(p.dir, SfrHook{});
+        if (p.dir) {
+            SfrHook dir;
+            dir.write = [this, k](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
+                // Pins that stop being outputs keep the level they drove.
+                const Port& q = ports_[k];
+                const std::uint16_t latch = mm.sfr_get(q.data);
+                const std::uint16_t odp = q.odp ? mm.sfr_get(q.odp) : 0;
+                const std::uint16_t released = static_cast<std::uint16_t>(old & ~v & ~(odp & latch) & q.mask);
+                held_[k] = static_cast<std::uint16_t>((held_[k] & ~released) | (latch & released));
+            };
+            m.set_hook(p.dir, dir);
+        }
         if (p.odp) m.set_hook(p.odp, SfrHook{});
     }
     if (!ports_.empty()) m.set_hook(0xF1C4, SfrHook{});  // PICON: input thresholds, no effect here
@@ -1093,16 +1108,22 @@ void Ports::reset(bool power_on) {
     // The inputs are outside the chip; only the first power-on clears them.
     if (power_on && !inputs_initialised_) {
         std::fill(inputs_.begin(), inputs_.end(), 0);
+        std::fill(connected_.begin(), connected_.end(), 0);
         inputs_initialised_ = true;
     }
+    std::fill(held_.begin(), held_.end(), 0);
 }
 
 void Ports::save(StateWriter& w) const {
     for (std::uint16_t v : inputs_) w.put(v);
+    for (std::uint16_t v : connected_) w.put(v);
+    for (std::uint16_t v : held_) w.put(v);
 }
 
 void Ports::load(StateReader& r) {
     for (std::uint16_t& v : inputs_) r.get(v);
+    for (std::uint16_t& v : connected_) r.get(v);
+    for (std::uint16_t& v : held_) r.get(v);
 }
 
 void add_c167_peripherals(Board& b, bool c166) {

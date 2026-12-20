@@ -350,6 +350,10 @@ private:
     std::uint16_t external(const Machine& m, int port) const;
     std::vector<Port> ports_;
     std::vector<std::uint16_t> inputs_;
+    std::vector<std::uint16_t> connected_;  // the pins whose level was ever set from the host
+    // A pin nothing drives keeps its charge: the level it last had as an
+    // output (the EDC15 mask ROM's bus test reads P1 and P4 back this way).
+    std::vector<std::uint16_t> held_;
     bool inputs_initialised_ = false;
 };
 

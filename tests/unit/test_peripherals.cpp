@@ -513,6 +513,26 @@ TEST_CASE("Ports: inputs, outputs and open drain") {
     CHECK(m->read16(0xFFC0) == 0xABDD);  // DP2 is 0 again: all inputs
 }
 
+TEST_CASE("Ports: an unconnected pin keeps the level it drove") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    const int p2 = ports->find("P2");
+    CHECK(m->read16(0xFFC0) == 0x0000);  // never driven
+    m->write16(0xFFC0, 0x5555);
+    m->write16(0xFFC2, 0xFFFF);
+    m->write16(0xFFC2, 0x0000);  // outputs, then inputs again
+    CHECK(m->read16(0xFFC0) == 0x5555);
+    m->write16(0xFFC0, 0xAAAA);  // only the latch
+    CHECK(m->read16(0xFFC0) == 0x5555);
+    const auto snap = m->save();
+    ports->set_input(*m, p2, 0x0000, 0x000F);  // driven from outside now
+    CHECK(m->read16(0xFFC0) == 0x5550);
+    m->load(snap);
+    CHECK(m->read16(0xFFC0) == 0x5555);
+    m->reset(Machine::ResetKind::Hardware);
+    CHECK(m->read16(0xFFC0) == 0x0000);
+}
+
 TEST_CASE("Ports: PWM drives P7.0..P7.3 through the latch") {
     auto m = idle_machine();
     auto* ports = m->find_device<Ports>();

@@ -364,7 +364,8 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   compare modes 1 and 3 drive their pins (P2, P8, P1H.4..7, P7.4..7)
   through the port latch, and a level change on such a pin from outside is
   an edge for its capture mode. External levels survive CPU resets and are
-  part of snapshots; until set they are 0. RXD0 (P3.11) is the exception:
+  part of snapshots. A pin whose level was never set keeps the level it
+  last drove as an output (its charge; 0 after a reset). RXD0 (P3.11) is the exception:
   its external level is ASC0's serial line, 1 when idle and 0 while the
   host holds it low (`serial_hold_low`), whatever `set_pin` says.
   `P5DIDIS` and the alternate
