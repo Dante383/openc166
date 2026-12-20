@@ -39,9 +39,17 @@ public:
     // (a break, or the low phase of a K-line fast init). The UART frames
     // what it saw at its current baud rate: 25 ms low is 0E0H at 250 baud,
     // or 00H with a framing error at 10400 baud. Like a real UART it has
-    // the byte when it samples the stop bit, one frame after the falling
-    // edge.
+    // the byte when it samples the stop bit, 1 + data + 1/2 bit times
+    // after the falling edge.
     void receive_low(Machine& m, std::uint64_t low_cycles);
+    // The line goes low now and stays low for 'low_cycles' (a K-line entry
+    // pulse that software times by polling the pin). RXD0 (P3.11, through
+    // the Ports device) reads the line when it is an input: 0 meanwhile, 1
+    // otherwise. The UART frames the low line at its stop bit sample, as
+    // receive_low().
+    void hold_low(Machine& m, std::uint64_t low_cycles);
+    // The level of RXD0 now: false while the host holds the line low.
+    bool rxd_level(const Machine& m) const;
     // Bytes the CPU has sent since the last call.
     std::vector<std::uint8_t> take_output();
     // The same, each with the baud rate it was sent at (rounded), so a
@@ -59,6 +67,7 @@ private:
         std::uint8_t byte;
         bool framing_error;
         std::uint64_t low_cycles;  // a low pulse instead of a byte
+        bool hold = false;         // the pulse starts at 'cycle' (hold_low)
     };
     std::uint64_t bit_cycles(const Machine& m) const;
     void deliver(Machine& m, std::uint16_t in);
@@ -66,6 +75,7 @@ private:
     void start_rx(Machine& m);
     void schedule_input(Machine& m, std::size_t index);
     std::uint64_t drop_future(Machine& m);
+    void frame_low(Machine& m, std::uint64_t low_cycles, std::uint64_t since_edge);
 
     // Snapshot state.
     bool tx_busy_ = false;
@@ -76,6 +86,7 @@ private:
     std::deque<std::uint16_t> rx_fifo_;  // byte | 0x100 for a framing error
     std::deque<std::uint16_t> low_pending_;  // low pulses waiting for their stop bit
     std::uint64_t inputs_seen_ = 0;      // log entries scheduled before the snapshot
+    std::uint64_t rxd_low_until_ = 0;    // RXD0 reads low before this cycle
 
     // Outside snapshots: what the host sent and what it was given.
     std::vector<Input> log_;
@@ -334,6 +345,9 @@ public:
     std::uint16_t read(const Machine& m, int port) const;
 
 private:
+    // The level outside the chip: the inputs set from the host, and RXD0
+    // (P3.11) from ASC0's serial line.
+    std::uint16_t external(const Machine& m, int port) const;
     std::vector<Port> ports_;
     std::vector<std::uint16_t> inputs_;
     bool inputs_initialised_ = false;

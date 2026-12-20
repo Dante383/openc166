@@ -303,7 +303,11 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   receive (`S0RIR`) with overrun and framing errors, loopback. Input from
   the host is a byte stream or a low pulse of a given length (a break),
   which the UART frames at its current baud rate when it samples the stop
-  bit. Parity is not checked.
+  bit. A low pulse is either reported after it ended (`serial_break`)
+  or held from now (`serial_hold_low`); while a held pulse lasts, RXD0
+  (P3.11 as an input) reads 0, otherwise the idle line reads 1. An echo
+  (`serial_echo`, loopback) is received together with the end of its
+  transmission. Parity is not checked.
 - **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`, `T78CON`),
   with reload and overflow interrupts (counter mode holds the timer), and
   the channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
@@ -351,7 +355,10 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   compare modes 1 and 3 drive their pins (P2, P8, P1H.4..7, P7.4..7)
   through the port latch, and a level change on such a pin from outside is
   an edge for its capture mode. External levels survive CPU resets and are
-  part of snapshots; until set they are 0. `P5DIDIS` and the alternate
+  part of snapshots; until set they are 0. RXD0 (P3.11) is the exception:
+  its external level is ASC0's serial line, 1 when idle and 0 while the
+  host holds it low (`serial_hold_low`), whatever `set_pin` says.
+  `P5DIDIS` and the alternate
   functions of other pins (`TxD0`, the bus on P0/P1) are not modelled.
 - Not yet: GPT1, which is logged storage.
 
