@@ -650,6 +650,27 @@ void Gpt2::configure(Machine& m, int i) {
     schedule_wrap(m, i);
 }
 
+// C167CS manual 10.2.2: CI selects CAPIN edges or T3 input pins.
+// T5SC gates only the latch. Clearing T5 and requesting CR are independent.
+void Gpt2::port3_change(Machine& m, std::uint16_t before, std::uint16_t after) {
+    const auto con = m.sfr_get(kGptCon[0]);
+    const int ci = (con >> 12) & 3;
+    const int changed = before ^ after;
+    if (con & (1 << 10)) {  // CT3: either edge on T3IN or T3EUD
+        const int selected = ((ci & 1) ? 0x40 : 0) | ((ci & 2) ? 0x10 : 0);
+        if (!(changed & selected)) return;
+    } else if (!(changed & 4) || !(ci & ((after & 4) ? 1 : 2))) {
+        return;
+    }
+    if (con & 0x8000) m.sfr_set(CAPREL, value(m, 0));
+    if (con & 0x4000) {
+        rebase(m, 0);
+        t_[0].base = 0;
+        schedule_wrap(m, 0);
+    }
+    set_ir(m, 0xFF6A);  // CRIC
+}
+
 void Gpt2::attach(Machine& m) {
     for (int i = 0; i < 2; ++i) {
         SfrHook h;
@@ -1118,6 +1139,9 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     in = static_cast<std::uint16_t>(((in & ~mask) | (value & mask)) & p.mask);
     const std::uint16_t after = pins(m, i);
     if (before == after) return;
+    if (p.data == 0xFFC4) {
+        if (auto* gpt = m.find_device<Gpt2>()) gpt->port3_change(m, before, after);
+    }
     Capcom* cc = m.find_device<Capcom>();
     if (!cc) return;
     for (int bit = 0; bit < 16; ++bit) {

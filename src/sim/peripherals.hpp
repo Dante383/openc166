@@ -164,7 +164,7 @@ private:
 // sets TxIR; T6 then reloads from CAPREL if T6SR is set and toggles T6OTL.
 // Underflow means 0000H -> FFFFH counting down, overflow FFFFH -> 0000H
 // counting up. Other modes (counter, gated, T5 clocked by T6) hold the
-// timer, and the CAPIN capture into CAPREL (T5SC) is not modelled.
+// timer. Selected CAPIN or T3 pin transitions can latch T5 into CAPREL.
 // Firmware uses this as an operating system clock: the Bosch EDC15 and
 // ME7 boot ROMs run their scheduler from T6 reloaded from CAPREL and their
 // task deadlines from T5.
@@ -179,6 +179,7 @@ public:
     void load(StateReader& r) override;
     void event(Machine& m, std::uint32_t tag) override;
 
+    void port3_change(Machine& m, std::uint16_t before, std::uint16_t after);
     // Timer 0 = T5, 1 = T6.
     std::uint16_t value(const Machine& m, int timer) const;
 

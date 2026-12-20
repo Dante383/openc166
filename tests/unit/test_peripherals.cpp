@@ -623,3 +623,48 @@ TEST_CASE("CAPCOM: software steps a stopped counter through a compare") {
     CHECK(cc->matches(24) == 1);
     CHECK((m->sfr_get(0xF170) & 0x80) != 0);
 }
+
+TEST_CASE("GPT2: falling CAPIN captures before clear and requests CR without CRIE") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    auto* gpt = m->find_device<Gpt2>();
+    const int p3 = ports->find("P3");
+    m->write16(0xFF46, 0xE042);  // T5 running, latch and clear on falling edge
+    m->run(100);
+    ports->set_input(*m, p3, 4, 4);
+    CHECK(m->sfr_get(0xFF6A) == 0);
+    const auto count = gpt->value(*m, 0);
+    REQUIRE(count > 0);
+    ports->set_input(*m, p3, 0, 4);
+    CHECK(m->sfr_get(0xFE4A) == count);
+    CHECK(gpt->value(*m, 0) == 0);
+    CHECK(m->sfr_get(0xFF6A) == 0x80);
+    m->sfr_set(0xFF6A, 0);
+    m->run(100);
+    ports->set_input(*m, p3, 0, 4);
+    CHECK(gpt->value(*m, 0) > 0);
+    CHECK(m->sfr_get(0xFF6A) == 0);
+    m->write16(0xFF46, 0x5042);  // clear on rising edge without capturing
+    ports->set_input(*m, p3, 4, 4);
+    CHECK(m->sfr_get(0xFE4A) == count);
+    CHECK(gpt->value(*m, 0) == 0);
+    CHECK(m->sfr_get(0xFF6A) == 0x80);
+}
+
+TEST_CASE("GPT2: CT3 selects T3 pins instead of CAPIN") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    const int p3 = ports->find("P3");
+    m->write16(0xFE46, 1234);
+    m->write16(0xFF46, 0x9400);
+    ports->set_input(*m, p3, 0x14, 0x54);
+    CHECK(m->sfr_get(0xFF6A) == 0);
+    ports->set_input(*m, p3, 0x40, 0x40);
+    CHECK(m->sfr_get(0xFE4A) == 1234);
+    m->sfr_set(0xFF6A, 0);
+    m->write16(0xFF46, 0x2400);
+    ports->set_input(*m, p3, 0, 0x40);
+    CHECK(m->sfr_get(0xFF6A) == 0);
+    ports->set_input(*m, p3, 0, 0x10);
+    CHECK(m->sfr_get(0xFF6A) == 0x80);
+}

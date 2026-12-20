@@ -201,7 +201,7 @@ it got; `einit_done` whether the firmware has run `EINIT`.
 | `set_adc(channel, value)` | a 10-bit A/D input |
 | `capcom_edge(channel, rising)` | an edge on a CAPCOM input, for capture modes |
 | `capcom_output(channel)` | the level of a CAPCOM output |
-| `set_pin("P2.10", level)`, `set_port("P2", value, mask=0xFFFF)` | the external level of input pins; a change on a CAPCOM pin is an edge for its capture mode, and P3.0/T0IN and P2.15/T7IN count edges for CAPCOM counter mode |
+| `set_pin("P2.10", level)`, `set_port("P2", value, mask=0xFFFF)` | the external level of input pins; a change on a CAPCOM pin is an edge for its capture mode, P3.0/T0IN and P2.15/T7IN count edges for CAPCOM counter mode, and P3.2/CAPIN triggers the GPT2 capture |
 | `pin("P7.0")`, `pins("P7")` | the levels on the pins now: outputs as driven (PWM included), inputs as set |
 | `on_ssc(reply)` | `reply(word_sent, p6)` answers each SSC transfer; P6 holds the chip selects |
 | `interrupt("S0RIC")` | sets an interrupt request flag |
@@ -333,8 +333,10 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   fCPU / 2^(TxI + 2) up or down, with overflow/underflow interrupts
   (`T5IR`, `T6IR`) and the T6 reload from `CAPREL` (`T6SR`), which toggles
   `T6OTL`. Counter and gated modes and T5 clocked by T6 hold the timer;
-  the external direction input and the CAPIN capture into `CAPREL` are not
-  modelled. The Bosch EDC15 and ME7 boot ROMs run their scheduler from T6.
+  the external direction input is not modelled. A selected CAPIN or
+  T3IN/T3EUD transition latches T5 into `CAPREL` when `T5SC`=1, clears
+  T5 when `T5CLR`=1, and sets `CRIR` (section 10.2.2). The Bosch EDC15
+  and ME7 boot ROMs run their scheduler from T6.
 - **A/D converter**: single, continuous and scan conversions of 10-bit
   values set from scripts (`set_adc`), 250 cycles each. Setting ADST
   while a conversion runs aborts it and starts again with the new ADCON,
