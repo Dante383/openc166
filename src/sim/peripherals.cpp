@@ -417,16 +417,21 @@ void Capcom::attach(Machine& m) {
     for (int i = 0; i < 4; ++i) {
         SfrHook h;
         h.read = [this, i](Machine& mm, Addr, std::uint16_t) { return value(mm, i); };
-        h.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+        auto assign = [this, i](Machine& mm, std::uint16_t v) {
             Timer& t = t_[static_cast<std::size_t>(i)];
             t.base = v;
             t.base_cycle = mm.cycles();
             schedule_overflow(mm, i);
             schedule_timer_channels(mm, i);
         };
+        h.write = [this, i, assign](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+            assign(mm, v);
+            // C167CS manual 16.5: a CPU write enables a fresh comparison.
+            compare_value(mm, i, false);
+        };
         // The debugger sees the count, and a count it writes is counted on.
         h.peek = [this, i](Machine& mm, Addr) { return value(mm, i); };
-        h.poke = [h](Machine& mm, Addr a, std::uint16_t v) { h.write(mm, a, v, v); };
+        h.poke = [assign](Machine& mm, Addr, std::uint16_t v) { assign(mm, v); };
         m.set_hook(kTimer[i], h);
         m.set_hook(kReload[i], SfrHook{});
     }

@@ -323,7 +323,8 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   T0IN/T7IN pin edges, `TxI=001/010/011` on T0/T7), and the
   channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
   at exact match times (mode 1 toggles the channel output, mode 3 sets it
-  and the overflow clears it; modes 2 and 3 match once per period).
+  and the overflow clears it; modes 2 and 3 match once per period); a
+  CPU write to `Tx` enables a fresh comparison (UM 16.5).
   Capture modes latch the timer on an input edge from a script
   (`capcom_edge`). Double-register compare mode is not modelled.
 - **SSC** as SPI master: transfers timed from `SSCBR`, `SSCTIR` and

@@ -610,3 +610,16 @@ TEST_CASE("CAPCOM: T7IN and T0IN count selected pin edges while enabled") {
     ports->set_input(*m, p3, 1, 1);
     CHECK(cc->value(*m, 0) == 1);
 }
+
+TEST_CASE("CAPCOM: software steps a stopped counter through a compare") {
+    auto m = idle_machine();
+    auto* cc = m->find_device<Capcom>();
+    m->write16(0xFF20, 0x0A);
+    m->write16(0xFE70, 60);
+    m->write16(0xFF26, 5);
+    m->write16(0xF050, 59);
+    CHECK(cc->matches(24) == 0);
+    m->write16(0xF050, 60);
+    CHECK(cc->matches(24) == 1);
+    CHECK((m->sfr_get(0xF170) & 0x80) != 0);
+}
