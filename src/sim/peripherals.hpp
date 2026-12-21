@@ -100,7 +100,7 @@ private:
 // The capture/compare unit (CAPCOM1 and CAPCOM2 of the C167): timers T0
 // and T1 (T01CON) and T7 and T8 (T78CON) in timer mode, counting
 // fCPU / 2^(TxI + 3) and reloading from TxREL on overflow, which sets TxIR
-// (counter mode supports the T6 source only); and the 32 channels CC0..CC31 with
+// (counter mode accepts T6 or external T0IN/T7IN edges); and the 32 channels CC0..CC31 with
 // their modes in CCM0..CCM7. CC0..CC15 count with T0 or T1, CC16..CC31
 // with T7 or T8.
 //
@@ -128,6 +128,7 @@ public:
     // An edge on the input of channel 'ch' (a crank or cam sensor, say).
     void input_edge(Machine& m, int ch, bool rising);
     void t6_wrap(Machine& m);
+    void count_edge(Machine& m, int timer, bool rising);
     // The level of channel 'ch's compare output (modes 1 and 3).
     bool output(int ch) const { return (outputs_ >> ch) & 1; }
     // Compare events so far on channel 'ch'.
@@ -142,6 +143,8 @@ private:
     };
     void rebase(Machine& m, int timer);
     void configure(Machine& m, int timer);
+    void compare_value(Machine& m, int i, bool wrap);
+    void count_pulse(Machine& m, int i);
     void schedule_overflow(Machine& m, int timer);
     void schedule_compare(Machine& m, int ch);
     void schedule_timer_channels(Machine& m, int timer);

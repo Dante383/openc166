@@ -201,7 +201,7 @@ it got; `einit_done` whether the firmware has run `EINIT`.
 | `set_adc(channel, value)` | a 10-bit A/D input |
 | `capcom_edge(channel, rising)` | an edge on a CAPCOM input, for capture modes |
 | `capcom_output(channel)` | the level of a CAPCOM output |
-| `set_pin("P2.10", level)`, `set_port("P2", value, mask=0xFFFF)` | the external level of input pins; a change on a CAPCOM pin is an edge for its capture mode |
+| `set_pin("P2.10", level)`, `set_port("P2", value, mask=0xFFFF)` | the external level of input pins; a change on a CAPCOM pin is an edge for its capture mode, and P3.0/T0IN and P2.15/T7IN count edges for CAPCOM counter mode |
 | `pin("P7.0")`, `pins("P7")` | the levels on the pins now: outputs as driven (PWM included), inputs as set |
 | `on_ssc(reply)` | `reply(word_sent, p6)` answers each SSC transfer; P6 holds the chip selects |
 | `interrupt("S0RIC")` | sets an interrupt request flag |
@@ -318,8 +318,9 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   (`serial_echo`, loopback) is received together with the end of its
   transmission. Parity is not checked.
 - **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`,
-  `T78CON`), with reload and overflow interrupts (counter mode with
-  `TxI=000` is clocked by GPT2 T6 overflow/underflow), and the
+  `T78CON`), with reload and overflow interrupts (counter mode is
+  clocked by GPT2 T6 overflow/underflow, `TxI=000`, or by selected
+  T0IN/T7IN pin edges, `TxI=001/010/011` on T0/T7), and the
   channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
   at exact match times (mode 1 toggles the channel output, mode 3 sets it
   and the overflow clears it; modes 2 and 3 match once per period).

@@ -590,3 +590,23 @@ TEST_CASE("CAPCOM: internal T6 pulses clock enabled counters and compare on relo
     CHECK(cc->matches(24) == 2);
     CHECK_FALSE(cc->output(24));
 }
+
+TEST_CASE("CAPCOM: T7IN and T0IN count selected pin edges while enabled") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    auto* cc = m->find_device<Capcom>();
+    const int p2 = ports->find("P2"), p3 = ports->find("P3");
+    m->write16(0xFF20, 0x4A);
+    m->write16(0xFF50, 0x49);
+    ports->set_input(*m, p2, 0x8000, 0x8000);
+    ports->set_input(*m, p3, 1, 1);
+    CHECK(cc->value(*m, 2) == 0);
+    CHECK(cc->value(*m, 0) == 1);
+    ports->set_input(*m, p2, 0, 0x8000);
+    ports->set_input(*m, p3, 0, 1);
+    CHECK(cc->value(*m, 2) == 1);
+    CHECK(cc->value(*m, 0) == 1);
+    m->write16(0xFF50, 0x0B);
+    ports->set_input(*m, p3, 1, 1);
+    CHECK(cc->value(*m, 0) == 1);
+}

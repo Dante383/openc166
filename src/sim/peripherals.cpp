@@ -524,26 +524,42 @@ void Capcom::t6_wrap(Machine& m) {
     for (int i = 0; i < 4; ++i) {
         const auto con = m.sfr_get(i < 2 ? T01CON : T78CON);
         if (((con >> (8 * (i & 1))) & 0x4F) != 0x48) continue;
-        Timer& t = t_[static_cast<std::size_t>(i)];
-        const bool wrap = t.base == 0xFFFF;
+        count_pulse(m, i);
+    }
+}
+
+void Capcom::count_edge(Machine& m, int timer, bool rising) {
+    if (timer != 0 && timer != 2) return;
+    const auto con = m.sfr_get(timer == 0 ? T01CON : T78CON);
+    if ((con & 0x4C) != 0x48) return;
+    if (con & (rising ? 1 : 2)) count_pulse(m, timer);
+}
+
+void Capcom::count_pulse(Machine& m, int i) {
+    Timer& t = t_[static_cast<std::size_t>(i)];
+    const bool wrap = t.base == 0xFFFF;
+    if (wrap) {
+        t.base = m.sfr_get(kReload[i]);
+        set_ir(m, kTimerIc[i]);
+    } else {
+        ++t.base;
+    }
+    compare_value(m, i, wrap);
+}
+
+void Capcom::compare_value(Machine& m, int i, bool wrap) {
+    const Timer& t = t_[static_cast<std::size_t>(i)];
+    const int first = i < 2 ? 0 : 16;
+    for (int ch = first; ch < first + 16; ++ch) {
+        if (timer_of(m, ch) != i) continue;
+        const int md = mode(m, ch);
         if (wrap) {
-            t.base = m.sfr_get(kReload[i]);
-            set_ir(m, kTimerIc[i]);
-        } else {
-            ++t.base;
+            matched_this_period_ &= ~(1u << ch);
+            if (md == 7) drive(m, ch, false);
         }
-        const int first = i < 2 ? 0 : 16;
-        for (int ch = first; ch < first + 16; ++ch) {
-            if (timer_of(m, ch) != i) continue;
-            const int md = mode(m, ch);
-            if (wrap) {
-                matched_this_period_ &= ~(1u << ch);
-                if (md == 7) drive(m, ch, false);
-            }
-            if (md < 4 || m.sfr_get(cc_addr(ch)) != t.base) continue;
-            if (md >= 6 && ((matched_this_period_ >> ch) & 1)) continue;
-            event(m, kCompare | static_cast<std::uint32_t>(ch));
-        }
+        if (md < 4 || m.sfr_get(cc_addr(ch)) != t.base) continue;
+        if (md >= 6 && ((matched_this_period_ >> ch) & 1)) continue;
+        event(m, kCompare | static_cast<std::uint32_t>(ch));
     }
 }
 
@@ -1101,8 +1117,11 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     if (!cc) return;
     for (int bit = 0; bit < 16; ++bit) {
         if (!(((before ^ after) >> bit) & 1)) continue;
+        const bool rising = (after >> bit) & 1;
+        if (p.data == 0xFFC4 && bit == 0) cc->count_edge(m, 0, rising);  // P3.0/T0IN
+        if (p.data == 0xFFC0 && bit == 15) cc->count_edge(m, 2, rising);  // P2.15/T7IN
         const int ch = capcom_channel(p.data, bit);
-        if (ch >= 0) cc->input_edge(m, ch, (after >> bit) & 1);
+        if (ch >= 0) cc->input_edge(m, ch, rising);
     }
 }
 
