@@ -437,16 +437,21 @@ void Capcom::attach(Machine& m) {
     for (int i = 0; i < 4; ++i) {
         SfrHook h;
         h.read = [this, i](Machine& mm, Addr, std::uint16_t) { return value(mm, i); };
-        h.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+        auto assign = [this, i](Machine& mm, std::uint16_t v) {
             Timer& t = t_[static_cast<std::size_t>(i)];
             t.base = v;
             t.base_cycle = mm.cycles();
             schedule_overflow(mm, i);
             schedule_timer_channels(mm, i);
         };
+        h.write = [this, i, assign](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
+            assign(mm, v);
+            // C167CS manual 16.5: a CPU write enables a fresh comparison.
+            compare_value(mm, i, false);
+        };
         // The debugger sees the count, and a count it writes is counted on.
         h.peek = [this, i](Machine& mm, Addr) { return value(mm, i); };
-        h.poke = [h](Machine& mm, Addr a, std::uint16_t v) { h.write(mm, a, v, v); };
+        h.poke = [assign](Machine& mm, Addr, std::uint16_t v) { assign(mm, v); };
         m.set_hook(kTimer[i], h);
         m.set_hook(kReload[i], SfrHook{});
     }
@@ -538,6 +543,51 @@ void Capcom::event(Machine& m, std::uint32_t tag) {
     schedule_overflow(m, i);
 }
 
+// C167CS manual, Counter Mode: TxM=1, TxI=000 selects the internal
+// T6 overflow/underflow pulse independently of T6IE and the output pin.
+void Capcom::t6_wrap(Machine& m) {
+    for (int i = 0; i < 4; ++i) {
+        const auto con = m.sfr_get(i < 2 ? T01CON : T78CON);
+        if (((con >> (8 * (i & 1))) & 0x4F) != 0x48) continue;
+        count_pulse(m, i);
+    }
+}
+
+void Capcom::count_edge(Machine& m, int timer, bool rising) {
+    if (timer != 0 && timer != 2) return;
+    const auto con = m.sfr_get(timer == 0 ? T01CON : T78CON);
+    if ((con & 0x4C) != 0x48) return;
+    if (con & (rising ? 1 : 2)) count_pulse(m, timer);
+}
+
+void Capcom::count_pulse(Machine& m, int i) {
+    Timer& t = t_[static_cast<std::size_t>(i)];
+    const bool wrap = t.base == 0xFFFF;
+    if (wrap) {
+        t.base = m.sfr_get(kReload[i]);
+        set_ir(m, kTimerIc[i]);
+    } else {
+        ++t.base;
+    }
+    compare_value(m, i, wrap);
+}
+
+void Capcom::compare_value(Machine& m, int i, bool wrap) {
+    const Timer& t = t_[static_cast<std::size_t>(i)];
+    const int first = i < 2 ? 0 : 16;
+    for (int ch = first; ch < first + 16; ++ch) {
+        if (timer_of(m, ch) != i) continue;
+        const int md = mode(m, ch);
+        if (wrap) {
+            matched_this_period_ &= ~(1u << ch);
+            if (md == 7) drive(m, ch, false);
+        }
+        if (md < 4 || m.sfr_get(cc_addr(ch)) != t.base) continue;
+        if (md >= 6 && ((matched_this_period_ >> ch) & 1)) continue;
+        event(m, kCompare | static_cast<std::uint32_t>(ch));
+    }
+}
+
 void Capcom::input_edge(Machine& m, int ch, bool rising) {
     if (ch < 0 || ch > 31) return;
     const int md = mode(m, ch);
@@ -620,6 +670,27 @@ void Gpt2::configure(Machine& m, int i) {
     schedule_wrap(m, i);
 }
 
+// C167CS manual 10.2.2: CI selects CAPIN edges or T3 input pins.
+// T5SC gates only the latch. Clearing T5 and requesting CR are independent.
+void Gpt2::port3_change(Machine& m, std::uint16_t before, std::uint16_t after) {
+    const auto con = m.sfr_get(kGptCon[0]);
+    const int ci = (con >> 12) & 3;
+    const int changed = before ^ after;
+    if (con & (1 << 10)) {  // CT3: either edge on T3IN or T3EUD
+        const int selected = ((ci & 1) ? 0x40 : 0) | ((ci & 2) ? 0x10 : 0);
+        if (!(changed & selected)) return;
+    } else if (!(changed & 4) || !(ci & ((after & 4) ? 1 : 2))) {
+        return;
+    }
+    if (con & 0x8000) m.sfr_set(CAPREL, value(m, 0));
+    if (con & 0x4000) {
+        rebase(m, 0);
+        t_[0].base = 0;
+        schedule_wrap(m, 0);
+    }
+    set_ir(m, 0xFF6A);  // CRIC
+}
+
 void Gpt2::attach(Machine& m) {
     for (int i = 0; i < 2; ++i) {
         SfrHook h;
@@ -652,7 +723,10 @@ void Gpt2::event(Machine& m, std::uint32_t tag) {
     const std::uint64_t ticks = t.down ? std::uint64_t{t.base} + 1 : 0x10000u - std::uint64_t{t.base};
     t.base_cycle += ticks << t.shift;
     t.base = gpt_reload(m, i, t.down);
-    if (i == 1) m.sfr_set(kGptCon[1], static_cast<std::uint16_t>(m.sfr_get(kGptCon[1]) ^ kT6Otl));
+    if (i == 1) {
+        m.sfr_set(kGptCon[1], static_cast<std::uint16_t>(m.sfr_get(kGptCon[1]) ^ kT6Otl));
+        if (auto* cc = m.find_device<Capcom>()) cc->t6_wrap(m);
+    }
     set_ir(m, kGptIc[i]);
     schedule_wrap(m, i);
 }
@@ -1087,12 +1161,18 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     connected_[static_cast<std::size_t>(i)] |= static_cast<std::uint16_t>(mask & p.mask);
     const std::uint16_t after = pins(m, i);
     if (before == after) return;
+    if (p.data == 0xFFC4) {
+        if (auto* gpt = m.find_device<Gpt2>()) gpt->port3_change(m, before, after);
+    }
     Capcom* cc = m.find_device<Capcom>();
     if (!cc) return;
     for (int bit = 0; bit < 16; ++bit) {
         if (!(((before ^ after) >> bit) & 1)) continue;
+        const bool rising = (after >> bit) & 1;
+        if (p.data == 0xFFC4 && bit == 0) cc->count_edge(m, 0, rising);  // P3.0/T0IN
+        if (p.data == 0xFFC0 && bit == 15) cc->count_edge(m, 2, rising);  // P2.15/T7IN
         const int ch = capcom_channel(p.data, bit);
-        if (ch >= 0) cc->input_edge(m, ch, (after >> bit) & 1);
+        if (ch >= 0) cc->input_edge(m, ch, rising);
     }
 }
 

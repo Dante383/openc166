@@ -107,7 +107,7 @@ private:
 // The capture/compare unit (CAPCOM1 and CAPCOM2 of the C167): timers T0
 // and T1 (T01CON) and T7 and T8 (T78CON) in timer mode, counting
 // fCPU / 2^(TxI + 3) and reloading from TxREL on overflow, which sets TxIR
-// (counter mode, TxM, holds the timer); and the 32 channels CC0..CC31 with
+// (counter mode accepts T6 or external T0IN/T7IN edges); and the 32 channels CC0..CC31 with
 // their modes in CCM0..CCM7. CC0..CC15 count with T0 or T1, CC16..CC31
 // with T7 or T8.
 //
@@ -134,6 +134,8 @@ public:
     std::uint16_t value(const Machine& m, int timer) const;
     // An edge on the input of channel 'ch' (a crank or cam sensor, say).
     void input_edge(Machine& m, int ch, bool rising);
+    void t6_wrap(Machine& m);
+    void count_edge(Machine& m, int timer, bool rising);
     // The level of channel 'ch's compare output (modes 1 and 3).
     bool output(int ch) const { return (outputs_ >> ch) & 1; }
     // Compare events so far on channel 'ch'.
@@ -148,6 +150,8 @@ private:
     };
     void rebase(Machine& m, int timer);
     void configure(Machine& m, int timer);
+    void compare_value(Machine& m, int i, bool wrap);
+    void count_pulse(Machine& m, int i);
     void schedule_overflow(Machine& m, int timer);
     void schedule_compare(Machine& m, int ch);
     void schedule_timer_channels(Machine& m, int timer);
@@ -167,7 +171,7 @@ private:
 // sets TxIR; T6 then reloads from CAPREL if T6SR is set and toggles T6OTL.
 // Underflow means 0000H -> FFFFH counting down, overflow FFFFH -> 0000H
 // counting up. Other modes (counter, gated, T5 clocked by T6) hold the
-// timer, and the CAPIN capture into CAPREL (T5SC) is not modelled.
+// timer. Selected CAPIN or T3 pin transitions can latch T5 into CAPREL.
 // Firmware uses this as an operating system clock: the Bosch EDC15 and
 // ME7 boot ROMs run their scheduler from T6 reloaded from CAPREL and their
 // task deadlines from T5.
@@ -182,6 +186,7 @@ public:
     void load(StateReader& r) override;
     void event(Machine& m, std::uint32_t tag) override;
 
+    void port3_change(Machine& m, std::uint16_t before, std::uint16_t after);
     // Timer 0 = T5, 1 = T6.
     std::uint16_t value(const Machine& m, int timer) const;
 
