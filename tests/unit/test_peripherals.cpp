@@ -73,6 +73,34 @@ TEST_CASE("ASC0: receive, overrun and framing error") {
     CHECK((m->sfr_get(0xFFB0) & 0x0200) != 0);  // FE
 }
 
+TEST_CASE("ASC0: 9-bit mode carries the 9th bit both ways, wake-up mode filters on it") {
+    // Mode 4 (9 data bits) as the EDC15 McMess session sets it (8054H):
+    // send 13EH, then receive two frames.
+    auto m = load("MOV S0BG, #74\nMOV S0CON, #8054H\n"
+                  "MOV S0TBUF, #13EH\n"
+                  "W1: JNB S0RIR, W1\nMOV R4, S0RBUF\nBCLR S0RIR\n"
+                  "W2: JNB S0RIR, W2\nMOV R5, S0RBUF\nBCLR S0RIR\n"
+                  "MOV S0CON, #8055H\n"  // mode 5: wake-up
+                  "W3: JNB S0RIR, W3\nMOV R6, S0RBUF\n"
+                  "L: JMPR cc_UC, L\n");
+    auto* asc = m->find_device<Asc0>();
+    m->run(10);
+    asc->receive(*m, 0xFF, false, true);
+    asc->receive(*m, 0x12, false, false);
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> out;
+    m->run(100000);
+    for (auto v : asc->take_output9_with_baud()) out.push_back(v);
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].first == 0x13E);
+    CHECK(m->gpr(4) == 0x1FF);
+    CHECK(m->gpr(5) == 0x012);
+    // Wake-up mode ignores a frame with the 9th bit clear.
+    asc->receive(*m, 0x34, false, false);
+    asc->receive(*m, 0x56, false, true);
+    m->run(100000);
+    CHECK(m->gpr(6) == 0x156);
+}
+
 TEST_CASE("ASC0: loopback and K-line echo") {
     auto m = load(std::string(kAscInit) + "MOV S0CON, #0C011H\n"  // LB
                   "MOV S0TBUF, #5AH\nW: JNB S0RIR, W\nMOV R4, S0RBUF\n");

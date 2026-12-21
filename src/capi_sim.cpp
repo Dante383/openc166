@@ -22,7 +22,7 @@ struct oc166_sim {
     std::unique_ptr<oc166::sim::Machine> machine;
     std::unique_ptr<oc166::sim::Debugger> debugger;
     std::string text;  // for oc166_sim_describe()
-    std::deque<std::pair<std::uint8_t, std::uint32_t>> serial_out;  // ASC0 output not yet handed over, with its baud rate
+    std::deque<std::pair<std::uint16_t, std::uint32_t>> serial_out;  // ASC0 output not yet handed over (9 bits), with its baud rate
     std::deque<oc166::sim::CanFrame> can_out[2];                     // CAN1 and CAN2 output not yet handed over
 };
 
@@ -343,7 +343,7 @@ int oc166_sim_serial_send(oc166_sim* s, const uint8_t* data, size_t size, int fl
         if (!s || (!data && size)) return -1;
         auto* asc = s->machine->find_device<Asc0>();
         if (!asc) return -1;
-        for (size_t i = 0; i < size; ++i) asc->receive(*s->machine, data[i], (flags & 1) != 0);
+        for (size_t i = 0; i < size; ++i) asc->receive(*s->machine, data[i], (flags & 1) != 0, (flags & 2) != 0);
         return 0;
     });
 }
@@ -368,11 +368,11 @@ int oc166_sim_serial_hold_low(oc166_sim* s, uint64_t cycles) {
     });
 }
 
-size_t oc166_sim_serial_receive_baud(oc166_sim* s, uint8_t* out, uint32_t* baud, size_t size) {
+size_t oc166_sim_serial_receive9(oc166_sim* s, uint16_t* out, uint32_t* baud, size_t size) {
     try {
         if (!s || !out) return 0;
         if (auto* asc = s->machine->find_device<Asc0>())
-            for (auto b : asc->take_output_with_baud()) s->serial_out.push_back(b);
+            for (auto b : asc->take_output9_with_baud()) s->serial_out.push_back(b);
         size_t n = 0;
         for (; n < size && !s->serial_out.empty(); ++n) {
             out[n] = s->serial_out.front().first;
@@ -383,6 +383,20 @@ size_t oc166_sim_serial_receive_baud(oc166_sim* s, uint8_t* out, uint32_t* baud,
     } catch (...) {
         return 0;
     }
+}
+
+size_t oc166_sim_serial_receive_baud(oc166_sim* s, uint8_t* out, uint32_t* baud, size_t size) {
+    if (!out) return 0;
+    std::uint16_t buf[256];
+    size_t n = 0;
+    while (n < size) {
+        const size_t want = std::min<size_t>(size - n, 256);
+        const size_t got = oc166_sim_serial_receive9(s, buf, baud ? baud + n : nullptr, want);
+        for (size_t i = 0; i < got; ++i) out[n + i] = static_cast<uint8_t>(buf[i]);
+        n += got;
+        if (got < want) break;
+    }
+    return n;
 }
 
 size_t oc166_sim_serial_receive(oc166_sim* s, uint8_t* out, size_t size) {

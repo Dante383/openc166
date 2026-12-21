@@ -493,8 +493,9 @@ OC166_API int oc166_sim_remove_watchpoint(oc166_sim *s, int id);
 OC166_API int oc166_sim_run_until_cycle(oc166_sim *s, uint64_t cycle, oc166_stop *out);
 
 /* ASC0, the serial port: bytes from the host arrive on RXD0 now, one frame
- * apart ('flags' 1: with a framing error, as a break looks). Returns 0, or
- * -1 if the board has no ASC0. */
+ * apart ('flags' 1: with a framing error, as a break looks; 2: with the 9th
+ * data bit set, for the 9-bit modes 4 and 5). Returns 0, or -1 if the board
+ * has no ASC0. */
 OC166_API int oc166_sim_serial_send(oc166_sim *s, const uint8_t *data, size_t size, int flags);
 /* The line was held low for 'cycles' and has just gone high: a break, or
  * the low phase of a K-line fast init. ASC0 frames it at its current baud
@@ -512,6 +513,9 @@ OC166_API size_t oc166_sim_serial_receive(oc166_sim *s, uint8_t *out, size_t siz
  * baud rate each byte was sent at, so a bridge can drop bytes a tester at
  * another rate could not have received. */
 OC166_API size_t oc166_sim_serial_receive_baud(oc166_sim *s, uint8_t *out, uint32_t *baud, size_t size);
+/* Like oc166_sim_serial_receive_baud() with all data bits: in modes 4 and 5
+ * bit 8 is the 9th bit the CPU wrote to S0TBUF. */
+OC166_API size_t oc166_sim_serial_receive9(oc166_sim *s, uint16_t *out, uint32_t *baud, size_t size);
 /* Cycles one frame takes at ASC0's current settings, or 0. */
 OC166_API uint64_t oc166_sim_serial_frame_cycles(const oc166_sim *s);
 

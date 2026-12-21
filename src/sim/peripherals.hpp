@@ -34,7 +34,10 @@ public:
     // A byte arrives on RXD0 now (it is received one frame later).
     // 'framing_error' sends a frame without a stop bit, as a break or the
     // low phase of a K-line fast init looks to the UART.
-    void receive(Machine& m, std::uint8_t byte, bool framing_error = false);
+    // 'bit8' is the 9th data bit, which the 9-bit modes (4: 9 data bits,
+    // 5: 8 data bits + wake-up bit) put into S0RBUF bit 8; the 8-bit modes
+    // ignore it.
+    void receive(Machine& m, std::uint8_t byte, bool framing_error = false, bool bit8 = false);
     // The line was held low for 'low_cycles' and has just gone high again
     // (a break, or the low phase of a K-line fast init). The UART frames
     // what it saw at its current baud rate: 25 ms low is 0E0H at 250 baud,
@@ -56,6 +59,9 @@ public:
     // bridge can drop bytes the tester could not have received: the 5WY19
     // boot block times its response delay by sending a byte at 250 kbaud.
     std::vector<std::pair<std::uint8_t, std::uint32_t>> take_output_with_baud();
+    // The same with all data bits: in modes 4 and 5 bit 8 is the 9th bit
+    // the CPU wrote to S0TBUF.
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> take_output9_with_baud();
     // Cycles one frame takes at the current settings.
     std::uint64_t frame_cycles(const Machine& m) const;
     // The CPU hears what it sends, as on a K-line (half duplex).
@@ -68,6 +74,7 @@ private:
         bool framing_error;
         std::uint64_t low_cycles;  // a low pulse instead of a byte
         bool hold = false;         // the pulse starts at 'cycle' (hold_low)
+        bool bit8 = false;         // 9th data bit (modes 4 and 5)
     };
     std::uint64_t bit_cycles(const Machine& m) const;
     void deliver(Machine& m, std::uint16_t in);
@@ -80,17 +87,17 @@ private:
     // Snapshot state.
     bool tx_busy_ = false;
     bool tbuf_full_ = false;
-    std::uint8_t tbuf_ = 0;
-    std::uint8_t shift_ = 0;
+    std::uint16_t tbuf_ = 0;   // 9 bits: the 9th is sent in modes 4 and 5
+    std::uint16_t shift_ = 0;
     bool rx_busy_ = false;
-    std::deque<std::uint16_t> rx_fifo_;  // byte | 0x100 for a framing error
+    std::deque<std::uint16_t> rx_fifo_;  // 9 data bits | kFrameError
     std::deque<std::uint16_t> low_pending_;  // low pulses waiting for their stop bit
     std::uint64_t inputs_seen_ = 0;      // log entries scheduled before the snapshot
     std::uint64_t rxd_low_until_ = 0;    // RXD0 reads low before this cycle
 
     // Outside snapshots: what the host sent and what it was given.
     std::vector<Input> log_;
-    std::vector<std::pair<std::uint8_t, std::uint32_t>> out_;
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> out_;  // 9 bits in modes 4 and 5
     std::size_t out_taken_ = 0;
     std::uint64_t last_out_cycle_ = 0;
     bool any_out_ = false;

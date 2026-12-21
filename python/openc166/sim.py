@@ -828,11 +828,14 @@ class Simulator:
             raise KeyError(ic)
         _lib.oc166_sim_request_interrupt(self._h, a)
 
-    def serial_send(self, data: bytes, framing_error: bool = False) -> None:
+    def serial_send(self, data: bytes, framing_error: bool = False, bit8: bool = False) -> None:
         """Bytes from the host arrive on ASC0 (RXD0) now, one frame apart.
-        They are logged, so reverse execution replays them."""
+        They are logged, so reverse execution replays them. 'bit8' sets the
+        9th data bit of every byte (9-bit modes 4 and 5, e.g. a McMess
+        command sent with Mark parity)."""
         buf = (ctypes.c_uint8 * max(len(data), 1)).from_buffer_copy(bytes(data) or b"\0")
-        if _lib.oc166_sim_serial_send(self._h, buf, len(data), 1 if framing_error else 0) != 0:
+        flags = (1 if framing_error else 0) | (2 if bit8 else 0)
+        if _lib.oc166_sim_serial_send(self._h, buf, len(data), flags) != 0:
             raise SimulatorError("this board has no ASC0")
 
     def serial_break(self, seconds: float) -> None:
@@ -875,6 +878,18 @@ class Simulator:
         rates = (ctypes.c_uint32 * 256)()
         while True:
             n = _lib.oc166_sim_serial_receive_baud(self._h, buf, rates, 256)
+            out += [(buf[i], rates[i]) for i in range(n)]
+            if n < 256:
+                return out
+
+    def serial_receive9(self) -> List[Tuple[int, int]]:
+        """What the CPU sent on ASC0 since the last call, as (value, baud)
+        with all data bits: in modes 4 and 5 bit 8 (0x100) is the 9th bit."""
+        out: List[Tuple[int, int]] = []
+        buf = (ctypes.c_uint16 * 256)()
+        rates = (ctypes.c_uint32 * 256)()
+        while True:
+            n = _lib.oc166_sim_serial_receive9(self._h, buf, rates, 256)
             out += [(buf[i], rates[i]) for i in range(n)]
             if n < 256:
                 return out

@@ -17,6 +17,13 @@ constexpr std::uint16_t kStp = 1u << 3, kRen = 1u << 4, kFen = 1u << 6, kOen = 1
 
 enum : std::uint32_t { kTxDone = 1, kRxDone = 2, kInput = 3, kLowDone = 4 };
 
+// Received frames inside ASC0: 9 data bits, and this flag for a frame whose
+// stop bit was low.
+constexpr std::uint16_t kFrameError = 0x200;
+
+// Modes 4 (9 data bits) and 5 (8 data bits + wake-up bit) carry a 9th bit.
+bool nine_bits(std::uint16_t con) { return (con & 7) == 4 || (con & 7) == 5; }
+
 void set_ir(Machine& m, Addr ic) { m.request_interrupt(ic); }
 
 // CAPCOM timer registers, in T0, T1, T7, T8 order.
@@ -57,7 +64,7 @@ void Asc0::attach(Machine& m) {
     m.set_hook(S0CON, con);
     SfrHook tbuf;
     tbuf.write = [this](Machine& mm, Addr, std::uint16_t, std::uint16_t v) {
-        tbuf_ = static_cast<std::uint8_t>(v);
+        tbuf_ = static_cast<std::uint16_t>(v & 0x1FF);
         tbuf_full_ = true;
         if (!tx_busy_) start_tx(mm);
     };
@@ -126,9 +133,11 @@ std::uint64_t Asc0::drop_future(Machine& m) {
     return now;
 }
 
-void Asc0::receive(Machine& m, std::uint8_t byte, bool framing_error) {
+void Asc0::receive(Machine& m, std::uint8_t byte, bool framing_error, bool bit8) {
     const std::uint64_t now = drop_future(m);
-    log_.push_back({now, byte, framing_error, 0});
+    Input in{now, byte, framing_error, 0};
+    in.bit8 = bit8;
+    log_.push_back(in);
     schedule_input(m, log_.size() - 1);
     inputs_seen_ = log_.size();
 }
@@ -160,10 +169,11 @@ void Asc0::frame_low(Machine& m, std::uint64_t low_cycles, std::uint64_t since_e
     const std::uint64_t bits = (low_cycles + bit / 2) / bit;
     const int mode = con & 7;
     const std::uint64_t data = (mode == 1 || mode == 3) ? 8 : 9;
+    const std::uint16_t all = static_cast<std::uint16_t>((1u << data) - 1);
     std::uint16_t v = 0;
-    if (bits <= 1) v = 0xFF;
-    else if (bits - 1 < 8) v = static_cast<std::uint16_t>((0xFFu << (bits - 1)) & 0xFF);
-    if (bits >= data + 2) v |= 0x100;  // the stop bit was low too
+    if (bits <= 1) v = all;
+    else if (bits - 1 < data) v = static_cast<std::uint16_t>((all << (bits - 1)) & all);
+    if (bits >= data + 2) v |= kFrameError;  // the stop bit was low too
     // The UART completes the frame when it samples the stop bit, in the
     // middle of it: 1 + data + 1/2 bit times after the falling edge, which
     // may still be ahead ('since_edge' cycles have passed). (Not a whole
@@ -182,8 +192,14 @@ std::vector<std::uint8_t> Asc0::take_output() {
 }
 
 std::vector<std::pair<std::uint8_t, std::uint32_t>> Asc0::take_output_with_baud() {
-    std::vector<std::pair<std::uint8_t, std::uint32_t>> v(out_.begin() + static_cast<std::ptrdiff_t>(out_taken_),
-                                                          out_.end());
+    std::vector<std::pair<std::uint8_t, std::uint32_t>> v;
+    for (const auto& [b, baud] : take_output9_with_baud()) v.push_back({static_cast<std::uint8_t>(b), baud});
+    return v;
+}
+
+std::vector<std::pair<std::uint16_t, std::uint32_t>> Asc0::take_output9_with_baud() {
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> v(out_.begin() + static_cast<std::ptrdiff_t>(out_taken_),
+                                                           out_.end());
     out_taken_ = out_.size();
     return v;
 }
@@ -196,7 +212,8 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
         const std::uint64_t now = m.cycles();
         if (!any_out_ || now > last_out_cycle_) {
             const std::uint64_t bit = bit_cycles(m);
-            out_.push_back({shift_, static_cast<std::uint32_t>((m.board().clock_hz + bit / 2) / bit)});
+            out_.push_back({static_cast<std::uint16_t>(shift_ & (nine_bits(con) ? 0x1FF : 0xFF)),
+                            static_cast<std::uint32_t>((m.board().clock_hz + bit / 2) / bit)});
             last_out_cycle_ = now;
             any_out_ = true;
         }
@@ -221,7 +238,8 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
         if (i >= log_.size()) break;
         const Input& in = log_[i];
         if (in.low_cycles == 0) {
-            rx_fifo_.push_back(static_cast<std::uint16_t>(in.byte | (in.framing_error ? 0x100 : 0)));
+            rx_fifo_.push_back(
+                static_cast<std::uint16_t>(in.byte | (in.bit8 ? 0x100 : 0) | (in.framing_error ? kFrameError : 0)));
             start_rx(m);
             break;
         }
@@ -262,6 +280,8 @@ void Asc0::event(Machine& m, std::uint32_t tag) {
 void Asc0::deliver(Machine& m, std::uint16_t in) {
     const std::uint16_t con = m.sfr_get(S0CON);
     if (!(con & kRun) || !(con & kRen)) return;
+    // Wake-up mode: only frames with the 9th bit set are received.
+    if ((con & 7) == 5 && !(in & 0x100)) return;
     std::uint16_t c = con;
     bool error = false;
     if (m.sfr_get(S0RIC) & 0x80) {
@@ -270,10 +290,10 @@ void Asc0::deliver(Machine& m, std::uint16_t in) {
             error = true;
         }
     } else {
-        m.sfr_set(S0RBUF, in & 0xFF);
+        m.sfr_set(S0RBUF, in & (nine_bits(con) ? 0x1FF : 0xFF));
         set_ir(m, S0RIC);
     }
-    if ((in & 0x100) && (con & kFen)) {
+    if ((in & kFrameError) && (con & kFen)) {
         c |= kFe;
         error = true;
     }
