@@ -668,3 +668,110 @@ TEST_CASE("GPT2: CT3 selects T3 pins instead of CAPIN") {
     ports->set_input(*m, p3, 0, 0x10);
     CHECK(m->sfr_get(0xFF6A) == 0x80);
 }
+
+TEST_CASE("CAPCOM: a mode 2 latch survives CCx reloads until the timer overflows") {
+    auto m = idle_machine();
+    auto* cc = m->find_device<Capcom>();
+    // run() counts instructions; the idle loop spends 4 cycles per one, so a
+    // 256-count period at fCPU / 8 (2048 cycles) is 512 run() units.
+    m->write16(0xFE56, 0xFF00);  // T1REL: period of 256 counts
+    m->write16(0xFE52, 0xFF00);  // T1
+    m->write16(0xFE84, 0xFF40);  // CC2: match at count 64
+    m->write16(0xFF52, 0x0E00);  // CCM0: CC2 compare mode 2, T1
+    m->write16(0xFF50, 0x4000);  // T01CON: T1 runs at fCPU / 8
+    m->run(136);                 // 544 cycles: past the match at 0FF40H
+    CHECK(cc->matches(2) == 1);
+    // UM 16.5, mode 2: "even when the compare register is reloaded with a
+    // value higher than the current timer value, no compare event will occur
+    // until the next timer period."
+    m->write16(0xFE84, static_cast<std::uint16_t>(cc->value(*m, 1) + 16));  // 0FF54H
+    m->run(40);                  // T1 passes 0FF54H, still the same period
+    CHECK(cc->matches(2) == 1);
+    // The latch ends only at the overflow (cycle 2048); the new period then
+    // reaches the reloaded CC2 at count 84.
+    m->run(520);
+    CHECK(cc->matches(2) == 2);
+}
+
+TEST_CASE("CAPCOM: mode 1 takes several compare events per period and ignores the overflow") {
+    auto m = idle_machine();
+    auto* cc = m->find_device<Capcom>();
+    m->write16(0xFE56, 0xFF00);  // T1REL: period of 256 counts
+    m->write16(0xFE52, 0xFF00);  // T1
+    m->write16(0xFE88, 0xFF40);  // CC4: first pass at count 64
+    m->write16(0xFF54, 0x000D);  // CCM1: CC4 compare mode 1, T1
+    m->write16(0xFF50, 0x4000);  // T01CON: T1 runs at fCPU / 8
+    m->run(136);                 // 544 cycles: the first pass of 0FF40H
+    CHECK(cc->matches(4) == 1);
+    CHECK(cc->output(4));  // mode 1 toggles the output
+    // UM 16.5, mode 1: "Compare mode 1 allows several compare events within
+    // a single timer period." Move CC4 ahead of T1 inside this period:
+    m->write16(0xFE88, static_cast<std::uint16_t>(cc->value(*m, 1) + 16));  // 0FF54H
+    m->run(40);
+    CHECK(cc->matches(4) == 2);
+    CHECK_FALSE(cc->output(4));  // toggled again
+    // "An overflow of the allocated timer has no effect on the output pin,
+    // nor does it disable or enable further compare events." (UM 16.5)
+    m->run(520);  // overflow, then the next pass of CC4 in the new period
+    CHECK(cc->matches(4) == 3);
+}
+
+TEST_CASE("CAPCOM: mode 3 sets its output at the match, the overflow clears it and a reload waits") {
+    auto m = idle_machine();
+    auto* cc = m->find_device<Capcom>();
+    m->write16(0xFE56, 0xFF00);  // T1REL: period of 256 counts
+    m->write16(0xFE52, 0xFF00);  // T1
+    m->write16(0xFE86, 0xFF40);  // CC3: match at count 64
+    m->write16(0xFF52, 0xF000);  // CCM0: CC3 compare mode 3, T1
+    m->write16(0xFF50, 0x4000);  // T01CON: T1 runs at fCPU / 8
+    m->run(136);                 // 544 cycles: the match at 0FF40H
+    CHECK(cc->matches(3) == 1);
+    CHECK(cc->output(3));  // UM 16.5, mode 3: the pin is set at the match
+    // "If, after a match was detected, the compare register is reloaded with
+    // a new value, this value will not become effective until the next timer
+    // period." (UM 16.5, mode 3)
+    m->write16(0xFE86, static_cast<std::uint16_t>(cc->value(*m, 1) + 16));  // 0FF54H
+    m->run(40);                  // T1 passes 0FF54H, still latched
+    CHECK(cc->matches(3) == 1);
+    CHECK(cc->output(3));
+    m->run(340);  // T1 overflows (cycle 2048): "The pin will be reset to '0'..."
+    CHECK_FALSE(cc->output(3));
+    CHECK(cc->matches(3) == 1);
+    m->run(180);  // the next period reaches the reloaded CC3
+    CHECK(cc->matches(3) == 2);
+    CHECK(cc->output(3));  // set again at the new match
+}
+
+TEST_CASE("CAPCOM: a software-set request flag interrupts like a hardware one") {
+    auto m = idle_machine("VEC40 SECTION CODE AT 040H\nJMPA cc_UC, H\nVEC40 ENDS\n"
+                          "HND SECTION CODE AT 200H\nH: ADD R4, #1\nRETI\nHND ENDS\n");
+    m->write16(0xFF78, 0x0058);  // CC0IC: IE, ILVL 6
+    m->set_psw(0x0800);          // IEN
+    m->run(16);
+    CHECK(m->gpr(4) == 0);
+    // UM 5.1.1: "Modifying the Interrupt Request flag via software causes the
+    // same effects as if it had been set or cleared by hardware."
+    m->write16(0xFF78, 0x00D8);  // CC0IC: IE, ILVL 6, IR set by software
+    m->run(64);
+    CHECK(m->gpr(4) == 1);
+    CHECK((m->sfr_get(0xFF78) & 0x80) == 0);  // IR cleared on ISR entry
+}
+
+TEST_CASE("CAPCOM: a timer overflow with IE cleared raises its flag but not an interrupt") {
+    auto m = idle_machine("VEC80 SECTION CODE AT 080H\nJMPA cc_UC, H\nVEC80 ENDS\n"
+                          "HND SECTION CODE AT 200H\nH: ADD R4, #1\nRETI\nHND ENDS\n");
+    m->write16(0xFE54, 0xFF00);  // T0REL: period of 256 counts
+    m->write16(0xFE50, 0xFF00);  // T0
+    m->write16(0xFF50, 0x0040);  // T01CON: T0 runs at fCPU / 8
+    m->write16(0xFF9C, 0x0018);  // T0IC: ILVL 6, IE cleared
+    m->set_psw(0x0800);          // IEN
+    m->run(1600);                // three overflows (512 run() units each)
+    CHECK(m->gpr(4) == 0);       // the node never arbitrates while IE=0
+    CHECK((m->sfr_get(0xFF9C) & 0x80) != 0);  // but the flag is raised
+    // UM 5.1.1: IE decides whether the node "takes part in the arbitration
+    // cycles"; the flag is set "upon a source request in any case".
+    m->write16(0xFF9C, 0x00D8);  // IE set: the pending flag interrupts now
+    m->run(64);
+    CHECK(m->gpr(4) == 1);
+    CHECK((m->sfr_get(0xFF9C) & 0x80) == 0);  // IR cleared on ISR entry
+}
