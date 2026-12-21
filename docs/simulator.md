@@ -190,10 +190,11 @@ it got; `einit_done` whether the firmware has run `EINIT`.
 
 | Call | What |
 |---|---|
-| `serial_send(data, framing_error=False)` | bytes into ASC0, framed at the current baud rate |
+| `serial_send(data, framing_error=False, bit8=False)` | bytes into ASC0, framed at the current baud rate; `bit8` sets the 9th data bit of every byte, for the 9-bit modes 4 and 5 (mode 5 only receives frames that have it set) |
 | `serial_break(seconds)`, `fast_init(payload)` | a break, or a KWP2000 fast init followed by `payload` |
 | `serial_receive(baud=None)` | what the CPU sent since the last call; with `baud`, only bytes sent within 3 % of that rate |
 | `serial_receive_baud()` | the same as `(byte, baud)` pairs |
+| `serial_receive9()` | `(value, baud)` pairs with all data bits: in modes 4 and 5 bit 8 is the 9th bit |
 | `serial_echo` | the K-line echo: the CPU hears its own bytes |
 | `can_send(id, data, controller=1, extended=False, remote=False)` | a frame from another node on the bus of CAN controller 1 or 2; also `can_send(CanFrame(...))` |
 | `can_receive(controller=1)` | the `CanFrame`s the controller sent since the last call (`str(f)` is cansend's `7E8#0441...`) |
