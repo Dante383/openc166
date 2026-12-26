@@ -360,6 +360,34 @@ std::unique_ptr<Machine> idle_machine(const std::string& tail = "") {
 
 }  // namespace
 
+TEST_CASE("CAPCOM: a driven T0IN counts latch changes instead of external inputs") {
+    auto m = idle_machine();
+    auto* ports = m->find_device<Ports>();
+    m->write16(0xFFC4, 0);
+    m->write16(0xFFC6, 1);
+    m->write16(0xFF50, 0x49);
+    ports->set_input(*m, ports->find("P3"), 1, 1);
+    CHECK(m->sfr_peek(0xFE50) == 0);
+    m->write16(0xFFC4, 1);
+    m->write16(0xFFC4, 1);
+    CHECK(m->sfr_peek(0xFE50) == 1);
+}
+
+TEST_CASE("CAPCOM: T7IN selects falling latch edges on a driven P2.15") {
+    auto m = idle_machine();
+    m->write16(0xFFC0, 0);
+    m->write16(0xFFC2, 0x8000);
+    m->write16(0xFF20, 0x4A);
+    m->write16(0xFFC0, 0x8000);
+    CHECK(m->sfr_peek(0xF050) == 0);
+    m->write16(0xFFC0, 0);
+    CHECK(m->sfr_peek(0xF050) == 1);
+    m->write16(0xFFC2, 0);
+    m->write16(0xFFC0, 0x8000);
+    m->write16(0xFFC0, 0);
+    CHECK(m->sfr_peek(0xF050) == 1);
+}
+
 TEST_CASE("CAPCOM: a periodic compare interrupt re-armed by its handler") {
     // The 5WY19 scheduler's pattern: CC26 in compare mode 1 on T8, the
     // handler moves CC26 on by one period.

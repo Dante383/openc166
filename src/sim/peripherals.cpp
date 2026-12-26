@@ -1276,8 +1276,8 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     for (int bit = 0; bit < 16; ++bit) {
         if (!(((before ^ after) >> bit) & 1)) continue;
         const bool rising = (after >> bit) & 1;
-        if (p.data == 0xFFC4 && bit == 0) cc->count_edge(m, 0, rising);  // P3.0/T0IN
-        if (p.data == 0xFFC0 && bit == 15) cc->count_edge(m, 2, rising);  // P2.15/T7IN
+        if (p.data == P3 && bit == 0 && !(m.sfr_get(p.dir) & 1)) cc->count_edge(m, 0, rising);
+        if (p.data == 0xFFC0 && bit == 15 && !(m.sfr_get(p.dir) & 0x8000)) cc->count_edge(m, 2, rising);
         const int ch = capcom_channel(p.data, bit);
         if (ch >= 0) cc->input_edge(m, ch, rising);
     }
@@ -1292,6 +1292,15 @@ void Ports::attach(Machine& m) {
         SfrHook d;
         d.read = [this, i](Machine& mm, Addr, std::uint16_t) { return read(mm, i); };
         d.peek = [this, i](Machine& mm, Addr) { return read(mm, i); };
+        // With DPx.y set, a CPU write to the output latch clocks TxIN
+        // instead of the external input (C167CS User's Manual, chapter 16).
+        if (p.data == P3 || p.data == 0xFFC0) {
+            d.write = [p](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
+                const unsigned mask = p.data == P3 ? 1u : 0x8000u;
+                if (!((old ^ v) & mm.sfr_get(p.dir) & mask)) return;
+                if (auto* cc = mm.find_device<Capcom>()) cc->count_edge(mm, p.data == P3 ? 0 : 2, (v & mask) != 0);
+            };
+        }
         if (!p.dir) d.readonly_mask = 0xFFFF;
         m.set_hook(p.data, d);
         if (p.dir) {

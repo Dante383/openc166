@@ -321,7 +321,8 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
 - **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`,
   `T78CON`), with reload and overflow interrupts (counter mode is
   clocked by GPT2 T6 overflow/underflow, `TxI=000`, or by selected
-  T0IN/T7IN pin edges, `TxI=001/010/011` on T0/T7), and the
+  T0IN/T7IN edges, `TxI=001/010/011` on T0/T7, from the external input
+  when DP is clear or software writes to the latch when DP is set), and the
   channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
   at exact match times (mode 1 toggles the channel output, mode 3 sets it
   and the overflow clears it; modes 2 and 3 match once per period); a
