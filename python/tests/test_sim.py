@@ -532,9 +532,9 @@ class SimulatorTest(unittest.TestCase):
         self.assertEqual(s.unmodelled, [])
         s.write16(0xFC70, 0)
         s.pc = 0  # rerun from the start with a peripheral access patched in
-        s.write(0x0000, bytes.fromhex("f2f440fe"))  # MOV R4, T2 (GPT1: not modelled)
+        s.write(0x0000, bytes.fromhex("f2f4a4ff"))  # MOV R4, P5DIDIS
         s.step()
-        self.assertEqual([u.what for u in s.unmodelled], ["SFR T2 (00FE40H)"])
+        self.assertEqual([u.what for u in s.unmodelled], ["SFR P5DIDIS (00FFA4H)"])
 
     def test_reset_log_and_cli_summary(self):
         # A loop that never services the watchdog resets every 65536 * 2 cycles.

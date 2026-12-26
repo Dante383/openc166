@@ -580,6 +580,68 @@ TEST_CASE("Ports: PWM drives P7.0..P7.3 through the latch") {
     CHECK((m->read16(0xFFD0) & 1) == 1);  // the CPU reads the latch
 }
 
+TEST_CASE("GPT1: T2 counts only while enabled and P3.7 has the selected polarity") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    const int port = p->find("P3");
+    m->write16(0xFF40, 0x51);  // low gate, divide by 16
+    m->run(40);
+    CHECK(m->sfr_peek(0xFE40) == 10);
+    p->set_input(*m, port, 0x80, 0x80);
+    m->run(40);
+    CHECK(m->read16(0xFE40) == 10);
+    m->write16(0xFF40, 0x59);  // high gate
+    const auto snap = m->save();
+    m->run(40);
+    CHECK(m->read16(0xFE40) == 20);
+    m->load(snap);
+    m->run(20);
+    m->sfr_poke(0xFF40, 0x19);
+    m->run(40);
+    CHECK(m->sfr_peek(0xFE40) == 15);
+    CHECK((m->sfr_get(0xFF60) & 0x80) == 0);
+}
+
+TEST_CASE("GPT1: closing the gate cancels a pending T2 underflow, reopening resumes it") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    const int port = p->find("P3");
+    m->sfr_poke(0xFE40, 3);
+    m->write16(0xFF40, 0xD0);  // down, low gate, divide by 8
+    m->run(4);
+    p->set_input(*m, port, 0x80, 0x80);
+    m->run(20);
+    CHECK(m->sfr_peek(0xFE40) == 1);
+    CHECK((m->sfr_get(0xFF60) & 0x80) == 0);
+    p->set_input(*m, port, 0, 0x80);
+    m->run(6);
+    CHECK(m->sfr_peek(0xFE40) == 0xFFFE);
+    CHECK((m->sfr_get(0xFF60) & 0x80) != 0);
+}
+
+TEST_CASE("GPT1: T3 toggles on overflow, T4 uses its own gate and external direction") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    m->write16(0xFE42, 0xFFFF);
+    m->write16(0xFF42, 0x40);
+    m->write16(0xFE44, 10);
+    m->write16(0xFF44, 0x158);  // T4UDE, gate high
+    m->run(8);
+    CHECK(m->sfr_peek(0xFE42) == 3);
+    CHECK((m->sfr_get(0xFF42) & 0x400) != 0);
+    CHECK((m->sfr_get(0xFF62) & 0x80) != 0);
+    CHECK(m->sfr_peek(0xFE44) == 10);
+    p->set_input(*m, p->find("P3"), 0x20, 0x20);
+    m->run(8);
+    CHECK(m->sfr_peek(0xFE44) == 14);
+    p->set_input(*m, p->find("P5"), 0x4000, 0x4000);
+    m->run(8);
+    CHECK(m->sfr_peek(0xFE44) == 10);
+    m->write16(0xFF44, 0x1D8);
+    m->run(8);
+    CHECK(m->sfr_peek(0xFE44) == 14);
+}
+
 TEST_CASE("Ports: a CAPCOM pin's edge captures, a compare drives the latch") {
     auto m = idle_machine();
     auto* ports = m->find_device<Ports>();

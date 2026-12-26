@@ -376,7 +376,11 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   host holds it low (`serial_hold_low`), whatever `set_pin` says.
   `P5DIDIS` and the alternate
   functions of other pins (`TxD0`, the bus on P0/P1) are not modelled.
-- Not yet: GPT1, which is logged storage.
+- **GPT1** on C167: T2, T3 and T4 in timer and active-low/high gated
+  timer modes. Use external inputs P3.7, P3.6 and P3.5 respectively.
+  The model samples external direction when enabled and counts divided
+  CPU clock ticks. Wraps set TxIR and toggle T3OTL for T3. Other modes
+  hold the count. T3OUT and pin synchronization delays are not modelled.
 
 ## K-line and gkflasher
 
@@ -571,5 +575,5 @@ The milestones of [debugger-design.md](debugger-design.md):
 | 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
 | 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN done: both controllers, bridged to SocketCAN; the boot block and the application answer on CAN. gkflasher over `vcan` not yet tried. |
-| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT2, PWM and the ports are modelled; GPT1 is still logged storage. |
+| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT1 timer and gated modes, GPT2, PWM and the ports are modelled. |
 | 8 | Hardware snapshot | Not started. |

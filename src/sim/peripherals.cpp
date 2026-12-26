@@ -1067,6 +1067,110 @@ void Pwm::save(StateWriter& w) const { w.put(ch_); }
 
 void Pwm::load(StateReader& r) { r.get(ch_); }
 
+// ---- GPT1 (C167CS User's Manual, 10.1) ------------------------------------
+
+namespace {
+// Only a wrap needs an event. A pin or control change first settles the old
+// counting interval, then samples the new direction and run condition.
+class Gpt1 final : public Device {
+    struct Channel {
+        std::uint64_t tick = 0;  // position on the divided CPU clock
+        std::uint16_t count = 0;
+        unsigned shift = 3;
+        bool enabled = false;
+        bool down = false;
+
+        std::uint64_t remaining() const { return down ? count + 1u : 65536u - count; }
+
+        std::uint16_t read(std::uint64_t cycles) const {
+            if (!enabled) return count;
+            const auto delta = (cycles >> shift) - tick;
+            return static_cast<std::uint16_t>(down ? count - delta : count + delta);
+        }
+    };
+    std::array<Channel, 3> channels_{};  // T2, T3, T4
+
+    void settle(Machine& m, unsigned i) {
+        auto& t = channels_[i];
+        if (!t.enabled) return;
+        // Event delivery can lag the wrap by the rest of an instruction.
+        // Settle before cancelling an event, including on a register write.
+        const auto elapsed = (m.cycles() >> t.shift) - t.tick;
+        if (elapsed >= t.remaining()) {
+            set_ir(m, 0xFF60 + 2 * i);
+            const auto wraps = 1 + ((elapsed - t.remaining()) >> 16);
+            if (i == 1 && (wraps & 1)) {
+                m.sfr_set(0xFF42, static_cast<std::uint16_t>(m.sfr_get(0xFF42) ^ 0x400));  // T3OTL
+            }
+        }
+        t.count = t.read(m.cycles());
+        t.enabled = false;
+    }
+
+    void update(Machine& m, unsigned i) {
+        settle(m, i);
+        auto& t = channels_[i];
+        const unsigned control = m.sfr_get(0xFF40 + 2 * i);
+        const unsigned mode = (control >> 3) & 7;
+        const unsigned p3 = m.sfr_peek(0xFFC4);
+        const bool gate = (p3 & (0x80u >> i)) != 0;
+        const bool gated = (mode == 2 && !gate) || (mode == 3 && gate);
+        t.enabled = (control & 0x40) && (mode == 0 || gated);
+        t.down = (control & 0x80) != 0;
+        if (control & 0x100) {
+            // TxUDE: T2EUD=P5.15, T3EUD=P3.4, T4EUD=P5.14 (table 10-1).
+            const unsigned external = i == 1 ? p3 & 0x10 : m.sfr_peek(0xFFA2) & (i == 0 ? 0x8000 : 0x4000);
+            if (external) t.down = !t.down;
+        }
+        t.shift = 3 + (control & 7);
+        t.tick = m.cycles() >> t.shift;
+        m.cancel(*this, i);
+        if (t.enabled) {
+            const auto due = (t.tick + t.remaining()) << t.shift;
+            m.schedule(*this, due - m.cycles(), i);
+        }
+    }
+
+public:
+    std::string name() const override { return "GPT1"; }
+    std::uint8_t read8(Addr) override { return 0xFF; }
+    void write8(Addr, std::uint8_t) override {}
+    void reset(bool) override { channels_ = {}; }
+    void save(StateWriter& w) const override { w.put(channels_); }
+    void load(StateReader& r) override { r.get(channels_); }
+
+    void attach(Machine& m) override {
+        for (unsigned i = 0; i < channels_.size(); ++i) {
+            SfrHook timer;
+            timer.peek = [this, i](Machine& mm, Addr) { return channels_[i].read(mm.cycles()); };
+            timer.read = [peek = timer.peek](Machine& mm, Addr a, std::uint16_t) { return peek(mm, a); };
+            timer.poke = [this, i](Machine& mm, Addr, std::uint16_t v) {
+                settle(mm, i);
+                channels_[i].count = v;
+                update(mm, i);
+            };
+            timer.write = [poke = timer.poke](Machine& mm, Addr a, std::uint16_t, std::uint16_t v) { poke(mm, a, v); };
+            m.set_hook(0xFE40 + 2 * i, timer);
+            SfrHook control;
+            control.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t) { update(mm, i); };
+            control.poke = [this, i](Machine& mm, Addr, std::uint16_t) { update(mm, i); };
+            m.set_hook(0xFF40 + 2 * i, control);
+        }
+    }
+
+    void inputs(Machine& m, Addr port, unsigned changed) {
+        const bool p3 = port == 0xFFC4;
+        if (changed & (p3 ? 0x80 : 0x8000)) update(m, 0);
+        if (p3 && (changed & 0x50)) update(m, 1);
+        if (changed & (p3 ? 0x20 : 0x4000)) update(m, 2);
+    }
+
+    void event(Machine& m, std::uint32_t i) override {
+        update(m, i);
+    }
+};
+}  // namespace
+
 // ---- Ports -----------------------------------------------------------------
 
 namespace {
@@ -1160,6 +1264,9 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     in = static_cast<std::uint16_t>(((in & ~mask) | (value & mask)) & p.mask);
     connected_[static_cast<std::size_t>(i)] |= static_cast<std::uint16_t>(mask & p.mask);
     const std::uint16_t after = pins(m, i);
+    if (before != after && (p.data == P3 || p.data == 0xFFA2)) {
+        if (auto* gpt = m.find_device<Gpt1>()) gpt->inputs(m, p.data, before ^ after);
+    }
     if (before == after) return;
     if (p.data == 0xFFC4) {
         if (auto* gpt = m.find_device<Gpt2>()) gpt->port3_change(m, before, after);
@@ -1236,6 +1343,7 @@ void add_c167_peripherals(Board& b, bool c166) {
     if (!c166) {
         b.devices.push_back(std::make_shared<Pwm>());
         b.devices.push_back(std::make_shared<Ports>());
+        b.devices.push_back(std::make_shared<Gpt1>());
     }
 }
 
