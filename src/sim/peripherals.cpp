@@ -1070,65 +1070,141 @@ void Pwm::load(StateReader& r) { r.get(ch_); }
 // ---- GPT1 (C167CS User's Manual, 10.1) ------------------------------------
 
 namespace {
-// Only a wrap needs an event. A pin or control change first settles the old
-// counting interval, then samples the new direction and run condition.
+// GPT1 registers and pins, in T2, T3, T4 order.
+constexpr Addr kGpt1Timer[3] = {0xFE40, 0xFE42, 0xFE44};
+constexpr Addr kGpt1Con[3] = {0xFF40, 0xFF42, 0xFF44};
+constexpr Addr kGpt1Ic[3] = {0xFF60, 0xFF62, 0xFF64};
+constexpr Addr kP3 = 0xFFC4, kP5 = 0xFFA2;
+// TxIN: T2IN P3.7, T3IN P3.6, T4IN P3.5. TxEUD: T2EUD P5.15, T3EUD P3.4,
+// T4EUD P5.14 (table 10-1).
+constexpr std::uint16_t kTxIn[3] = {0x80, 0x40, 0x20};
+constexpr Addr kTxEudPort[3] = {kP5, kP3, kP5};
+constexpr std::uint16_t kTxEud[3] = {0x8000, 0x10, 0x4000};
+constexpr std::uint16_t kT3Otl = 1u << 10;
+
+// Timer and gated timer modes count the divided CPU clock: only a wrap
+// needs an event, and a pin or control change first settles the old
+// interval, then samples the new direction and run condition. Counter and
+// incremental interface modes count pin edges and T3OTL transitions; reload
+// and capture modes stop the auxiliary timer, which holds T3's next value
+// or the last value captured from T3.
 class Gpt1 final : public Device {
+    enum : unsigned { kTimerMode, kCounterMode, kGateLow, kGateHigh, kReloadMode, kCaptureMode, kIncremental };
+
     struct Channel {
         std::uint64_t tick = 0;  // position on the divided CPU clock
         std::uint16_t count = 0;
         unsigned shift = 3;
-        bool enabled = false;
+        bool enabled = false;  // counting the divided clock
         bool down = false;
 
         std::uint64_t remaining() const { return down ? count + 1u : 65536u - count; }
+        std::uint64_t elapsed(std::uint64_t cycles) const { return (cycles >> shift) - tick; }
+        bool pending(std::uint64_t cycles) const { return enabled && elapsed(cycles) >= remaining(); }
 
         std::uint16_t read(std::uint64_t cycles) const {
             if (!enabled) return count;
-            const auto delta = (cycles >> shift) - tick;
+            const auto delta = elapsed(cycles);
             return static_cast<std::uint16_t>(down ? count - delta : count + delta);
         }
     };
     std::array<Channel, 3> channels_{};  // T2, T3, T4
+
+    static unsigned control(const Machine& m, unsigned i) { return m.sfr_get(kGpt1Con[i]); }
+    static unsigned mode(unsigned con) { return (con >> 3) & 7; }
+    static bool level(Machine& m, Addr port, std::uint16_t bit) { return (m.sfr_peek(port) & bit) != 0; }
+
+    // Table 10-1: TxUD, inverted by a high TxEUD when TxUDE is set.
+    static bool count_down(Machine& m, unsigned i) {
+        const unsigned con = control(m, i);
+        const bool down = (con & 0x80) != 0;
+        return (con & 0x100) && level(m, kTxEudPort[i], kTxEud[i]) ? !down : down;
+    }
+
+    // An over- or underflow of timer i; returns the value it continues from.
+    // T3's toggles T3OTL, which clocks T2/T4 in counter mode and triggers
+    // their reload (table 10-8, TxI = 1xx). Software writes to T3OTL do not.
+    std::uint16_t wrapped(Machine& m, unsigned i, bool down) {
+        set_ir(m, kGpt1Ic[i]);
+        std::uint16_t next = down ? 0xFFFF : 0x0000;
+        if (i != 1) return next;
+        const auto t3con = static_cast<std::uint16_t>(m.sfr_get(kGpt1Con[1]) ^ kT3Otl);
+        m.sfr_set(kGpt1Con[1], t3con);
+        const unsigned edge = (t3con & kT3Otl) ? 1 : 2;  // TxI bit 0: rising, bit 1: falling
+        int reload = -1;
+        for (unsigned a : {0u, 2u}) {
+            const unsigned con = control(m, a);
+            if (!(con & 4) || !(con & edge)) continue;
+            if (mode(con) == kCounterMode && (con & 0x40)) step(m, a, count_down(m, a));
+            // Both selecting the same trigger: T2 is disregarded (10.1.2).
+            if (mode(con) == kReloadMode) reload = static_cast<int>(a);
+        }
+        if (reload >= 0) {
+            next = channels_[static_cast<unsigned>(reload)].count;
+            set_ir(m, kGpt1Ic[static_cast<unsigned>(reload)]);
+        }
+        return next;
+    }
+
+    // One count of an edge-clocked timer.
+    void step(Machine& m, unsigned i, bool down) {
+        auto& t = channels_[i];
+        const bool wrap = down ? t.count == 0 : t.count == 0xFFFF;
+        t.count = static_cast<std::uint16_t>(down ? t.count - 1 : t.count + 1);
+        if (wrap) t.count = wrapped(m, i, down);
+    }
 
     void settle(Machine& m, unsigned i) {
         auto& t = channels_[i];
         if (!t.enabled) return;
         // Event delivery can lag the wrap by the rest of an instruction.
         // Settle before cancelling an event, including on a register write.
-        const auto elapsed = (m.cycles() >> t.shift) - t.tick;
-        if (elapsed >= t.remaining()) {
-            set_ir(m, 0xFF60 + 2 * i);
-            const auto wraps = 1 + ((elapsed - t.remaining()) >> 16);
-            if (i == 1 && (wraps & 1)) {
-                m.sfr_set(0xFF42, static_cast<std::uint16_t>(m.sfr_get(0xFF42) ^ 0x400));  // T3OTL
-            }
+        auto elapsed = t.elapsed(m.cycles());
+        t.tick += elapsed;
+        while (elapsed >= t.remaining()) {
+            elapsed -= t.remaining();
+            t.count = wrapped(m, i, t.down);
         }
-        t.count = t.read(m.cycles());
+        t.count = static_cast<std::uint16_t>(t.down ? t.count - elapsed : t.count + elapsed);
         t.enabled = false;
     }
 
     void update(Machine& m, unsigned i) {
         settle(m, i);
         auto& t = channels_[i];
-        const unsigned control = m.sfr_get(0xFF40 + 2 * i);
-        const unsigned mode = (control >> 3) & 7;
-        const unsigned p3 = m.sfr_peek(0xFFC4);
-        const bool gate = (p3 & (0x80u >> i)) != 0;
-        const bool gated = (mode == 2 && !gate) || (mode == 3 && gate);
-        t.enabled = (control & 0x40) && (mode == 0 || gated);
-        t.down = (control & 0x80) != 0;
-        if (control & 0x100) {
-            // TxUDE: T2EUD=P5.15, T3EUD=P3.4, T4EUD=P5.14 (table 10-1).
-            const unsigned external = i == 1 ? p3 & 0x10 : m.sfr_peek(0xFFA2) & (i == 0 ? 0x8000 : 0x4000);
-            if (external) t.down = !t.down;
+        const unsigned con = control(m, i);
+        bool run = (con & 0x40) != 0;
+        switch (mode(con)) {
+        case kTimerMode: break;
+        case kGateLow: run = run && !level(m, kP3, kTxIn[i]); break;
+        case kGateHigh: run = run && level(m, kP3, kTxIn[i]); break;
+        default: run = false;  // edge-clocked, or a stopped reload/capture register
         }
-        t.shift = 3 + (control & 7);
+        t.enabled = run;
+        t.down = count_down(m, i);
+        t.shift = 3 + (con & 7);
         t.tick = m.cycles() >> t.shift;
         m.cancel(*this, i);
-        if (t.enabled) {
-            const auto due = (t.tick + t.remaining()) << t.shift;
-            m.schedule(*this, due - m.cycles(), i);
-        }
+        if (run) m.schedule(*this, ((t.tick + t.remaining()) << t.shift) - m.cycles(), i);
+    }
+
+    // The count the CPU reads: a wrap whose event is still to come happens first.
+    std::uint16_t value(Machine& m, unsigned i) {
+        if (channels_[i].pending(m.cycles())) update(m, i);
+        return channels_[i].read(m.cycles());
+    }
+
+    void load(Machine& m, unsigned i, std::uint16_t v) {
+        settle(m, i);
+        channels_[i].count = v;
+        update(m, i);
+    }
+
+    // Combinations the manual reserves ("do not use"): they hold the count.
+    static bool reserved(unsigned i, unsigned con) {
+        const unsigned md = mode(con);
+        if (md == 7 || (i == 1 && (md == kReloadMode || md == kCaptureMode))) return true;
+        return (con & 4) && (md == kIncremental || (i == 1 && md == kCounterMode));
     }
 
 public:
@@ -1142,32 +1218,72 @@ public:
     void attach(Machine& m) override {
         for (unsigned i = 0; i < channels_.size(); ++i) {
             SfrHook timer;
+            timer.read = [this, i](Machine& mm, Addr, std::uint16_t) { return value(mm, i); };
             timer.peek = [this, i](Machine& mm, Addr) { return channels_[i].read(mm.cycles()); };
-            timer.read = [peek = timer.peek](Machine& mm, Addr a, std::uint16_t) { return peek(mm, a); };
-            timer.poke = [this, i](Machine& mm, Addr, std::uint16_t v) {
-                settle(mm, i);
-                channels_[i].count = v;
+            timer.poke = [this, i](Machine& mm, Addr, std::uint16_t v) { load(mm, i, v); };
+            timer.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t v) { load(mm, i, v); };
+            m.set_hook(kGpt1Timer[i], timer);
+            SfrHook con;
+            con.write = [this, i](Machine& mm, Addr a, std::uint16_t, std::uint16_t v) {
+                static constexpr const char* kName[3] = {"SFR T2CON (00FF40H)", "SFR T3CON (00FF42H)",
+                                                         "SFR T4CON (00FF44H)"};
+                if (reserved(i, v)) mm.report_unmodelled(a, true, v, std::string(kName[i]) + ": reserved mode");
                 update(mm, i);
             };
-            timer.write = [poke = timer.poke](Machine& mm, Addr a, std::uint16_t, std::uint16_t v) { poke(mm, a, v); };
-            m.set_hook(0xFE40 + 2 * i, timer);
-            SfrHook control;
-            control.write = [this, i](Machine& mm, Addr, std::uint16_t, std::uint16_t) { update(mm, i); };
-            control.poke = [this, i](Machine& mm, Addr, std::uint16_t) { update(mm, i); };
-            m.set_hook(0xFF40 + 2 * i, control);
+            con.poke = [this, i](Machine& mm, Addr, std::uint16_t) { update(mm, i); };
+            m.set_hook(kGpt1Con[i], con);
         }
     }
 
-    void inputs(Machine& m, Addr port, unsigned changed) {
-        const bool p3 = port == 0xFFC4;
-        if (changed & (p3 ? 0x80 : 0x8000)) update(m, 0);
-        if (p3 && (changed & 0x50)) update(m, 1);
-        if (changed & (p3 ? 0x20 : 0x4000)) update(m, 2);
+    // A level change on P3 or P5, from outside or from the port latch of a
+    // pin configured as output.
+    void inputs(Machine& m, Addr port, std::uint16_t before, std::uint16_t after) {
+        const unsigned changed = before ^ after;
+        for (unsigned i = 0; i < channels_.size(); ++i) {
+            const bool in = port == kP3 && (changed & kTxIn[i]);
+            const bool eud = port == kTxEudPort[i] && (changed & kTxEud[i]);
+            if (!in && !eud) continue;
+            const unsigned con = control(m, i);
+            const bool rising = (after & kTxIn[i]) != 0;
+            // TxI bits 1..0 select the TxIN edge: 01 rising, 10 falling, 11 any.
+            const bool selected = in && (con & (rising ? 1 : 2));
+            switch (mode(con)) {
+            case kCounterMode:
+                if (selected && (con & 0x40) && !(con & 4)) step(m, i, count_down(m, i));
+                break;
+            case kReloadMode:
+                if (i != 1 && selected && !(con & 4)) {
+                    load(m, 1, channels_[i].count);
+                    set_ir(m, kGpt1Ic[i]);
+                }
+                break;
+            case kCaptureMode:  // TxI.2 is irrelevant
+                if (i != 1 && selected) {
+                    channels_[i].count = value(m, 1);
+                    set_ir(m, kGpt1Ic[i]);
+                }
+                break;
+            case kIncremental: {
+                // Table 10-6 selects the inputs, table 10-7 the direction from
+                // the other input's level; TxUD inverts it.
+                if (!(con & 0x40) || (con & 4)) break;
+                const bool ud = (con & 0x80) != 0, ude = (con & 0x100) != 0;
+                if (in && (con & 1)) {
+                    const bool down = rising == level(m, kTxEudPort[i], kTxEud[i]);
+                    step(m, i, ude ? down != ud : ud);
+                }
+                if (eud && (con & 2)) {
+                    const bool down = ((after & kTxEud[i]) != 0) != level(m, kP3, kTxIn[i]);
+                    step(m, i, ude ? down != ud : ud);
+                }
+                break;
+            }
+            default: update(m, i);  // the gate or the direction
+            }
+        }
     }
 
-    void event(Machine& m, std::uint32_t i) override {
-        update(m, i);
-    }
+    void event(Machine& m, std::uint32_t i) override { update(m, i); }
 };
 }  // namespace
 
@@ -1263,12 +1379,19 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     std::uint16_t& in = inputs_[static_cast<std::size_t>(i)];
     in = static_cast<std::uint16_t>(((in & ~mask) | (value & mask)) & p.mask);
     connected_[static_cast<std::size_t>(i)] |= static_cast<std::uint16_t>(mask & p.mask);
-    const std::uint16_t after = pins(m, i);
-    if (before != after && (p.data == P3 || p.data == 0xFFA2)) {
-        if (auto* gpt = m.find_device<Gpt1>()) gpt->inputs(m, p.data, before ^ after);
-    }
+    changed(m, i, before, pins(m, i));
+}
+
+// The alternate input functions read the pin, so they see the latch of a
+// pin configured as output as well as an external level: software can
+// trigger them by writing the latch (C167CS User's Manual, 7.1).
+void Ports::changed(Machine& m, int i, std::uint16_t before, std::uint16_t after) {
     if (before == after) return;
-    if (p.data == 0xFFC4) {
+    const Port& p = ports_[static_cast<std::size_t>(i)];
+    if (p.data == P3 || p.data == 0xFFA2) {
+        if (auto* gpt = m.find_device<Gpt1>()) gpt->inputs(m, p.data, before, after);
+    }
+    if (p.data == P3) {
         if (auto* gpt = m.find_device<Gpt2>()) gpt->port3_change(m, before, after);
     }
     Capcom* cc = m.find_device<Capcom>();
@@ -1276,8 +1399,8 @@ void Ports::set_input(Machine& m, int i, std::uint16_t value, std::uint16_t mask
     for (int bit = 0; bit < 16; ++bit) {
         if (!(((before ^ after) >> bit) & 1)) continue;
         const bool rising = (after >> bit) & 1;
-        if (p.data == P3 && bit == 0 && !(m.sfr_get(p.dir) & 1)) cc->count_edge(m, 0, rising);
-        if (p.data == 0xFFC0 && bit == 15 && !(m.sfr_get(p.dir) & 0x8000)) cc->count_edge(m, 2, rising);
+        if (p.data == P3 && bit == 0) cc->count_edge(m, 0, rising);       // T0IN
+        if (p.data == 0xFFC0 && bit == 15) cc->count_edge(m, 2, rising);  // T7IN
         const int ch = capcom_channel(p.data, bit);
         if (ch >= 0) cc->input_edge(m, ch, rising);
     }
@@ -1292,30 +1415,39 @@ void Ports::attach(Machine& m) {
         SfrHook d;
         d.read = [this, i](Machine& mm, Addr, std::uint16_t) { return read(mm, i); };
         d.peek = [this, i](Machine& mm, Addr) { return read(mm, i); };
-        // With DPx.y set, a CPU write to the output latch clocks TxIN
-        // instead of the external input (C167CS User's Manual, chapter 16).
-        if (p.data == P3 || p.data == 0xFFC0) {
-            d.write = [p](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
-                const unsigned mask = p.data == P3 ? 1u : 0x8000u;
-                if (!((old ^ v) & mm.sfr_get(p.dir) & mask)) return;
-                if (auto* cc = mm.find_device<Capcom>()) cc->count_edge(mm, p.data == P3 ? 0 : 2, (v & mask) != 0);
-            };
-        }
+        // A write to the latch, direction or open-drain register can change
+        // the level of a pin an input function listens to.
+        const bool listened = p.data == P3 || capcom_channel(p.data, 4) >= 0;  // P2, P3, P8, P1H, P7
+        auto notify = [this, i](Machine& mm, Addr a, std::uint16_t old, std::uint16_t v) {
+            mm.sfr_set(a, old);
+            const std::uint16_t before = pins(mm, i);
+            mm.sfr_set(a, v);
+            changed(mm, i, before, pins(mm, i));
+        };
+        if (listened && p.dir) d.write = notify;
         if (!p.dir) d.readonly_mask = 0xFFFF;
         m.set_hook(p.data, d);
         if (p.dir) {
             SfrHook dir;
-            dir.write = [this, k](Machine& mm, Addr, std::uint16_t old, std::uint16_t v) {
+            dir.write = [this, k, i, listened](Machine& mm, Addr a, std::uint16_t old, std::uint16_t v) {
+                mm.sfr_set(a, old);
+                const std::uint16_t before = pins(mm, i);
+                mm.sfr_set(a, v);
                 // Pins that stop being outputs keep the level they drove.
                 const Port& q = ports_[k];
                 const std::uint16_t latch = mm.sfr_get(q.data);
                 const std::uint16_t odp = q.odp ? mm.sfr_get(q.odp) : 0;
                 const std::uint16_t released = static_cast<std::uint16_t>(old & ~v & ~(odp & latch) & q.mask);
                 held_[k] = static_cast<std::uint16_t>((held_[k] & ~released) | (latch & released));
+                if (listened) changed(mm, i, before, pins(mm, i));
             };
             m.set_hook(p.dir, dir);
         }
-        if (p.odp) m.set_hook(p.odp, SfrHook{});
+        if (p.odp) {
+            SfrHook odp;
+            if (listened) odp.write = notify;
+            m.set_hook(p.odp, odp);
+        }
     }
     if (!ports_.empty()) m.set_hook(0xF1C4, SfrHook{});  // PICON: input thresholds, no effect here
 }

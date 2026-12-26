@@ -360,6 +360,9 @@ private:
     // The level outside the chip: the inputs set from the host, and RXD0
     // (P3.11) from ASC0's serial line.
     std::uint16_t external(const Machine& m, int port) const;
+    // Tells the input functions of 'port' (GPT1, GPT2, CAPCOM) that its pins
+    // went from 'before' to 'after'.
+    void changed(Machine& m, int port, std::uint16_t before, std::uint16_t after);
     std::vector<Port> ports_;
     std::vector<std::uint16_t> inputs_;
     std::vector<std::uint16_t> connected_;  // the pins whose level was ever set from the host

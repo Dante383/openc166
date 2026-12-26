@@ -321,8 +321,7 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
 - **CAPCOM**: timers T0, T1, T7, T8 in timer mode (`T01CON`,
   `T78CON`), with reload and overflow interrupts (counter mode is
   clocked by GPT2 T6 overflow/underflow, `TxI=000`, or by selected
-  T0IN/T7IN edges, `TxI=001/010/011` on T0/T7, from the external input
-  when DP is clear or software writes to the latch when DP is set), and the
+  T0IN/T7IN pin edges, `TxI=001/010/011` on T0/T7), and the
   channels CC0..CC31 (`CCM0`..`CCM7`). Compare modes 0..3 interrupt
   at exact match times (mode 1 toggles the channel output, mode 3 sets it
   and the overflow clears it; modes 2 and 3 match once per period); a
@@ -369,19 +368,27 @@ flash chips (Am29F200BT, Am29F400BT, Am29F800BB/BT as in Bosch ME7.x).
   holding 1) reads its external level, set by `set_pin`/`set_port`, a board
   file or `--pin`; an output reads its latch. P5 is input only. CAPCOM
   compare modes 1 and 3 drive their pins (P2, P8, P1H.4..7, P7.4..7)
-  through the port latch, and a level change on such a pin from outside is
-  an edge for its capture mode. External levels survive CPU resets and are
+  through the port latch. The input functions (CAPCOM capture, T0IN/T7IN,
+  GPT1 and GPT2 inputs) see the pin: an edge comes from the outside on an
+  input, from a write to the latch on an output (a software trigger, UM
+  7.1), or from a `DPx`/`ODPx` change that moves the level. External levels survive CPU resets and are
   part of snapshots. A pin whose level was never set keeps the level it
   last drove as an output (its charge; 0 after a reset). RXD0 (P3.11) is the exception:
   its external level is ASC0's serial line, 1 when idle and 0 while the
   host holds it low (`serial_hold_low`), whatever `set_pin` says.
   `P5DIDIS` and the alternate
   functions of other pins (`TxD0`, the bus on P0/P1) are not modelled.
-- **GPT1** on C167: T2, T3 and T4 in timer and active-low/high gated
-  timer modes. Use external inputs P3.7, P3.6 and P3.5 respectively.
-  The model samples external direction when enabled and counts divided
-  CPU clock ticks. Wraps set TxIR and toggle T3OTL for T3. Other modes
-  hold the count. T3OUT and pin synchronization delays are not modelled.
+- **GPT1** on C167: T2, T3 and T4 (UM 10.1) in timer and gated timer
+  modes, counting fCPU / 2^(TxI + 3), counter mode on TxIN edges (T2IN
+  P3.7, T3IN P3.6, T4IN P3.5) and incremental interface mode on TxIN and
+  TxEUD (T2EUD P5.15, T3EUD P3.4, T4EUD P5.14). `TxUD`/`TxUDE` and TxEUD
+  set the direction. Wraps set TxIR; T3's toggle `T3OTL`, whose
+  transitions clock T2/T4 in counter mode (`TxI=1xx`, the 32/33-bit
+  concatenation) and trigger their reload of T3. T2/T4 in reload mode load
+  T3 on a T3OTL or TxIN edge (T4 wins when both trigger); in capture mode
+  they latch T3 on a TxIN edge. Software changes to `T3OTL` trigger
+  nothing. A reserved mode holds the count and its `TxCON` write is logged
+  as unmodelled. T3OUT and pin synchronization delays are not modelled.
 
 ## K-line and gkflasher
 
@@ -576,5 +583,5 @@ The milestones of [debugger-design.md](debugger-design.md):
 | 4 | Bootloader boots | Done. ASC0, CAPCOM and the ADC are modelled; gkflasher identifies the simulated ECU through `openc166-sim serve`. |
 | 5 | Debug core and DAP | Done: breakpoints, watchpoints, stepping, reverse execution, DAP, Ghidra symbols. Keil-syntax conditions are not done (conditions are Python). |
 | 6 | Flash model and CAN | Flash done (Am29F400BB, AMD command set, through CS0 and CS1 with the board's data line order: a whole KWP programming session runs). CAN done: both controllers, bridged to SocketCAN; the boot block and the application answer on CAN. gkflasher over `vcan` not yet tried. |
-| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT1 timer and gated modes, GPT2, PWM and the ports are modelled. |
+| 7 | Application runs | Mostly done: the stock application runs its scheduler, services the watchdog and answers KWP2000; `gkflasher --id` identifies it; it broadcasts on CAN1 and answers OBD on CAN2. GPT1, GPT2, PWM and the ports are modelled. |
 | 8 | Hardware snapshot | Not started. |

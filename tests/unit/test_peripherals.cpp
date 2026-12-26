@@ -670,6 +670,180 @@ TEST_CASE("GPT1: T3 toggles on overflow, T4 uses its own gate and external direc
     CHECK(m->sfr_peek(0xFE44) == 14);
 }
 
+namespace {
+// Runs until 'ic' requests an interrupt; returns the cycles it took.
+std::uint64_t run_until_ir(Machine& m, Addr ic) {
+    const auto start = m.cycles();
+    for (int n = 0; n < 100000 && !(m.sfr_get(ic) & 0x80); ++n) m.run(1);
+    REQUIRE((m.sfr_get(ic) & 0x80) != 0);
+    return m.cycles() - start;
+}
+}  // namespace
+
+TEST_CASE("GPT1: T3 counts T3IN edges, and its overflows clock a concatenated T4") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    const int port = p->find("P3");
+    m->write16(0xFE42, 0xFFFE);
+    m->write16(0xFF42, 0x49);  // counter mode, rising T3IN
+    m->write16(0xFF44, 0x4F);  // counter mode, any T3OTL transition
+    p->set_input(*m, port, 0x40, 0x40);
+    CHECK(m->read16(0xFE42) == 0xFFFF);
+    p->set_input(*m, port, 0, 0x40);
+    CHECK(m->read16(0xFE42) == 0xFFFF);
+    p->set_input(*m, port, 0x40, 0x40);
+    CHECK(m->read16(0xFE42) == 0);
+    CHECK((m->sfr_get(0xFF62) & 0x80) != 0);
+    CHECK((m->sfr_get(0xFF42) & 0x400) != 0);  // T3OTL
+    CHECK(m->read16(0xFE44) == 1);
+    // Counting down, T3 underflows and T3OTL falls: T4 counts again.
+    m->write16(0xFF42, 0x4C9);
+    p->set_input(*m, port, 0, 0x40);
+    p->set_input(*m, port, 0x40, 0x40);
+    CHECK(m->read16(0xFE42) == 0xFFFF);
+    CHECK((m->sfr_get(0xFF42) & 0x400) == 0);
+    CHECK(m->read16(0xFE44) == 2);
+    // Software changes to T3OTL do not clock T4.
+    m->write16(0xFF42, 0x4C9);
+    CHECK(m->read16(0xFE44) == 2);
+    // Rising T3OTL transitions only: every second underflow.
+    m->write16(0xFF42, 0x0C9);
+    m->write16(0xFF44, 0x4D);
+    m->write16(0xFE42, 0);
+    p->set_input(*m, port, 0, 0x40);
+    p->set_input(*m, port, 0x40, 0x40);  // T3OTL rises
+    CHECK(m->read16(0xFE44) == 3);
+    m->write16(0xFE42, 0);
+    p->set_input(*m, port, 0, 0x40);
+    p->set_input(*m, port, 0x40, 0x40);  // T3OTL falls
+    CHECK(m->read16(0xFE44) == 3);
+}
+
+TEST_CASE("GPT1: T2 reloads T3 on each overflow, T4 wins the same trigger") {
+    auto m = idle_machine();
+    m->write16(0xFE40, 0xFFF0);
+    m->write16(0xFF40, 0x67);  // reload on any T3OTL transition (T2R does not start T2)
+    m->write16(0xFE42, 0xFFFE);
+    m->write16(0xFF42, 0x40);  // timer mode, f/8
+    run_until_ir(*m, 0xFF62);
+    CHECK((m->sfr_get(0xFF60) & 0x80) != 0);
+    CHECK(m->read16(0xFE42) >= 0xFFF0);
+    CHECK(m->read16(0xFE40) == 0xFFF0);
+    // The period is now 16 counts of 8 cycles.
+    m->sfr_set(0xFF62, 0);
+    const auto period = run_until_ir(*m, 0xFF62);
+    CHECK(period >= 120);
+    CHECK(period <= 136);
+    m->sfr_set(0xFF60, 0);
+    m->sfr_set(0xFF62, 0);
+    m->write16(0xFE44, 0xFF00);
+    m->write16(0xFF44, 0x27);
+    run_until_ir(*m, 0xFF62);
+    CHECK((m->sfr_get(0xFF64) & 0x80) != 0);
+    CHECK((m->sfr_get(0xFF60) & 0x80) == 0);
+    const auto t3 = m->read16(0xFE42);
+    CHECK(t3 >= 0xFF00);
+    CHECK(t3 < 0xFF10);
+}
+
+TEST_CASE("GPT1: a T2IN edge reloads T3, a T4IN edge captures it") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    const int port = p->find("P3");
+    m->write16(0xFE42, 0x1234);
+    m->write16(0xFE40, 0x5555);
+    m->write16(0xFF40, 0x61);  // reload on rising T2IN
+    p->set_input(*m, port, 0x80, 0x80);
+    CHECK(m->read16(0xFE42) == 0x5555);
+    CHECK((m->sfr_get(0xFF60) & 0x80) != 0);
+    m->write16(0xFE42, 0x1234);
+    p->set_input(*m, port, 0, 0x80);
+    CHECK(m->read16(0xFE42) == 0x1234);
+    m->run(100);
+    CHECK(m->read16(0xFE40) == 0x5555);  // stopped whatever T2R says
+    m->write16(0xFF44, 0x2A);  // capture on falling T4IN
+    m->write16(0xFE42, 0x0777);
+    p->set_input(*m, port, 0x20, 0x20);
+    CHECK(m->read16(0xFE44) == 0);
+    p->set_input(*m, port, 0, 0x20);
+    CHECK(m->read16(0xFE44) == 0x0777);
+    CHECK((m->sfr_get(0xFF64) & 0x80) != 0);
+}
+
+TEST_CASE("GPT1: T3 follows an incremental encoder on T3IN and T3EUD") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    const int port = p->find("P3");
+    auto set = [&](unsigned a, unsigned b) { p->set_input(*m, port, (a ? 0x40 : 0) | (b ? 0x10 : 0), 0x50); };
+    m->write16(0xFE42, 100);
+    m->write16(0xFF42, 0x173);  // incremental, any transition of either input, T3UDE
+    set(1, 0); set(1, 1); set(0, 1); set(0, 0);  // forward: T3IN leads
+    CHECK(m->read16(0xFE42) == 104);
+    set(0, 1); set(1, 1); set(1, 0); set(0, 0);  // backward
+    CHECK(m->read16(0xFE42) == 100);
+    m->write16(0xFF42, 0x1F3);  // T3UD reverses the count
+    set(1, 0); set(1, 1); set(0, 1); set(0, 0);
+    CHECK(m->read16(0xFE42) == 96);
+    m->write16(0xFF42, 0x171);  // T3IN transitions only
+    set(1, 0); set(1, 1); set(0, 1); set(0, 0);
+    CHECK(m->read16(0xFE42) == 98);
+}
+
+TEST_CASE("GPT1: a reserved mode is logged as unmodelled") {
+    auto m = idle_machine();
+    m->clear_unmodelled();
+    m->write16(0xFF44, 0x28);  // T4 capture mode
+    CHECK(m->unmodelled().empty());
+    m->write16(0xFF42, 0x68);  // T3: 101 is reserved for the core timer
+    REQUIRE(m->unmodelled().size() == 1);
+    CHECK(m->unmodelled()[0].what == "SFR T3CON (00FF42H): reserved mode");
+}
+
+TEST_CASE("GPT1: a gate pin configured as output follows its latch") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    m->write16(0xFFC4, 0);
+    m->write16(0xFFC6, 0x80);
+    m->write16(0xFF40, 0x58);  // gate active high, f/8
+    m->run(40);
+    CHECK(m->read16(0xFE40) == 0);
+    m->write16(0xFFC4, 0x80);
+    m->run(40);
+    const auto running = m->read16(0xFE40);
+    CHECK(running > 0);
+    m->write16(0xFFC4, 0);
+    m->run(40);
+    CHECK(m->read16(0xFE40) == running);
+    p->set_input(*m, p->find("P3"), 0x80, 0x80);  // driven low: the input waits
+    m->run(40);
+    CHECK(m->read16(0xFE40) == running);
+    m->write16(0xFFC6, 0);  // released: the external high opens the gate
+    m->run(40);
+    CHECK(m->read16(0xFE40) > running);
+}
+
+TEST_CASE("CAPCOM: making T0IN an output is an edge when the level changes") {
+    auto m = idle_machine();
+    auto* p = m->find_device<Ports>();
+    p->set_input(*m, p->find("P3"), 1, 1);
+    m->write16(0xFFC4, 0);
+    m->write16(0xFF50, 0x4A);  // counter mode, falling T0IN
+    m->write16(0xFFC6, 1);     // the pin now drives the latch's low
+    CHECK(m->sfr_peek(0xFE50) == 1);
+    m->write16(0xFFC6, 0);     // back to the external high: a rising edge
+    CHECK(m->sfr_peek(0xFE50) == 1);
+}
+
+TEST_CASE("CAPCOM: writing the latch of an output pin triggers a capture") {
+    auto m = idle_machine();
+    m->write16(0xFE50, 0x1234);
+    m->write16(0xFF56, 0x0001);  // CCM2: CC8 captures on a rising edge
+    m->write16(0xFFC2, 0x0100);
+    m->write16(0xFFC0, 0x0100);
+    CHECK(m->sfr_get(0xFE90) == 0x1234);
+    CHECK((m->sfr_get(0xFF88) & 0x80) != 0);
+}
+
 TEST_CASE("Ports: a CAPCOM pin's edge captures, a compare drives the latch") {
     auto m = idle_machine();
     auto* ports = m->find_device<Ports>();
